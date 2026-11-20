@@ -151,3 +151,45 @@ def test_board_flag_counts_as_done(tmp_path: Path):
     assert orch.goal_achieved() is False
     board.add("flag", "flag{abc}", evidence_status="accepted")
     assert orch.goal_achieved() is True
+
+def test_early_stop_does_not_wait_for_workers(tmp_path: Path):
+    """★ 回归（2026-11-20 e1-05 实测）：flag 第 45 秒就写盘了，进程却跑到 600 秒。
+
+    根因：ThreadPoolExecutor 的 __exit__ 会 shutdown(wait=True)，早停时要等
+    在跑的 worker 把手上的命令跑完（实测 91 秒）。现在改成 stop_event + wait=False。
+    """
+    import threading
+
+    flag = tmp_path / "flag.txt"
+    flag.write_text("", encoding="utf-8")
+
+    def slow(**kw):
+        time.sleep(20)
+        return "ok"
+
+    def reg_factory(wd, tid=""):
+        reg = Registry()
+        reg.add(Tool(name="slow", description="slow",
+                     parameters={"type": "object", "properties": {}}, fn=slow, risk="read"))
+        return reg
+
+    llm = FakeLLM([
+        plan_msg([{"title": "慢任务", "detail": "slow"}]),
+        toolcall("slow", {}),
+        toolcall("slow", {}),
+    ])
+    orch = Orchestrator(llm=llm, board=Board(tmp_path / "b.jsonl"), workdir=tmp_path,
+                        registry_factory=reg_factory, workers=1, steps_per_task=3,
+                        trace_dir=None, mode="tick", total_seconds=60,
+                        done_when=str(flag), reason_min_interval=0)
+
+    def writer():
+        time.sleep(1.5)
+        flag.write_text("flag{x}", encoding="utf-8")
+
+    threading.Thread(target=writer, daemon=True).start()
+    t0 = time.time()
+    report = orch.run("拿 flag")
+    took = time.time() - t0
+    assert report.finished is True
+    assert took < 10, "早停不该等 worker 跑完（实测 %.1f 秒）" % took

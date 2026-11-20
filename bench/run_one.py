@@ -50,10 +50,13 @@ def goal_text(ch, started) -> str:
     ])
 
 
-def run_agent(work: Path, goal: str, minutes: int, engine: str, on_flag=None, flag_count: int = 1) -> list[str]:
+def run_agent(work: Path, goal: str, minutes: int, engine: str, on_flag=None,
+              flag_count: int = 1, seed_title: str = "", seed_detail: str = "",
+              resume: bool = False) -> list[str]:
     work.mkdir(parents=True, exist_ok=True)
     (work / "goal.txt").write_text(goal, encoding="utf-8")
-    (work / "flag.txt").write_text("", encoding="utf-8")
+    if not resume:
+        (work / "flag.txt").write_text("", encoding="utf-8")
 
     env = dict(os.environ)
     env["MSYS_NO_PATHCONV"] = "1"
@@ -83,6 +86,8 @@ def run_agent(work: Path, goal: str, minutes: int, engine: str, on_flag=None, fl
                "--task-seconds", "600", "--total-minutes", str(minutes), "--done-when", str(work / "flag.txt"), "--flag-count", str(flag_count),
                "--workdir", str(work), "--board", str(work / "board.jsonl"),
                "--live-dir", str(work / "live"), "--trace-dir", str(work / "traces")]
+        if seed_title:
+            cmd += ["--seed-title", seed_title, "--seed-detail", seed_detail]
 
     print("[agent] 引擎=%s，预算 %d 分钟" % (engine, minutes), flush=True)
     # ★ 边跑边收：agent 可能写 flag.txt，也可能只记在黑板（kind=flag）。
@@ -138,7 +143,16 @@ def main(argv=None) -> int:
     ap.add_argument("--minutes", type=int, default=25)
     ap.add_argument("--engine", choices=["wsl", "docker"], default="wsl")
     ap.add_argument("--force", action="store_true", help="已通关的题也重跑（做 A/B 用）")
+    ap.add_argument("--resume", action="store_true", help="接着上一轮继续跑（不清目标目录）")
+    ap.add_argument("--seed-title", default="", help="续跑时先跑的方向")
+    ap.add_argument("--seed-detail", default="", help="那条方向的细节")
+    ap.add_argument("--seed-file", default="", help="从 JSON 读 seed（避免中文走命令行）")
     args = ap.parse_args(argv)
+    if args.seed_file:
+        import json as _json
+        _seed = _json.loads(Path(args.seed_file).read_text(encoding="utf-8"))
+        args.seed_title = _seed.get("title") or args.seed_title
+        args.seed_detail = _seed.get("detail") or args.seed_detail
 
     if not TOKEN:
         print("缺少 BENCHMARK_TOKEN")
@@ -183,7 +197,9 @@ def main(argv=None) -> int:
 
             try:
                 flags = run_agent(RUNS / ch.unique_code, goal_text(ch, started), args.minutes,
-                                  args.engine, on_flag=submit_now, flag_count=ch.flag_count)
+                                  args.engine, on_flag=submit_now, flag_count=ch.flag_count,
+                                  seed_title=args.seed_title, seed_detail=args.seed_detail,
+                                  resume=args.resume)
                 print("[agent] 本题共抓到 %d 个 flag" % len(flags), flush=True)
             finally:
                 # ★ 每轮跑完生成一份 writeup —— 路径固定，可对比、可归档

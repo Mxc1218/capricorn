@@ -60,6 +60,7 @@ class Agent:
         deadline_s: float | None = None,
         board=None,
         live=None,
+        stop_event=None,
     ):
         self.llm = llm
         self.registry = registry
@@ -70,6 +71,7 @@ class Agent:
         self.board = board
         # ★ 运行中状态广播：调试台靠它看"每个 agent 现在在干嘛"。
         self.live = live
+        self.stop_event = stop_event
 
     def _env_block(self) -> str:
         """把执行环境写进 system prompt —— 模型不该靠试探来发现自己在哪。
@@ -112,6 +114,11 @@ class Agent:
 
         try:
             for i in range(1, self.max_steps + 1):
+                # ★ 编排器说"已经拿到结果了"就收尾 —— 不再为这条任务烧命令。
+                #   杀线程杀不掉，靠 worker 自己看见信号退出是唯一体面的做法。
+                if self.stop_event is not None and self.stop_event.is_set():
+                    answer = answer or "（提前收工：编排器已判定目标达成）"
+                    break
                 if out_of_time():
                     answer = f"（超时：{self.deadline_s:.0f}s 预算用尽，未收尾）"
                     if tracer:

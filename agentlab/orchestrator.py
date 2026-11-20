@@ -74,6 +74,7 @@ class Orchestrator:
         reason_max_attempts: int = 3,
         flag_count: int = 1,                 # 这题要收几个 flag（b 系列每题 4 个）
         reason_min_interval: float = 30.0,   # reason 最小间隔（去抖）
+        seed_tasks: list = None,             # 起跑前先塞的方向（续跑用）
     ):
         self.llm = llm
         self.board = board
@@ -94,6 +95,10 @@ class Orchestrator:
         self.flag_count = max(1, flag_count)
         self.reason_min_interval = reason_min_interval
         self.last_reason_at = 0.0
+        self.seed_tasks = list(seed_tasks or [])
+        # ★ 早停信号：达成目标后让还在跑的 worker 在下一个 step 自行收尾。
+        #   不靠杀线程（杀不掉），靠它自己看见信号。
+        self.stop_event = threading.Event()
 
         self._started_at = 0.0
         self.store = TaskStore(tasks_path or (self.workdir / "tasks.jsonl"))
@@ -259,6 +264,7 @@ class Orchestrator:
             deadline_s=self.seconds_per_task,
             board=self.board,
             live=live,
+            stop_event=self.stop_event,
         )
         try:
             res = agent.run(brief)
@@ -323,13 +329,18 @@ class Orchestrator:
     # -- 新模式：按槽位 -----------------------------------------------------
     def _run_tick(self, report: Report) -> Report:
         running: dict[str, object] = {}
-        with ThreadPoolExecutor(max_workers=max(1, self.workers + 1)) as pool:
+        # ★ 不用 with：ThreadPoolExecutor.__exit__ 会 shutdown(wait=True)，
+        #   早停时它要等所有在跑的 worker 结束才能返回 —— 实测 flag 第 5 秒就拿到了，
+        #   函数却等到第 91 秒（worker 手上那条 30 秒的命令链还没跑完）。
+        pool = ThreadPoolExecutor(max_workers=max(1, self.workers + 1))
+        try:
             while True:
                 # 1) 收工判定 —— 两条通道都算：产物文件有内容，或黑板上已有 flag 事实
                 if self.goal_achieved():
                     report.finished = True
                     report.reason = ("目标产物已生成：%s" % self.done_when
                                      if self.done_file_exists() else "黑板上已记录 flag 事实")
+                    self.stop_event.set()   # 让在跑的 worker 尽快收尾
                     break
                 if self.planner_done and not running and not self.pending_tasks():
                     report.finished = self.goal_achieved()
@@ -427,12 +438,29 @@ class Orchestrator:
                           flush=True)
 
                 time.sleep(1)
+        finally:
+            self.stop_event.set()
+            pool.shutdown(wait=False, cancel_futures=True)
         return report
 
     # -- 入口 ---------------------------------------------------------------
     def run(self, goal: str) -> Report:
         self.goal = goal
         self._started_at = time.time()
+        # ★ 起跑就先写一份 run.json（没有 ended_at）—— 否则续跑时前端读到上一轮的
+        #   run.json（带 ended_at）会以为项目已经结束，而进程其实正在跑。
+        try:
+            _rp = Path(self.workdir) / "run.json"
+            _rp.parent.mkdir(parents=True, exist_ok=True)
+            _rp.write_text(json.dumps({"started_at": self._started_at, "mode": self.mode,
+                                       "status": "running"}, ensure_ascii=False, indent=2),
+                           encoding="utf-8")
+        except Exception:
+            pass
+        # ★ 续跑：先把指定方向以 P1 塞进队列，让它第一个被派出去
+        for title, detail in self.seed_tasks:
+            if title:
+                self.store.add(title, detail or title, [], priority=1)
         report = Report()
         try:
             if self.mode == "round":
