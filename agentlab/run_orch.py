@@ -71,8 +71,15 @@ def main(argv=None) -> int:
             stale.unlink(missing_ok=True)   # 上一轮的残留会冒充"正在跑"
 
     board = Board(Path(args.board))
+    # ★ 规划者和执行者各一个记录器：调提示词时要能分开看，混在一起等于没有
+    from .promptlog import PromptRecorder
+
+    prompt_dir = Path(args.workdir).resolve() / "prompts"
+    planner_rec = PromptRecorder(prompt_dir, role="planner")
+    worker_rec = PromptRecorder(prompt_dir, role="worker")
+
     orch = Orchestrator(
-        llm=LLM(api_key=key, model=args.model),
+        llm=LLM(api_key=key, model=args.model, recorder=worker_rec),
         board=board,
         workdir=Path(args.workdir).resolve(),
         workers=args.workers,
@@ -86,6 +93,7 @@ def main(argv=None) -> int:
         flag_count=args.flag_count,
         done_when=args.done_when,
         seed_tasks=([(args.seed_title, args.seed_detail)] if args.seed_title else []),
+        planner_llm=LLM(api_key=key, model=args.model, recorder=planner_rec),
     )
     t0 = time.time()
     report = orch.run(goal)

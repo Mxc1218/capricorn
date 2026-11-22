@@ -175,7 +175,10 @@ class Orchestrator:
             tasks=render_tasks(self.store.all(), board=self.board),
             max_new=self.max_new_tasks,
         )
-        reply = self.llm.chat([{"role": "user", "content": prompt}])
+        if getattr(self, "planner_llm", None) is not None:
+            reply = self.planner_llm.chat([{"role": "user", "content": prompt}])
+        else:
+            reply = self.llm.chat([{"role": "user", "content": prompt}])
         return parse_plan(reply.message.get("content") or reply.reasoning or "")
 
     def _run_reason(self) -> bool:
@@ -275,7 +278,11 @@ class Orchestrator:
             task.status = "failed"
 
         with self._lock:
-            task.produced = [f.id for f in self.board.all() if f.id not in before]
+            # ★ 归属必须用事实自带的 produced_by，不能用"执行窗口内的全局差异"。
+            #   实测（2026-11-20 a-05）：两个 worker 并发时，t011 产出的 8 条事实
+            #   被全部算到同时段在跑的 t002 头上 —— 于是"哪类方向有产出"的统计全错，
+            #   而规则表正是靠这个统计决定升降级的。标签错 → 规则错 → 调度错。
+            task.produced = [f.id for f in self.board.all() if f.produced_by == task.id]
             task.ended_at = time.time()
             if not task.produced:
                 fact = self.board.add(

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>提示词查看器</title>
+<style>
+  body{font:14px/1.6 ui-monospace,Consolas,monospace;margin:0;background:#fafafa;color:#222}
+  header{padding:12px 16px;background:#fff;border-bottom:1px solid #e5e5e5;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  input,select,button{font:inherit;padding:5px 8px;border:1px solid #d0d0d0;border-radius:4px;background:#fff}
+  button{cursor:pointer}button:hover{background:#f0f0f0}
+  #list{max-height:38vh;overflow:auto;background:#fff;border-bottom:1px solid #e5e5e5}
+  .row{padding:6px 16px;border-bottom:1px solid #f2f2f2;cursor:pointer;display:flex;gap:12px}
+  .row:hover{background:#f6f9ff}.row.sel{background:#e8f0fe}
+  .seq{width:44px;color:#888}.role{width:70px;font-weight:600}
+  .meta{color:#888;font-size:12px}
+  #detail{padding:16px;white-space:pre-wrap;word-break:break-word}
+  .msg{border-left:3px solid #ddd;padding:8px 12px;margin:12px 0;background:#fff}
+  .msg.system{border-color:#7c3aed}.msg.user{border-color:#2563eb}.msg.assistant{border-color:#059669}.msg.tool{border-color:#d97706}
+  .label{font-size:12px;color:#888;margin-bottom:4px}
+  .reply{border-left:3px solid #111;background:#fff;padding:8px 12px;margin-top:16px}
+</style></head><body>
+<header>
+  <b>提示词查看器</b>
+  <input id="run" size="46" placeholder="跑分目录，如 E:/dsh_workspace/agentlab/bench/runs/a-05">
+  <select id="role"><option value="">全部角色</option><option value="planner">规划者</option><option value="worker">执行者</option></select>
+  <button onclick="load()">加载</button>
+  <span id="hint" class="meta"></span>
+</header>
+<div id="list"></div>
+<div id="detail" class="meta">输入一轮跑分的目录，点加载。</div>
+<script>
+let items = [];
+async function load(){
+  const run = document.getElementById("run").value.trim();
+  const role = document.getElementById("role").value;
+  if(!run){ alert("先填目录"); return; }
+  const r = await fetch("/api/prompts?run=" + encodeURIComponent(run) + "&role=" + role);
+  const d = await r.json();
+  if(d.error){ document.getElementById("hint").textContent = d.error; return; }
+  items = d.items || [];
+  document.getElementById("hint").textContent = "共 " + items.length + " 份快照";
+  const list = document.getElementById("list");
+  list.innerHTML = items.map(it => {
+    const u = it.usage || {};
+    const first = ((it.messages||[]).find(m => m.role === "user") || {}).content || "";
+    return `<div class="row" data-seq="${it.seq}" onclick="pick(${it.seq})">
+      <span class="seq">#${it.seq}</span>
+      <span class="role">${it.role}</span>
+      <span class="meta">${it.duration_s}s · prompt ${u.prompt ?? "?"} · ${first.slice(0,60).replace(/</g,"&lt;")}</span>
+    </div>`;
+  }).join("");
+}
+function pick(seq){
+  document.querySelectorAll(".row").forEach(e => e.classList.toggle("sel", e.dataset.seq == seq));
+  const it = items.find(x => x.seq == seq);
+  if(!it) return;
+  const parts = [`<div class="label">#${it.seq} · ${it.role} · ${it.model} · ${it.duration_s}s · usage ${JSON.stringify(it.usage||{})}</div>`];
+  (it.messages||[]).forEach((m,i) => {
+    const c = (m.content||"").replace(/</g,"&lt;");
+    parts.push(`<div class="msg ${m.role}"><div class="label">[${i}] ${m.role} · ${(m.content||"").length} 字</div>${c}</div>`);
+  });
+  parts.push(`<div class="reply"><div class="label">模型回复</div>${(it.response||"(空)").replace(/</g,"&lt;")}</div>`);
+  document.getElementById("detail").innerHTML = parts.join("");
+}
+</script></body></html>

@@ -258,6 +258,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._send((LEGACY / "index.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/console":
             return self._send((HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/prompts":
+            # 提示词查看器：每一轮实际发给模型的完整请求
+            return self._send((HERE / "prompts.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/prompts":
+            from urllib.parse import unquote
+            run = unquote(qs.get("run", [""])[0])
+            role = qs.get("role", [""])[0]
+            seq = qs.get("seq", [""])[0]
+            return self._json(prompts_api(run, role, seq))
         if u.path.startswith("/static/"):
             rel = u.path[len("/static/"):]
             f = LEGACY / rel
@@ -290,6 +299,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(load_lanes((qs.get("work") or [""])[0]))
         self.send_response(404)
         self.end_headers()
+
+
+def prompts_api(run: str, role: str = "", seq: str = "") -> dict:
+    """列出 / 读取某轮跑分的提示词快照。"""
+    import json as _json
+    from pathlib import Path as _P
+
+    if not run:
+        return {"error": "缺少 run 参数"}
+    pdir = _P(run) / "prompts"
+    if not pdir.exists():
+        return {"error": "没有快照：%s" % pdir, "items": []}
+    items = []
+    for f in sorted(pdir.glob("*.json")):
+        try:
+            rec = _json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if role and rec.get("role") != role:
+            continue
+        if seq and str(rec.get("seq")) != str(seq):
+            continue
+        items.append(rec)
+    return {"run": run, "count": len(items), "items": items}
 
 
 def main():

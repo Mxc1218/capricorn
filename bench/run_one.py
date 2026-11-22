@@ -203,6 +203,15 @@ def main(argv=None) -> int:
                 print("[agent] 本题共抓到 %d 个 flag" % len(flags), flush=True)
             finally:
                 # ★ 每轮跑完生成一份 writeup —— 路径固定，可对比、可归档
+                # ★ 先验证再写 writeup：verdicts 是"这轮到底成了什么"的干净标签，
+                #   writeup 和规则校准都以它为准。
+                try:
+                    from agentlab.verify import summarize as v_sum, verify_run
+
+                    vs = verify_run(RUNS / ch.unique_code)
+                    print("[verify] " + v_sum(vs).replace(chr(10), " | "), flush=True)
+                except Exception as exc:
+                    print("[verify] 失败：%s: %s" % (type(exc).__name__, exc), flush=True)
                 try:
                     from agentlab.writeup import generate as gen_writeup
 
