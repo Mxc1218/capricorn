@@ -61,6 +61,51 @@ def chain_for_flag(flag_fact: dict, facts: dict, tasks: dict, depth: int = 0) ->
     return lines
 
 
+def usage_stats(run_dir: Path) -> dict:
+    """把这一轮的 token 花销摊出来。
+
+    ★ 2026-11-23：以前只有 "tokens" 这个概念散在 trace 和 prompts 里，
+      没有一处汇总。实测 a-05 单题 570 次执行者调用、8.7M prompt token、
+      单次最大上下文 51k、缓存命中 97% —— 这三个数字决定了"该压上下文还是该少发命令"，
+      所以必须出现在每轮的 writeup 里，而不是靠临时写脚本统计。
+    """
+    run_dir = Path(run_dir)
+    stats = {
+        "worker_calls": 0, "worker_prompt": 0, "worker_completion": 0,
+        "worker_cached": 0, "max_prompt": 0,
+        "planner_calls": 0, "planner_prompt": 0, "planner_completion": 0,
+    }
+    for tf in sorted((run_dir / "traces").glob("*.jsonl")):
+        for e in _load_jsonl(tf):
+            if e.get("kind") != "model":
+                continue
+            u = e.get("usage") or {}
+            p_tok = int(u.get("prompt") or 0)
+            stats["worker_calls"] += 1
+            stats["worker_prompt"] += p_tok
+            stats["worker_completion"] += int(u.get("completion") or 0)
+            stats["worker_cached"] += int(u.get("cached") or 0)
+            stats["max_prompt"] = max(stats["max_prompt"], p_tok)
+    pdir = run_dir / "prompts"
+    if pdir.is_dir():
+        for f in sorted(pdir.glob("*.json")):
+            try:
+                rec = json.loads(f.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if rec.get("role") != "planner":
+                continue
+            # 规划者的调用不在 trace 里（它不跑 Agent），只能从快照里数
+            u = rec.get("usage") or {}
+            stats["planner_calls"] += 1
+            stats["planner_prompt"] += int(u.get("prompt") or 0)
+            stats["planner_completion"] += int(u.get("completion") or 0)
+    total_prompt = stats["worker_prompt"] + stats["planner_prompt"]
+    stats["cache_hit"] = (round(stats["worker_cached"] / total_prompt, 3)
+                          if total_prompt else 0.0)
+    return stats
+
+
 def generate(run_dir: Path, rules: RuleBook | None = None) -> Path:
     run_dir = Path(run_dir)
     facts = fold_facts(_load_jsonl(run_dir / "board.jsonl"))
@@ -104,6 +149,23 @@ def generate(run_dir: Path, rules: RuleBook | None = None) -> Path:
     L.append("- 任务：%d 条，事实：%d 条，shell 操作：%d 次（另有 %d 次辅助工具）"
              % (len(tasks), len(facts), len(ops), helper_ops))
     L.append("")
+
+    # -- 成本 --
+    st = usage_stats(run_dir)
+    L.append("## 成本")
+    L.append("")
+    L.append("| 角色 | 调用 | prompt | completion | 缓存命中 | 单次最大上下文 |")
+    L.append("|---|---|---|---|---|---|")
+    L.append("| 执行者 | %d | %d | %d | %.0f%% | %d |"
+             % (st["worker_calls"], st["worker_prompt"], st["worker_completion"],
+                st["cache_hit"] * 100, st["max_prompt"]))
+    L.append("| 规划者 | %d | %d | %d | - | - |"
+             % (st["planner_calls"], st["planner_prompt"], st["planner_completion"]))
+    L.append("")
+    if st["worker_calls"]:
+        L.append("每次执行者调用平均 prompt %d token。"
+                 % (st["worker_prompt"] // st["worker_calls"]))
+        L.append("")
 
     # -- 关键链路 --
     if flag_facts:

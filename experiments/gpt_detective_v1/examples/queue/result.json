@@ -1,0 +1,864 @@
+{
+  "title": "消失的排队时间",
+  "goal": "找出是哪一段造成延迟，并分别核实恢复状态与原始原因。",
+  "mode": "离线规则",
+  "model": "",
+  "calls": 0,
+  "errors": 0,
+  "hypotheses": [
+    "上游变慢",
+    "队列暂停",
+    "显示延迟"
+  ],
+  "status": "已结案",
+  "stop": "通过领域证据检查",
+  "answer": "直接延迟来自消费暂停，120秒中119秒在排队。原12件已处理完。暂停的更早原因仍未知。",
+  "refs": [
+    "E4",
+    "E3",
+    "E2",
+    "E5",
+    "E6"
+  ],
+  "missing": [],
+  "initial": 26,
+  "left": 12,
+  "turns": 3,
+  "workers": 3,
+  "records": [
+    {
+      "id": "E1",
+      "key": "start",
+      "version": 0,
+      "observed": "2026-12-15T00:55:00.530718+00:00",
+      "invalid": {},
+      "raw": "09:00 仿真工单系统，当前积压12件，用户报告处理很慢。",
+      "facts": {
+        "backlog": 12
+      },
+      "tags": [
+        "队列",
+        "积压"
+      ],
+      "clear": [],
+      "when": "09:00",
+      "subject": "",
+      "question": ""
+    },
+    {
+      "id": "E2",
+      "key": "queue",
+      "version": 0,
+      "observed": "2026-12-15T00:55:00.532653+00:00",
+      "invalid": {},
+      "raw": "09:00快照显示消费暂停，工单均在等待消费。",
+      "facts": {
+        "paused_then": true,
+        "paused_now": true
+      },
+      "tags": [
+        "队列"
+      ],
+      "clear": [],
+      "when": "09:00",
+      "subject": "队列快照",
+      "question": "核实事发时是否暂停并保留快照。"
+    },
+    {
+      "id": "E3",
+      "key": "upstream",
+      "version": 0,
+      "observed": "2026-12-15T00:55:00.532730+00:00",
+      "invalid": {},
+      "raw": "同一工单上游耗时1秒，符合平日水平。",
+      "facts": {
+        "up": 1
+      },
+      "tags": [
+        "上游",
+        "计时"
+      ],
+      "clear": [],
+      "when": "09:00",
+      "subject": "上游计时",
+      "question": "事发时上游耗时是否正常？"
+    },
+    {
+      "id": "E4",
+      "key": "client",
+      "version": 0,
+      "observed": "2026-12-15T00:55:00.532777+00:00",
+      "invalid": {},
+      "raw": "同一工单实际等待120秒，其中119秒等在队列。",
+      "facts": {
+        "wait": 119
+      },
+      "tags": [
+        "计时",
+        "队列"
+      ],
+      "clear": [],
+      "when": "09:00",
+      "subject": "客户端",
+      "question": "用户实际等待了多久？"
+    },
+    {
+      "id": "E5",
+      "key": "resume",
+      "version": 1,
+      "observed": "2026-12-15T00:55:00.533025+00:00",
+      "invalid": {
+        "paused_now": "E2",
+        "backlog": "E1"
+      },
+      "raw": "09:04 已在仿真环境恢复消费，旧积压值失去时效。",
+      "facts": {
+        "resumed": true
+      },
+      "tags": [
+        "队列"
+      ],
+      "clear": [
+        "backlog",
+        "paused_now"
+      ],
+      "when": "09:04",
+      "subject": "仿真队列",
+      "question": "在隔离仿真里恢复处理，观察状态变化。"
+    },
+    {
+      "id": "E6",
+      "key": "after",
+      "version": 1,
+      "observed": "2026-12-15T00:55:00.533334+00:00",
+      "invalid": {},
+      "raw": "09:06独立计数器确认原12件全部完成，当前积压0件。",
+      "facts": {
+        "backlog": 0,
+        "finished": 12
+      },
+      "tags": [
+        "队列"
+      ],
+      "clear": [],
+      "when": "09:06",
+      "subject": "独立计数器",
+      "question": "恢复后是否有实际完成记录？"
+    }
+  ],
+  "connections": [
+    [
+      "E1",
+      "E2",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E1",
+      "E4",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E2",
+      "E4",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E3",
+      "E4",
+      [
+        "计时"
+      ]
+    ],
+    [
+      "E1",
+      "E5",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E2",
+      "E5",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E4",
+      "E5",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E1",
+      "E6",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E2",
+      "E6",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E4",
+      "E6",
+      [
+        "队列"
+      ]
+    ],
+    [
+      "E5",
+      "E6",
+      [
+        "队列"
+      ]
+    ]
+  ],
+  "claims": [
+    {
+      "text": "最近一次有效积压观测为0件。",
+      "refs": [
+        "E6"
+      ]
+    },
+    {
+      "text": "暂停快照与客户端等待记录共同支持队列环节延迟。",
+      "refs": [
+        "E2",
+        "E4"
+      ]
+    }
+  ],
+  "archive": [
+    {
+      "text": "最近一次有效积压观测为12件。",
+      "refs": [
+        "E1"
+      ],
+      "until": "E5"
+    },
+    {
+      "text": "当前快照显示暂停。",
+      "refs": [
+        "E2"
+      ],
+      "until": "E5"
+    }
+  ],
+  "jobs": {
+    "upstream": {
+      "key": "upstream",
+      "subject": "上游计时",
+      "prompt": "事发时上游耗时是否正常？",
+      "tags": [
+        "上游",
+        "计时"
+      ],
+      "value": 7,
+      "cost": 2,
+      "write": false,
+      "created": 1,
+      "links": [],
+      "parent": [],
+      "state": "已返回",
+      "asked": "事发时上游耗时是否正常？",
+      "actor": "探索员",
+      "result": "E3"
+    },
+    "queue": {
+      "key": "queue",
+      "subject": "队列快照",
+      "prompt": "核实事发时是否暂停并保留快照。",
+      "tags": [
+        "队列"
+      ],
+      "value": 9,
+      "cost": 2,
+      "write": false,
+      "created": 1,
+      "links": [
+        "E1"
+      ],
+      "parent": [
+        "start"
+      ],
+      "state": "已返回",
+      "asked": "核实事发时是否暂停并保留快照。",
+      "actor": "调查员",
+      "result": "E2"
+    },
+    "client": {
+      "key": "client",
+      "subject": "客户端",
+      "prompt": "用户实际等待了多久？",
+      "tags": [
+        "计时"
+      ],
+      "value": 6,
+      "cost": 2,
+      "write": false,
+      "created": 1,
+      "links": [],
+      "parent": [],
+      "state": "已返回",
+      "asked": "用户实际等待了多久？",
+      "actor": "调度补位",
+      "result": "E4"
+    },
+    "resume": {
+      "key": "resume",
+      "subject": "仿真队列",
+      "prompt": "在隔离仿真里恢复处理，观察状态变化。",
+      "tags": [
+        "队列"
+      ],
+      "value": 10,
+      "cost": 2,
+      "write": true,
+      "created": 2,
+      "links": [
+        "E1",
+        "E2",
+        "E4"
+      ],
+      "parent": [
+        "start",
+        "queue",
+        "client"
+      ],
+      "state": "已返回",
+      "asked": "在隔离仿真里恢复处理，观察状态变化。",
+      "actor": "调查员",
+      "result": "E5"
+    },
+    "after": {
+      "key": "after",
+      "subject": "独立计数器",
+      "prompt": "恢复后是否有实际完成记录？",
+      "tags": [
+        "队列",
+        "计时"
+      ],
+      "value": 10,
+      "cost": 2,
+      "write": false,
+      "created": 3,
+      "links": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E5"
+      ],
+      "parent": [
+        "start",
+        "queue",
+        "upstream",
+        "client",
+        "resume"
+      ],
+      "state": "已返回",
+      "asked": "恢复后是否有实际完成记录？",
+      "actor": "调查员",
+      "result": "E6"
+    }
+  },
+  "events": [
+    {
+      "turn": 0,
+      "kind": "观察",
+      "text": "E1 09:00 仿真工单系统，当前积压12件，用户报告处理很慢。",
+      "left": 26,
+      "record": {
+        "id": "E1",
+        "key": "start",
+        "version": 0,
+        "observed": "2026-12-15T00:55:00.530718+00:00",
+        "invalid": {},
+        "raw": "09:00 仿真工单系统，当前积压12件，用户报告处理很慢。",
+        "facts": {
+          "backlog": 12
+        },
+        "tags": [
+          "队列",
+          "积压"
+        ],
+        "clear": [],
+        "when": "09:00",
+        "subject": "",
+        "question": ""
+      }
+    },
+    {
+      "turn": 1,
+      "kind": "新问题",
+      "text": "事发时上游耗时是否正常？",
+      "left": 26,
+      "job": "upstream",
+      "links": []
+    },
+    {
+      "turn": 1,
+      "kind": "新问题",
+      "text": "核实事发时是否暂停并保留快照。",
+      "left": 26,
+      "job": "queue",
+      "links": [
+        "E1"
+      ]
+    },
+    {
+      "turn": 1,
+      "kind": "新问题",
+      "text": "用户实际等待了多久？",
+      "left": 26,
+      "job": "client",
+      "links": []
+    },
+    {
+      "turn": 1,
+      "kind": "讨论",
+      "text": "独立选题与交叉阅读",
+      "left": 25,
+      "cost": 1
+    },
+    {
+      "turn": 1,
+      "kind": "提案",
+      "text": "调查员 · 核实事发时是否暂停并保留快照。",
+      "left": 25,
+      "proposal": {
+        "actor": "调查员",
+        "key": "queue",
+        "question": "核实事发时是否暂停并保留快照。",
+        "source": "规则",
+        "error": "",
+        "evidence": [
+          "E1"
+        ],
+        "worker": 0
+      }
+    },
+    {
+      "turn": 1,
+      "kind": "提案",
+      "text": "探索员 · 事发时上游耗时是否正常？",
+      "left": 25,
+      "proposal": {
+        "actor": "探索员",
+        "key": "upstream",
+        "question": "事发时上游耗时是否正常？",
+        "source": "规则",
+        "error": "",
+        "evidence": [
+          "E1"
+        ],
+        "worker": 1
+      }
+    },
+    {
+      "turn": 1,
+      "kind": "提案",
+      "text": "关联员 · 核实事发时是否暂停并保留快照。",
+      "left": 25,
+      "proposal": {
+        "actor": "关联员",
+        "key": "queue",
+        "question": "核实事发时是否暂停并保留快照。",
+        "source": "规则",
+        "error": "",
+        "evidence": [
+          "E1"
+        ],
+        "worker": 2
+      }
+    },
+    {
+      "turn": 1,
+      "kind": "行动",
+      "text": "队列快照 · 核实事发时是否暂停并保留快照。",
+      "left": 23,
+      "key": "queue",
+      "cost": 2,
+      "write": false
+    },
+    {
+      "turn": 1,
+      "kind": "行动",
+      "text": "上游计时 · 事发时上游耗时是否正常？",
+      "left": 21,
+      "key": "upstream",
+      "cost": 2,
+      "write": false
+    },
+    {
+      "turn": 1,
+      "kind": "行动",
+      "text": "客户端 · 用户实际等待了多久？",
+      "left": 19,
+      "key": "client",
+      "cost": 2,
+      "write": false
+    },
+    {
+      "turn": 1,
+      "kind": "观察",
+      "text": "E2 09:00快照显示消费暂停，工单均在等待消费。",
+      "left": 19,
+      "record": {
+        "id": "E2",
+        "key": "queue",
+        "version": 0,
+        "observed": "2026-12-15T00:55:00.532653+00:00",
+        "invalid": {},
+        "raw": "09:00快照显示消费暂停，工单均在等待消费。",
+        "facts": {
+          "paused_then": true,
+          "paused_now": true
+        },
+        "tags": [
+          "队列"
+        ],
+        "clear": [],
+        "when": "09:00",
+        "subject": "队列快照",
+        "question": "核实事发时是否暂停并保留快照。"
+      }
+    },
+    {
+      "turn": 1,
+      "kind": "观察",
+      "text": "E3 同一工单上游耗时1秒，符合平日水平。",
+      "left": 19,
+      "record": {
+        "id": "E3",
+        "key": "upstream",
+        "version": 0,
+        "observed": "2026-12-15T00:55:00.532730+00:00",
+        "invalid": {},
+        "raw": "同一工单上游耗时1秒，符合平日水平。",
+        "facts": {
+          "up": 1
+        },
+        "tags": [
+          "上游",
+          "计时"
+        ],
+        "clear": [],
+        "when": "09:00",
+        "subject": "上游计时",
+        "question": "事发时上游耗时是否正常？"
+      }
+    },
+    {
+      "turn": 1,
+      "kind": "观察",
+      "text": "E4 同一工单实际等待120秒，其中119秒等在队列。",
+      "left": 19,
+      "record": {
+        "id": "E4",
+        "key": "client",
+        "version": 0,
+        "observed": "2026-12-15T00:55:00.532777+00:00",
+        "invalid": {},
+        "raw": "同一工单实际等待120秒，其中119秒等在队列。",
+        "facts": {
+          "wait": 119
+        },
+        "tags": [
+          "计时",
+          "队列"
+        ],
+        "clear": [],
+        "when": "09:00",
+        "subject": "客户端",
+        "question": "用户实际等待了多久？"
+      }
+    },
+    {
+      "turn": 1,
+      "kind": "竞争解释",
+      "text": "上游变慢 / 队列暂停 / 显示延迟",
+      "left": 19
+    },
+    {
+      "turn": 1,
+      "kind": "重评",
+      "text": "最近一次有效积压观测为12件。；当前快照显示暂停。；暂停快照与客户端等待记录共同支持队列环节延迟。",
+      "left": 19,
+      "claims": [
+        {
+          "text": "最近一次有效积压观测为12件。",
+          "refs": [
+            "E1"
+          ]
+        },
+        {
+          "text": "当前快照显示暂停。",
+          "refs": [
+            "E2"
+          ]
+        },
+        {
+          "text": "暂停快照与客户端等待记录共同支持队列环节延迟。",
+          "refs": [
+            "E2",
+            "E4"
+          ]
+        }
+      ],
+      "missing": [
+        "resumed",
+        "finished"
+      ]
+    },
+    {
+      "turn": 2,
+      "kind": "新问题",
+      "text": "在隔离仿真里恢复处理，观察状态变化。",
+      "left": 19,
+      "job": "resume",
+      "links": [
+        "E1",
+        "E2",
+        "E4"
+      ]
+    },
+    {
+      "turn": 2,
+      "kind": "讨论",
+      "text": "独立选题与交叉阅读",
+      "left": 18,
+      "cost": 1
+    },
+    {
+      "turn": 2,
+      "kind": "提案",
+      "text": "调查员 · 在隔离仿真里恢复处理，观察状态变化。",
+      "left": 18,
+      "proposal": {
+        "actor": "调查员",
+        "key": "resume",
+        "question": "在隔离仿真里恢复处理，观察状态变化。",
+        "source": "规则",
+        "error": "",
+        "evidence": [
+          "E4",
+          "E2",
+          "E1",
+          "E3"
+        ],
+        "worker": 0
+      }
+    },
+    {
+      "turn": 2,
+      "kind": "行动",
+      "text": "仿真队列 · 在隔离仿真里恢复处理，观察状态变化。",
+      "left": 16,
+      "key": "resume",
+      "cost": 2,
+      "write": true
+    },
+    {
+      "turn": 2,
+      "kind": "观察",
+      "text": "E5 09:04 已在仿真环境恢复消费，旧积压值失去时效。",
+      "left": 16,
+      "record": {
+        "id": "E5",
+        "key": "resume",
+        "version": 1,
+        "observed": "2026-12-15T00:55:00.533025+00:00",
+        "invalid": {
+          "paused_now": "E2",
+          "backlog": "E1"
+        },
+        "raw": "09:04 已在仿真环境恢复消费，旧积压值失去时效。",
+        "facts": {
+          "resumed": true
+        },
+        "tags": [
+          "队列"
+        ],
+        "clear": [
+          "backlog",
+          "paused_now"
+        ],
+        "when": "09:04",
+        "subject": "仿真队列",
+        "question": "在隔离仿真里恢复处理，观察状态变化。"
+      }
+    },
+    {
+      "turn": 2,
+      "kind": "状态更新",
+      "text": "旧字段停止作为当前依据：paused_now、backlog",
+      "left": 16,
+      "fields": {
+        "paused_now": "E2",
+        "backlog": "E1"
+      }
+    },
+    {
+      "turn": 2,
+      "kind": "竞争解释",
+      "text": "上游变慢 / 队列暂停 / 显示延迟",
+      "left": 16
+    },
+    {
+      "turn": 2,
+      "kind": "重评",
+      "text": "暂停快照与客户端等待记录共同支持队列环节延迟。",
+      "left": 16,
+      "claims": [
+        {
+          "text": "暂停快照与客户端等待记录共同支持队列环节延迟。",
+          "refs": [
+            "E2",
+            "E4"
+          ]
+        }
+      ],
+      "missing": [
+        "finished",
+        "backlog"
+      ]
+    },
+    {
+      "turn": 3,
+      "kind": "新问题",
+      "text": "恢复后是否有实际完成记录？",
+      "left": 16,
+      "job": "after",
+      "links": [
+        "E1",
+        "E2",
+        "E3",
+        "E4",
+        "E5"
+      ]
+    },
+    {
+      "turn": 3,
+      "kind": "讨论",
+      "text": "独立选题与交叉阅读",
+      "left": 15,
+      "cost": 1
+    },
+    {
+      "turn": 3,
+      "kind": "提案",
+      "text": "调查员 · 恢复后是否有实际完成记录？",
+      "left": 15,
+      "proposal": {
+        "actor": "调查员",
+        "key": "after",
+        "question": "恢复后是否有实际完成记录？",
+        "source": "规则",
+        "error": "",
+        "evidence": [
+          "E4",
+          "E5",
+          "E2",
+          "E3",
+          "E1"
+        ],
+        "worker": 0
+      }
+    },
+    {
+      "turn": 3,
+      "kind": "行动",
+      "text": "独立计数器 · 恢复后是否有实际完成记录？",
+      "left": 13,
+      "key": "after",
+      "cost": 2,
+      "write": false
+    },
+    {
+      "turn": 3,
+      "kind": "观察",
+      "text": "E6 09:06独立计数器确认原12件全部完成，当前积压0件。",
+      "left": 13,
+      "record": {
+        "id": "E6",
+        "key": "after",
+        "version": 1,
+        "observed": "2026-12-15T00:55:00.533334+00:00",
+        "invalid": {},
+        "raw": "09:06独立计数器确认原12件全部完成，当前积压0件。",
+        "facts": {
+          "backlog": 0,
+          "finished": 12
+        },
+        "tags": [
+          "队列"
+        ],
+        "clear": [],
+        "when": "09:06",
+        "subject": "独立计数器",
+        "question": "恢复后是否有实际完成记录？"
+      }
+    },
+    {
+      "turn": 3,
+      "kind": "竞争解释",
+      "text": "上游变慢 / 队列暂停 / 显示延迟",
+      "left": 13
+    },
+    {
+      "turn": 3,
+      "kind": "重评",
+      "text": "最近一次有效积压观测为0件。；暂停快照与客户端等待记录共同支持队列环节延迟。",
+      "left": 13,
+      "claims": [
+        {
+          "text": "最近一次有效积压观测为0件。",
+          "refs": [
+            "E6"
+          ]
+        },
+        {
+          "text": "暂停快照与客户端等待记录共同支持队列环节延迟。",
+          "refs": [
+            "E2",
+            "E4"
+          ]
+        }
+      ],
+      "missing": []
+    },
+    {
+      "turn": 3,
+      "kind": "复核",
+      "text": "检查所需字段、来源和候选解释",
+      "left": 12,
+      "cost": 1,
+      "refs": [
+        "E4",
+        "E3",
+        "E2",
+        "E5",
+        "E6"
+      ]
+    },
+    {
+      "turn": 3,
+      "kind": "结束",
+      "text": "已结案 · 通过领域证据检查",
+      "left": 12
+    }
+  ]
+}

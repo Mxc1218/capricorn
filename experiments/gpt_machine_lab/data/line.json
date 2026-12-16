@@ -1,0 +1,118 @@
+{
+  "title": "机器 B · 分拣台交付节拍下降",
+  "goal": "symptom",
+  "nodes": [
+    {
+      "id": "cause0_0",
+      "label": "托盘补给间隔变长",
+      "area": "进料",
+      "cost": 1
+    },
+    {
+      "id": "cause0_1",
+      "label": "物料尺寸不匹配",
+      "area": "进料",
+      "cost": 2
+    },
+    {
+      "id": "stage0",
+      "label": "进料等待",
+      "parents": [
+        "cause0_0",
+        "cause0_1"
+      ],
+      "area": "进料"
+    },
+    {
+      "id": "cause1_0",
+      "label": "秤读数持续波动",
+      "area": "称量",
+      "cost": 1
+    },
+    {
+      "id": "cause1_1",
+      "label": "重复称重次数增加",
+      "area": "称量",
+      "cost": 2
+    },
+    {
+      "id": "stage1",
+      "label": "称重环节超时",
+      "parents": [
+        "cause1_0",
+        "cause1_1"
+      ],
+      "area": "称量"
+    },
+    {
+      "id": "cause2_0",
+      "label": "标签批次间隔过长",
+      "area": "贴标",
+      "cost": 1
+    },
+    {
+      "id": "cause2_1",
+      "label": "标签队列重复入队",
+      "area": "贴标",
+      "cost": 2
+    },
+    {
+      "id": "stage2",
+      "label": "贴标处理时间增长",
+      "parents": [
+        "cause2_0",
+        "cause2_1"
+      ],
+      "area": "贴标"
+    },
+    {
+      "id": "cause3_0",
+      "label": "周转箱未及时返回",
+      "area": "转运",
+      "cost": 1
+    },
+    {
+      "id": "cause3_1",
+      "label": "班次交接期间积压",
+      "area": "转运",
+      "cost": 2
+    },
+    {
+      "id": "stage3",
+      "label": "转运等待",
+      "parents": [
+        "cause3_0",
+        "cause3_1"
+      ],
+      "area": "转运"
+    },
+    {
+      "id": "group0",
+      "label": "准备段滞后",
+      "area": "汇聚",
+      "parents": [
+        "stage0",
+        "stage2"
+      ]
+    },
+    {
+      "id": "group1",
+      "label": "流转段滞后",
+      "area": "汇聚",
+      "parents": [
+        "stage1",
+        "stage3"
+      ]
+    },
+    {
+      "id": "symptom",
+      "label": "交付延期",
+      "area": "用户体验",
+      "parents": [
+        "group0",
+        "group1"
+      ]
+    }
+  ],
+  "max_faults": 2
+}

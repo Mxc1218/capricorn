@@ -193,6 +193,7 @@ async function loadTree(pid, silent) {
   renderStats(data); renderTimers(data); renderHints(data);
   if(!previous||previous.project.id!==data.project.id)loadPins();
   // Draw only the active view, once. Reasoning handles unchanged-content reuse.
+  if (state.view === "rounds" && !(data.rounds || []).length) state.view = "reasoning";
   setView(state.view);
   renderExecutionPanel(previous,data);
   if (selected && (selected.kind === "fact" ? FACTS[selected.id] : INTENTS[selected.id])) {
@@ -453,12 +454,66 @@ function togglePlay() {
 }
 
 /* Dashboard/view and refresh coordination; the SVG remains the full-data view. */
+function renderRounds() {
+  const board = $("#rounds-board");
+  const start = $("#rounds-start");
+  if (!board) return;
+  const rounds = (state.data && state.data.rounds) || [];
+  const collectors = rounds.filter(r => r.role === "collector");
+  const rr = rounds.filter(r => r.role !== "collector");
+  board.textContent = "";
+  if (start) {
+    start.textContent = "";
+    collectors.forEach(r => {
+      const c = document.createElement("div"); c.className = "round-start-card";
+      const b = document.createElement("b"); b.textContent = "Collector"; c.appendChild(b);
+      const t = document.createElement("p"); t.textContent = String(r.result || "侦察阶段"); c.appendChild(t);
+      if (state.data && state.data.project && state.data.project.id) {
+        const a = document.createElement("a");
+        a.href = "/timeline/" + encodeURIComponent(state.data.project.id) + "?role=collector";
+        a.target = "_blank"; a.rel = "noopener";
+        a.className = "collector-trace-link";
+        a.textContent = "查看 Collector 轨迹";
+        c.appendChild(a);
+      }
+      start.appendChild(c);
+    });
+  }
+  const cnt = $("#rounds-count"); if (cnt) cnt.textContent = rr.length ? (rr.length + " 轮") : "";
+  if (!rr.length) {
+    const e = document.createElement("div"); e.className = "round-empty"; e.textContent = collectors.length ? "只有 Collector 阶段，没有 Planner 轮次" : "该项目没有 rounds 数据";
+    board.appendChild(e); return;
+  }
+  rr.forEach((r, i) => {
+    const col = document.createElement("div"); col.className = "round-col";
+    const h = document.createElement("h3");
+    h.textContent = "Round " + (i + 1);
+    const meta = document.createElement("span"); meta.textContent = "计划 + 执行";
+    h.appendChild(meta); col.appendChild(h);
+    const p = r.planner || null;
+    if (p) {
+      const c = document.createElement("div"); c.className = "round-card";
+      const b = document.createElement("b"); b.textContent = "Planner"; c.appendChild(b);
+      const t = document.createElement("p"); t.textContent = (p.hypothesis ? (p.hypothesis + "\n\n") : "") + (p.task || ""); c.appendChild(t);
+      col.appendChild(c);
+    }
+    if (r.operator) {
+      const c = document.createElement("div"); c.className = "round-card op";
+      const b = document.createElement("b"); b.textContent = "Operator"; c.appendChild(b);
+      const t = document.createElement("p"); t.textContent = String(r.operator); c.appendChild(t);
+      col.appendChild(c);
+    }
+    board.appendChild(col);
+  });
+}
+
 function setView(view) {
-  if (!["reasoning","overview","current","graph"].includes(view)) view = "reasoning";
+  if (!["rounds","reasoning","overview","current","graph"].includes(view)) view = "reasoning";
   state.view = view;
+  $("#rounds").hidden = view !== "rounds";
   $("#reasoning").hidden = view !== "reasoning";
   $("#stage").classList.toggle("reasoning-stage",view === "reasoning");
-  $("#tools").hidden = view === "reasoning";
+  $("#tools").hidden = view === "reasoning" || view === "rounds";
   $("#overview").hidden = view !== "overview";
   $("#current-view").hidden = view !== "current";
   $("#tree").toggleAttribute("hidden", view !== "graph");
@@ -475,6 +530,7 @@ function setView(view) {
     renderDashboard(state.data);state.dashboardRenderedRevision=state.dataRevision;
   }
   if (view === "reasoning") renderReasoning();
+  if (view === "rounds") renderRounds();
   syncCanvasFocusContext();
   try { const url = new URL(location.href); url.searchParams.set("view",view); history.replaceState(null,"",url); } catch (e) {}
 }
@@ -599,7 +655,7 @@ function urlParam(k) {
        无论哪种，容器尺寸一变都会由下面的 ResizeObserver 重算 ——
        这才是"面板开关会不会带着画布一起重排"的关键。 */
     setFitMode(urlParam("fit") === "1");
-    setView(urlParam("view") || "reasoning");
+    setView(urlParam("view") || "rounds");
     startRefreshLoop();
     startTimerLoop();
 

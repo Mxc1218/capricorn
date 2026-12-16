@@ -6,3 +6,41 @@ eval/results/
 .DS_Store
 live/
 .issues/
+
+# ── 运行产物与真实靶机情报：不许进仓库 ──────────────────────────
+# 2026-11-23 补：这些东西曾经被提交过（flag.txt 从 488a772 起就在历史里）。
+# 它们含真实靶机地址、扫描结果、抓到的 cookie/口令、题目答案。
+# 已经跟踪的用 git rm --cached 摘掉；要彻底清除需要重写历史。
+flag.txt
+full_tcp.*
+nmap_svc.txt
+p80.html
+page443.html
+eval/answers/*.txt
+eval/boards/*.jsonl
+bench/htb/
+policy_audit.jsonl
+*.tmp
+
+bench/eval_runs/
+
+# ── 2026-12-16 交接快照：真实靶机运行产物/情报，不进仓库 ──────────
+# bench/vulnhub10 内有 flag、私钥、口令与抓包截图；runs_htb 等是运行输出。
+bench/vulnhub10/
+bench/runs_htb/
+bench/runs_prev_20261208/
+bench/isolated/
+bench/design_runs/
+bench/qa/
+bench/local-verify/
+bench/htb_starting_point/
+_exp_v2/
+
+# 含真实 flag / 私钥 / 口令的文档、截图与临时脚本
+docs/NYX_KERNEL_*_REPORT.md
+docs/*-tree*.json
+docs/_*.py
+docs/architecture_question_driven.html
+docs/*.png
+bench/design_flow.py
+bench/kernel_nyx*.py

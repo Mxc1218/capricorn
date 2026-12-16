@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Capricorn 问题/假设中心架构</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; background:#f5f7fb; color:#17223b;
+    font-family:"Segoe UI","Microsoft YaHei","PingFang SC",Arial,sans-serif; }
+  .canvas { position:relative; width:1800px; height:1120px; overflow:hidden;
+    background:radial-gradient(circle at 18% 12%, #ffffff 0, #f5f7fb 34%, #eef3fa 100%); }
+  svg.links { position:absolute; inset:0; width:1800px; height:1120px; pointer-events:none; }
+  .title { position:absolute; left:60px; top:34px; }
+  .title h1 { margin:0; font-size:36px; letter-spacing:-0.5px; font-weight:750; }
+  .title p { margin:10px 0 0; color:#607089; font-size:17px; }
+  .badge { display:inline-block; margin-left:14px; vertical-align:middle; padding:6px 12px;
+    border-radius:999px; background:#e8f1ff; color:#1d4ed8; font-size:13px; font-weight:650; }
+  .card { position:absolute; background:#fff; border:1px solid #dbe3ef; border-radius:18px;
+    box-shadow:0 8px 24px rgba(31,52,91,.06); }
+  .scheduler { left:610px; top:132px; width:580px; height:104px; padding:18px 24px; background:#17223b;
+    border-color:#17223b; color:#fff; box-shadow:0 14px 32px rgba(23,34,59,.22); }
+  .scheduler .kicker { color:#93c5fd; }
+  .scheduler h2 { margin:2px 0 6px; font-size:24px; }
+  .scheduler small { color:#cbd5e1; font-size:14px; }
+  .kicker { font-size:12px; font-weight:750; letter-spacing:1.6px; text-transform:uppercase; color:#64748b; }
+  .agent { top:300px; width:250px; height:170px; padding:18px 20px 14px; border-top:5px solid; }
+  .agent h3 { margin:4px 0 7px; font-size:21px; }
+  .agent p { margin:0; color:#56657c; line-height:1.45; font-size:13px; }
+  .agent .small { margin-top:7px; color:#8a99ad; font-size:11px; }
+  .agent.invest { left:90px; border-top-color:#2563eb; }
+  .agent.hyp { left:400px; border-top-color:#0f766e; }
+  .agent.corr { left:710px; border-top-color:#b45309; }
+  .agent.verify { left:1020px; border-top-color:#b91c1c; }
+  .kb { left:90px; top:515px; width:1120px; height:350px; padding:20px 24px 18px;
+    background:#fbfdff; border-color:#cbd8ea; }
+  .kb h2 { margin:2px 0 4px; font-size:22px; }
+  .kb .hint { color:#718096; font-size:13px; margin-bottom:12px; }
+  .layer { position:relative; height:46px; margin:8px 0; border-radius:11px; background:#fff;
+    border:1px solid #e1e8f2; padding:9px 16px 8px 20px; display:flex; align-items:center; gap:14px; }
+  .layer:before { content:""; position:absolute; left:0; top:0; bottom:0; width:6px;
+    border-radius:11px 0 0 11px; background:#94a3b8; }
+  .layer b { font-size:14px; min-width:105px; }
+  .layer span { color:#64748b; font-size:13px; }
+  .layer.q:before { background:#7c3aed; }
+  .layer.e:before { background:#64748b; }
+  .layer.f:before { background:#2563eb; }
+  .layer.i:before { background:#0f766e; }
+  .layer.x:before { background:#b45309; }
+  .executor { left:90px; top:903px; width:520px; height:90px; padding:17px 22px; }
+  .executor h2 { margin:2px 0 4px; font-size:21px; }
+  .executor p { margin:0; color:#64748b; font-size:13px; }
+  .target { left:700px; top:903px; width:510px; height:90px; padding:17px 22px; background:#f8fbff; }
+  .target h2 { margin:2px 0 4px; font-size:21px; }
+  .target p { margin:0; color:#64748b; font-size:13px; }
+  .side { left:1320px; top:300px; width:420px; height:693px; padding:24px; }
+  .side h2 { margin:2px 0 16px; font-size:21px; }
+  .map { border-top:1px solid #e5ebf3; padding:10px 0; font-size:14px; color:#475569; }
+  .map b { color:#17223b; font-family:Consolas,monospace; font-size:13px; }
+  .side .note { margin-top:18px; padding:14px; border-radius:12px; background:#f1f5f9; color:#475569;
+    font-size:13px; line-height:1.6; }
+  .side .phase { margin-top:16px; }
+  .side .phase h3 { margin:0 0 10px; font-size:14px; color:#17223b; }
+  .phase-row { display:flex; gap:10px; align-items:center; margin:8px 0; font-size:13px; color:#64748b; }
+  .num { width:22px; height:22px; border-radius:50%; background:#dbeafe; color:#1d4ed8;
+    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; }
+  .footer { position:absolute; left:90px; top:1038px; color:#64748b; font-size:14px; }
+  .footer b { color:#17223b; }
+  .linklabel { font-size:12px; fill:#64748b; font-family:"Segoe UI","Microsoft YaHei",sans-serif; }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <svg class="links" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+        <path d="M0,0 L0,6 L8,3 z" fill="#94a3b8"/>
+      </marker>
+      <marker id="a2" markerWidth="10" markerHeight="10" refX="2" refY="3" orient="auto">
+        <path d="M8,0 L8,6 L0,3 z" fill="#94a3b8"/>
+      </marker>
+    </defs>
+    <!-- scheduler bus -->
+    <path d="M900,236 V262 H215 V296" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)"/>
+    <path d="M900,262 V296" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)"/>
+    <path d="M900,262 H525 V296" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)"/>
+    <path d="M900,262 H835 V296" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)"/>
+    <path d="M900,262 H1145 V296" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)"/>
+    <!-- agents <-> kb -->
+    <path d="M215,451 V511" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a2)"/>
+    <path d="M525,451 V511" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a2)"/>
+    <path d="M835,451 V511" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a2)"/>
+    <path d="M1145,451 V511" stroke="#94a3b8" stroke-width="2" fill="none" marker-end="url(#a)" marker-start="url(#a2)"/>
+    <!-- kb to executor -->
+    <path d="M350,865 V899" stroke="#94a3b8" stroke-width="2.2" fill="none" marker-end="url(#a)"/>
+    <!-- executor to target -->
+    <path d="M610,948 H696" stroke="#94a3b8" stroke-width="2.2" fill="none" marker-end="url(#a)"/>
+    <!-- target loop back to kb -->
+    <path d="M1200,948 H1260 V620 H1216" stroke="#cbd5e1" stroke-width="2" fill="none" stroke-dasharray="7 7" marker-end="url(#a)"/>
+  
+    <text x="910" y="252" class="linklabel">分配问题 / 预算 / 目标锁</text>
+    <text x="610" y="493" class="linklabel">读写共享知识</text>
+    <text x="360" y="887" class="linklabel">派发动作</text>
+    <text x="1218" y="778" class="linklabel">证据回流</text>
+</svg>
+
+  <div class="title">
+    <h1>Capricorn · 问题 / 假设中心架构 <span class="badge">Scheduler 管资源，Agent 管思考</span></h1>
+    <p>Agent 是临时认知资源；问题、假设、证据和依赖关系长期保存在共享知识库里。</p>
+  </div>
+
+  <div class="card scheduler">
+    <div class="kicker">Scheduler / Resource Manager</div>
+    <h2>调度与资源管理</h2>
+    <small>分配预算 · 排序问题 · 目标锁 · 决定停止 · <b>不拥有最终解释权</b></small>
+  </div>
+
+  <div class="card agent invest">
+    <div class="kicker">Investigator</div>
+    <h3>调查 Agent</h3>
+    <p>围绕一个问题取回证据：扫描、读取、枚举、验证。</p>
+    <div class="small">交付原始证据、事实、未解释发现</div>
+  </div>
+
+  <div class="card agent hyp">
+    <div class="kicker">Hypothesis Agent</div>
+    <h3>假设 Agent</h3>
+    <p>提出多个竞争性解释，写下支持证据、成立前提和 kill criteria。</p>
+    <div class="small">不是只有一个主假设</div>
+  </div>
+
+  <div class="card agent corr">
+    <div class="kicker">Correlation Agent</div>
+    <h3>关联 Agent</h3>
+    <p>专门找跨方向联系：隐藏文件、哈希线索、凭据、端口和异常。</p>
+    <div class="small">发现“没人负责去找”的联系</div>
+  </div>
+
+  <div class="card agent verify">
+    <div class="kicker">Verifier</div>
+    <h3>反驳 Agent</h3>
+    <p>寻找反例、未验证前提和其他解释；独立挑战结论。</p>
+    <div class="small">最终结论必须经得起反驳</div>
+  </div>
+
+  <div class="card kb">
+    <h2>共享案件知识库</h2>
+    <div class="hint">长期存在，按需读取；Agent 退出后知识仍保留</div>
+    <div class="layer q"><b>问题池 Questions</b><span>待研究的问题 · 信息增益 · 假设区分度 · 成本 · 优先级</span></div>
+    <div class="layer e"><b>原始证据 Evidence</b><span>trace · stdout/stderr · HTTP 响应 · 文件内容 · artifact 路径</span></div>
+    <div class="layer f"><b>事实层 Asset Graph</b><span>Host / Service / Endpoint / Identity / Secret / Artifact</span></div>
+    <div class="layer i"><b>推理层 Exploration + TMS</b><span>Intent · Hypothesis · Observation · depends_on · contradicts · invalidated_by</span></div>
+    <div class="layer x"><b>解释层 Attack Paths</b><span>多条攻击路径并存：初始访问 → 认证 → 提权 → root</span></div>
+  </div>
+
+  <div class="card executor">
+    <div class="kicker">Executor</div>
+    <h2>Operator / 工具执行</h2>
+    <p>只执行被派发的动作；结果作为原始证据返回知识库。</p>
+  </div>
+
+  <div class="card target">
+    <div class="kicker">Target</div>
+    <h2>目标机与真实环境</h2>
+    <p>Nyx / Jetty / Moonraker / Insanity / DB9</p>
+  </div>
+
+  <div class="card side">
+    <h2>从现有代码映射</h2>
+    <div class="map"><b>assets.json</b>　→　事实层</div>
+    <div class="map"><b>exploration.json</b>　→　推理层</div>
+    <div class="map"><b>Planner</b>　→　调查 / 假设 Agent 之一</div>
+    <div class="map"><b>Operator</b>　→　Executor</div>
+    <div class="map"><b>Check</b>　→　Verifier 的判定</div>
+    <div class="map"><b>新增</b>　→　问题池 · 关联 Agent · TMS 依赖</div>
+
+    <div class="note">
+      <b>核心变化</b><br>
+      不是让一个 Planner 记住所有事情，而是让<br>
+      <b>Question / Hypothesis / Evidence / Dependency</b><br>
+      成为持久对象；Planner、Operator 都可以被替换。
+    </div>
+
+    <div class="phase">
+      <h3>证据共享的三个阶段</h3>
+      <div class="phase-row"><span class="num">1</span><span>独立侦察：共享证据，隐藏观点</span></div>
+      <div class="phase-row"><span class="num">2</span><span>假设竞争：公开假设与支持证据</span></div>
+      <div class="phase-row"><span class="num">3</span><span>反驳审查：公开全部论证与反例</span></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <b>记住：</b>持久的是问题、假设和证据；Agent 可以销毁并重新创建。
+  </div>
+</div>
+</body>
+</html>

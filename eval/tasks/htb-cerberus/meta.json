@@ -3,5 +3,6 @@
   "max_steps": 40,
   "kind": "htb",
   "mode": "field",
-  "target": "10.129.232.100"
+  "target": "10.0.0.0",
+  "note": "target 是占位地址：真实靶机地址不要提交进仓库（见 SECURITY.md）"
 }

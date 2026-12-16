@@ -690,3 +690,29 @@ body.canvas-focus #side:not(.hide){position:relative;inset:auto;flex:0 0 min(360
   #canvas-focus-context{max-width:240px;flex-basis:130px}
   #canvas-focus-search{width:115px;flex-basis:115px}
 }
+
+
+/* 轮次视图：第一轮第一列，第二轮第二列，从左往右 */
+#rounds{min-height:0;overflow:auto;padding:14px 16px}
+.rounds-head{display:flex;align-items:center;gap:10px;margin:0 0 10px;color:var(--fg2)}
+.rounds-head strong{font-size:15px;color:var(--fg)}
+#rounds-board{display:flex;gap:14px;align-items:flex-start;min-height:200px}
+.round-col{flex:0 0 300px;max-width:300px;background:var(--card);border:1px solid var(--card-line);border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.round-col h3{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+.round-col h3 span{color:var(--fg3);font-size:11px;font-weight:400}
+.round-card{border:1px solid var(--line);border-radius:8px;padding:7px 8px;margin:0 0 7px;background:var(--panel)}
+.round-card b{display:block;font-size:11px;color:var(--violet);margin-bottom:3px}
+.round-card p{margin:0;font-size:12px;line-height:1.45;color:var(--fg2);white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+.round-card.op b{color:var(--green)}
+.round-empty{color:var(--fg3);font-size:12px;padding:8px}
+
+
+.rounds-start{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.round-start-card{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--panel);min-width:260px;max-width:460px}
+.round-start-card b{display:block;font-size:11px;color:var(--cyan);margin-bottom:3px}
+.round-start-card p{margin:0;font-size:12px;color:var(--fg2);white-space:pre-wrap;overflow-wrap:anywhere;max-height:90px;overflow:auto}
+
+
+.collector-trace-link{display:inline-block;margin-top:6px;font-size:12px;color:var(--cyan);text-decoration:none;border-bottom:1px dotted var(--cyan)}
+.collector-trace-link:hover{color:var(--fg)}
+

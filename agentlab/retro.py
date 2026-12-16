@@ -43,34 +43,55 @@ def op_text(ev: dict) -> str:
     return " ".join(parts)[:600]
 
 
+# 一条 note 往回覆盖多久的命令。见 collect() 里的实测数据：30 秒能把
+# "长而散"和"短而准"分开，再大就退化成任务级口径。
+NOTE_WINDOW_S = 30.0
+
+
 def collect(run_dir: Path) -> tuple:
-    """把这一轮的所有操作摊平，并标注"这次操作之后有没有产出"。"""
+    """把这一轮的所有操作摊平，并标注"这次操作之后有没有引出结论"。
+
+    ★ 2026-11-23：原来按【任务级】判 —— 任务里只要有一条 ≥60 字的 note，就把它的
+      所有操作都标成"有产出"。a-05 于是出现 416 次未命中规则的操作里 370 次"有产出"，
+      这个 97% 会把规则表往错的方向推（规则表正是靠这列决定升降级的）。
+      现在按【时间窗】判：一条实质 note 只归给它之前 NOTE_WINDOW_S 秒内的命令。
+      实测同一批数据：30 秒窗下 a-05 是 26%、e1-04 是 81%、e1-01 是 64% ——
+      长而散的跑分和短而准的跑分终于能区分开。窗口再放大到 300 秒就全都回到 86~97%，
+      等于没改。所以 30 秒不是随手定的。
+    """
     ops = []
     helper_ops = 0
     for tf in sorted((run_dir / "traces").glob("*.jsonl")):
         events = load_trace(tf)
-        # 这条 trace = 一个任务。"有产出"按【任务级】判：
-        #   该任务写过一条像样的 note（≥60 字），说明它确实拿到了东西。
-        #   不按"操作后 180 秒内有没有 note"判 —— 那个太松，会把纯侦察也算成有产出。
-        produced = any(e.get("kind") == "tool" and e.get("name") == "note"
-                       and len(str((e.get("args") or {}).get("content") or "")) >= 60
-                       for e in events)
+        pending: list[dict] = []
         for e in events:
             if e.get("kind") != "tool":
                 continue
-            if e.get("name") != "run_shell":
-                helper_ops += 1
+            name = e.get("name") or ""
+            if name == "run_shell":
+                op = {
+                    "trace": tf.name,
+                    "ts": float(e.get("ts") or 0),
+                    "tool": name,
+                    "text": op_text(e),
+                    "seconds": float(e.get("seconds") or 0),
+                    "obs_len": len(str(e.get("observation") or "")),
+                    "produced": False,
+                }
+                ops.append(op)
+                pending.append(op)
                 continue
-            ts = float(e.get("ts") or 0)
-            ops.append({
-                "trace": tf.name,
-                "ts": ts,
-                "tool": e.get("name") or "",
-                "text": op_text(e),
-                "seconds": float(e.get("seconds") or 0),
-                "obs_len": len(str(e.get("observation") or "")),
-                "produced": produced,
-            })
+            helper_ops += 1
+            if name == "note":
+                body = str((e.get("args") or {}).get("content") or "")
+                if len(body) < 60:
+                    continue
+                now = float(e.get("ts") or 0)
+                for op in pending:
+                    if now - op["ts"] <= NOTE_WINDOW_S:
+                        op["produced"] = True
+                # 超出窗口的旧命令不会再被这条 note 覆盖，直接丢掉，别越攒越多
+                pending = [op for op in pending if now - op["ts"] <= NOTE_WINDOW_S]
     meta = {}
     try:
         meta = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))

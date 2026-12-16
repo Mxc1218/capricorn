@@ -23,7 +23,10 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-KINDS = ("host", "service", "vuln", "cred", "loot", "flag", "note")
+# ★ 2026-11-23：补上 goal。规划者申报"目标达成"时要往黑板写一条 kind=goal 的事实，
+#   但 KINDS 里原来没有它 —— add() 直接 ValueError，而异常在 reason 线程里被吞掉，
+#   表现成"规划者失败"。完成标志是那么重要的东西，不能连存都存不进去。
+KINDS = ("host", "service", "vuln", "cred", "loot", "flag", "note", "goal")
 # 证据分级：这条事实"可信到什么程度"。旧前端那套最值钱的就是这个，
 # 它把"候选 flag"和"通过回执"分得很开，避免把猜测当结论往上叠。
 STATUSES = ("unverified", "candidate", "accepted", "rejected", "negated")
@@ -127,9 +130,10 @@ class Board:
         facts = self.all()
         if not facts:
             return "(空)"
-        shown = facts[-limit:]
+        # limit<=0 表示全文：规划者要看全部事实时用
+        shown = facts[-limit:] if limit and limit > 0 else facts
         lines = []
-        if len(facts) > len(shown):
+        if limit and limit > 0 and len(facts) > len(shown):
             lines.append("…（更早的 %d 条已省略，用 recall 查）" % (len(facts) - len(shown)))
         for f in shown:
             extra = ""

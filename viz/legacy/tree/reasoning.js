@@ -11,6 +11,36 @@ function reasoningContentKey(graph){
   reasonContentKey=JSON.stringify([graph.project.id,graph.project.title,graph.project.status,graph.facts,intents,graph.edges]);
   return reasonContentKey;
 }
+/* 固定的缩放档位；Ctrl+滚轮和 +/− 按钮在这些档位之间步进，最大 400%。 */
+const REASON_ZOOM_LEVELS=[0.5,0.75,1,1.25,1.5,2,3,4];
+function applyReasonZoom(value){
+  const svg=$('#reason-tree'),canvas=$('#reason-canvas');
+  if(!svg||!canvas)return;
+  const oldScale=Number(svg.dataset.scale)||1;
+  const anchor={x:(canvas.scrollLeft+reasonViewportWidth()/2)/oldScale,y:canvas.scrollTop/oldScale};
+  state.reasonZoom=String(value);
+  const main=$('#reason-zoom'),focus=$('#canvas-focus-zoom');
+  if(main)main.value=state.reasonZoom;
+  if(focus)focus.value=state.reasonZoom;
+  zoomReasoning();
+  requestAnimationFrame(()=>{
+    const scale=Number(svg.dataset.scale)||1;
+    canvas.scrollLeft=Math.max(0,anchor.x*scale-reasonViewportWidth()/2);
+    canvas.scrollTop=Math.max(0,anchor.y*scale);
+    updateReasonMap();
+  });
+  syncCanvasFocusContext();
+}
+function stepReasonZoom(direction){
+  const svg=$('#reason-tree');if(!svg)return;
+  const cur=Number(svg.dataset.scale)||1;
+  const next=direction>0
+    ? REASON_ZOOM_LEVELS.find(v=>v>cur+0.001)
+    : [...REASON_ZOOM_LEVELS].reverse().find(v=>v<cur-0.001);
+  if(next==null)return;
+  applyReasonZoom(String(next));
+}
+
 /* A dependency tree is the primary view; dashboards and lanes remain secondary. */
 function initReasoning() {
   $('#reason-layout').addEventListener('change',event=>{
@@ -34,9 +64,12 @@ function initReasoning() {
     requestAnimationFrame(()=>focusReasonNode(event.target.value==='all'?'fact:origin':'fact:'+event.target.value));
   });
   $('#reason-zoom').addEventListener('change', event => {
-    state.reasonZoom=event.target.value; zoomReasoning();
-    syncCanvasFocusContext();
+    applyReasonZoom(event.target.value);
   });
+  for(const [id,dir] of [['btnReasonZoomIn',1],['btnReasonZoomOut',-1],['btnFocusZoomIn',1],['btnFocusZoomOut',-1]]){
+    const button=$('#'+id);
+    if(button)button.addEventListener('click',()=>stepReasonZoom(dir));
+  }
   $('#reason-expand').addEventListener('click', () => {
     state.reasonMode=state.reasonMode==='success'?'ancestors':'all'; state.traceMode=null; renderReasoning();
   });
@@ -53,6 +86,12 @@ function initReasoning() {
     canvas.scrollLeft=world.x*scale-reasonViewportWidth()/2;canvas.scrollTop=world.y*scale-canvas.clientHeight/2;
   });
   const canvas=$('#reason-canvas');
+  // Ctrl + 滚轮（触控板用 metaKey）以视口中心为锚点放大/缩小推理树。
+  canvas.addEventListener('wheel', event => {
+    if(!(event.ctrlKey||event.metaKey))return;
+    event.preventDefault();
+    stepReasonZoom(event.deltaY<0?1:-1);
+  },{passive:false});
   let mapFrame=0;
   canvas.addEventListener('scroll',()=>{if(!mapFrame)mapFrame=requestAnimationFrame(()=>{mapFrame=0;updateReasonMap();});},{passive:true});
   let drag=null;

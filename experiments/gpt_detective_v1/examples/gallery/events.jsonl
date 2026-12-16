@@ -1,0 +1,44 @@
+{"turn": 0, "kind": "观察", "text": "E1 标准时间20:12林在大堂，大堂到东厅最快8分钟。展品已不在原处。", "left": 26, "record": {"id": "E1", "key": "start", "version": 0, "observed": "2026-12-15T00:56:13.753866+00:00", "invalid": {}, "raw": "标准时间20:12林在大堂，大堂到东厅最快8分钟。展品已不在原处。", "facts": {"lobby": 12, "walk": 8}, "tags": ["林", "东厅", "时间"], "clear": [], "when": "事发期间", "subject": "", "question": ""}}
+{"turn": 1, "kind": "新问题", "text": "取走展品时你看到了什么？如何确定时间？", "left": 26, "job": "witness", "links": ["E1"]}
+{"turn": 1, "kind": "新问题", "text": "晚餐为什么有人说开晚了？", "left": 26, "job": "dinner", "links": []}
+{"turn": 1, "kind": "新问题", "text": "谁到过展厅，有什么可核对的身份记录？", "left": 26, "job": "desk", "links": ["E1"]}
+{"turn": 1, "kind": "新问题", "text": "晚餐供应了什么？", "left": 26, "job": "menu", "links": []}
+{"turn": 1, "kind": "讨论", "text": "独立选题与交叉阅读", "left": 25, "cost": 1}
+{"turn": 1, "kind": "提案", "text": "调查员 · 你看到林在大堂时，有什么可以确认的时间吗？", "left": 25, "proposal": {"actor": "调查员", "key": "witness", "question": "你看到林在大堂时，有什么可以确认的时间吗？", "source": "ollama", "error": "", "evidence": ["E1"], "worker": 0}}
+{"turn": 1, "kind": "提案", "text": "探索员 · 如何确定时间？", "left": 25, "proposal": {"actor": "探索员", "key": "witness", "question": "如何确定时间？", "source": "ollama", "error": "", "evidence": ["E1"], "worker": 1}}
+{"turn": 1, "kind": "提案", "text": "关联员 · 你看到林在大堂时，大堂到东厅的路径是否与展品的移动路径一致？", "left": 25, "proposal": {"actor": "关联员", "key": "witness", "question": "你看到林在大堂时，大堂到东厅的路径是否与展品的移动路径一致？", "source": "ollama", "error": "", "evidence": ["E1"], "worker": 2}}
+{"turn": 1, "kind": "行动", "text": "目击者 · 你看到林在大堂时，有什么可以确认的时间吗？", "left": 23, "key": "witness", "cost": 2, "write": false}
+{"turn": 1, "kind": "行动", "text": "登记处 · 谁到过展厅，有什么可核对的身份记录？", "left": 21, "key": "desk", "cost": 2, "write": false}
+{"turn": 1, "kind": "行动", "text": "服务员 · 晚餐为什么有人说开晚了？", "left": 19, "key": "dinner", "cost": 2, "write": false}
+{"turn": 1, "kind": "观察", "text": "E2 取走时东厅挂钟指着20:16，我看不清脸。", "left": 19, "record": {"id": "E2", "key": "witness", "version": 0, "observed": "2026-12-15T00:56:14.218536+00:00", "invalid": {}, "raw": "取走时东厅挂钟指着20:16，我看不清脸。", "facts": {"display": 16}, "tags": ["挂钟", "东厅", "时间"], "clear": [], "when": "事发期间", "subject": "目击者", "question": "你看到林在大堂时，有什么可以确认的时间吗？"}}
+{"turn": 1, "kind": "观察", "text": "E3 登记簿记载林和周均曾到场。访客有编号，但仅凭登记无法证明是谁拿的。", "left": 19, "record": {"id": "E3", "key": "desk", "version": 0, "observed": "2026-12-15T00:56:14.218624+00:00", "invalid": {}, "raw": "登记簿记载林和周均曾到场。访客有编号，但仅凭登记无法证明是谁拿的。", "facts": {"roster": true}, "tags": ["编号", "林", "周", "身份"], "clear": [], "when": "事发期间", "subject": "登记处", "question": "谁到过展厅，有什么可核对的身份记录？"}}
+{"turn": 1, "kind": "观察", "text": "E4 菜没晚。客人说东厅挂钟慢了六分钟。", "left": 19, "record": {"id": "E4", "key": "dinner", "version": 0, "observed": "2026-12-15T00:56:14.218669+00:00", "invalid": {}, "raw": "菜没晚。客人说东厅挂钟慢了六分钟。", "facts": {"rumor": 6}, "tags": ["挂钟", "晚餐"], "clear": [], "when": "事发期间", "subject": "服务员", "question": "晚餐为什么有人说开晚了？"}}
+{"turn": 1, "kind": "竞争解释", "text": "林取走 / 周取走 / 其他人或身份不明", "left": 19}
+{"turn": 1, "kind": "重评", "text": "钟差未核实，不能按挂钟读数直接排除林。", "left": 19, "claims": [{"text": "钟差未核实，不能按挂钟读数直接排除林。", "refs": ["E2"]}], "missing": ["lag", "frame", "matched", "person", "timecheck"]}
+{"turn": 2, "kind": "新问题", "text": "取走时挂钟与标准时间相差多少？", "left": 19, "job": "clock", "links": ["E1", "E2", "E4"]}
+{"turn": 2, "kind": "新问题", "text": "能从取走瞬间的画面辨认什么？", "left": 19, "job": "film", "links": ["E1", "E2", "E3"]}
+{"turn": 2, "kind": "讨论", "text": "独立选题与交叉阅读", "left": 18, "cost": 1}
+{"turn": 2, "kind": "提案", "text": "调查员 · 取走时东厅挂钟与标准时间相差多少？", "left": 18, "proposal": {"actor": "调查员", "key": "clock", "question": "取走时东厅挂钟与标准时间相差多少？", "source": "ollama", "error": "", "evidence": ["E3", "E2", "E1", "E4"], "worker": 0}}
+{"turn": 2, "kind": "提案", "text": "探索员 · 取走时东厅挂钟与标准时间相差多少？", "left": 18, "proposal": {"actor": "探索员", "key": "clock", "question": "取走时东厅挂钟与标准时间相差多少？", "source": "ollama", "error": "", "evidence": ["E3", "E2", "E1", "E4"], "worker": 1}}
+{"turn": 2, "kind": "提案", "text": "关联员 · 取走时东厅挂钟与标准时间相差多少？", "left": 18, "proposal": {"actor": "关联员", "key": "clock", "question": "取走时东厅挂钟与标准时间相差多少？", "source": "ollama", "error": "", "evidence": ["E2", "E4", "E1", "E3"], "worker": 2}}
+{"turn": 2, "kind": "行动", "text": "校时档案 · 取走时东厅挂钟与标准时间相差多少？", "left": 16, "key": "clock", "cost": 2, "write": false}
+{"turn": 2, "kind": "行动", "text": "展柜影像 · 能从取走瞬间的画面辨认什么？", "left": 14, "key": "film", "cost": 2, "write": false}
+{"turn": 2, "kind": "观察", "text": "E5 事发时，标准时间减挂钟读数为 +6 分钟，此段未调钟。", "left": 14, "record": {"id": "E5", "key": "clock", "version": 0, "observed": "2026-12-15T00:56:14.547890+00:00", "invalid": {}, "raw": "事发时，标准时间减挂钟读数为 +6 分钟，此段未调钟。", "facts": {"lag": 6}, "tags": ["挂钟", "校准", "时间"], "clear": [], "when": "事发期间", "subject": "校时档案", "question": "取走时东厅挂钟与标准时间相差多少？"}}
+{"turn": 2, "kind": "观察", "text": "E6 取走者佩戴17号牌，影像连续，可见面部。", "left": 14, "record": {"id": "E6", "key": "film", "version": 0, "observed": "2026-12-15T00:56:14.548023+00:00", "invalid": {}, "raw": "取走者佩戴17号牌，影像连续，可见面部。", "facts": {"frame": 17}, "tags": ["身份", "编号"], "clear": [], "when": "事发期间", "subject": "展柜影像", "question": "能从取走瞬间的画面辨认什么？"}}
+{"turn": 2, "kind": "竞争解释", "text": "林取走 / 周取走 / 其他人或身份不明", "left": 14}
+{"turn": 2, "kind": "重评", "text": "按校时记录推算为20:22。林在时间上也能到场，身份结论来自影像复核。", "left": 14, "claims": [{"text": "按校时记录推算为20:22。林在时间上也能到场，身份结论来自影像复核。", "refs": ["E2", "E5", "E1"]}], "missing": ["matched", "person", "timecheck"]}
+{"turn": 3, "kind": "新问题", "text": "画面里的编号能唯一对应到谁？核对本人和借用情况。", "left": 14, "job": "identity", "links": ["E3", "E6"]}
+{"turn": 3, "kind": "新问题", "text": "独立记录的取走时间是多少？", "left": 14, "job": "validate", "links": ["E1", "E2", "E5"]}
+{"turn": 3, "kind": "讨论", "text": "独立选题与交叉阅读", "left": 13, "cost": 1}
+{"turn": 3, "kind": "提案", "text": "调查员 · 独立记录仪 独立记录的取走时间是多少？", "left": 13, "proposal": {"actor": "调查员", "key": "validate", "question": "独立记录仪 独立记录的取走时间是多少？", "source": "ollama", "error": "", "evidence": ["E6", "E3", "E5", "E4", "E2", "E1"], "worker": 0}}
+{"turn": 3, "kind": "提案", "text": "探索员 · 独立记录仪 独立记录的取走时间是多少？", "left": 13, "proposal": {"actor": "探索员", "key": "validate", "question": "独立记录仪 独立记录的取走时间是多少？", "source": "ollama", "error": "", "evidence": ["E6", "E3", "E5", "E4", "E2", "E1"], "worker": 1}}
+{"turn": 3, "kind": "提案", "text": "关联员 · 独立记录仪 独立记录的取走时间是多少？", "left": 13, "proposal": {"actor": "关联员", "key": "validate", "question": "独立记录仪 独立记录的取走时间是多少？", "source": "ollama", "error": "", "evidence": ["E6", "E3", "E5", "E4", "E2", "E1"], "worker": 2}}
+{"turn": 3, "kind": "行动", "text": "独立记录仪 · 独立记录仪 独立记录的取走时间是多少？", "left": 11, "key": "validate", "cost": 2, "write": false}
+{"turn": 3, "kind": "行动", "text": "复核员 · 画面里的编号能唯一对应到谁？核对本人和借用情况。", "left": 9, "key": "identity", "cost": 2, "write": false}
+{"turn": 3, "kind": "观察", "text": "E7 独立记录仪以标准时间记下展品脱离底座的时刻 20:22。", "left": 9, "record": {"id": "E7", "key": "validate", "version": 0, "observed": "2026-12-15T00:56:14.936048+00:00", "invalid": {}, "raw": "独立记录仪以标准时间记下展品脱离底座的时刻 20:22。", "facts": {"timecheck": 22}, "tags": ["时间"], "clear": [], "when": "事发期间", "subject": "独立记录仪", "question": "独立记录仪 独立记录的取走时间是多少？"}}
+{"turn": 3, "kind": "观察", "text": "E8 将连续影像与登记照独立复核，画面中佩戴17号牌的是周本人。", "left": 9, "record": {"id": "E8", "key": "identity", "version": 0, "observed": "2026-12-15T00:56:14.936126+00:00", "invalid": {}, "raw": "将连续影像与登记照独立复核，画面中佩戴17号牌的是周本人。", "facts": {"person": "周", "matched": 17}, "tags": ["编号", "周", "身份"], "clear": [], "when": "事发期间", "subject": "复核员", "question": "画面里的编号能唯一对应到谁？核对本人和借用情况。"}}
+{"turn": 3, "kind": "竞争解释", "text": "林取走 / 周取走 / 其他人或身份不明", "left": 9}
+{"turn": 3, "kind": "重评", "text": "按校时记录推算为20:22。林在时间上也能到场，身份结论来自影像复核。；影像、登记和本人复核指向周。", "left": 9, "claims": [{"text": "按校时记录推算为20:22。林在时间上也能到场，身份结论来自影像复核。", "refs": ["E2", "E5", "E1"]}, {"text": "影像、登记和本人复核指向周。", "refs": ["E6", "E3", "E8"]}], "missing": []}
+{"turn": 3, "kind": "复核", "text": "检查所需字段、来源和候选解释", "left": 8, "cost": 1, "refs": ["E2", "E5", "E1", "E6", "E3", "E8", "E7"]}
+{"turn": 3, "kind": "模型复核", "text": "周在标准时间20:22取走展品，林在时间上也能到场，身份结论来自影像复核。", "left": 8, "passed": true, "error": ""}
+{"turn": 3, "kind": "结束", "text": "已结案 · 复核通过", "left": 8}

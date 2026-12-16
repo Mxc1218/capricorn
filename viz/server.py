@@ -25,6 +25,9 @@ PROJECT = HERE.parent
 RESULTS = PROJECT / "eval" / "results"
 BOARDS = PROJECT / "eval" / "boards"
 LIVE = PROJECT / "live"
+WORKDIR = None  # 兼容单轮
+WORKDIRS = []   # --workdir 可重复：多轮对比（HTB r1 / r2）
+RUNS_ROOTS = [] # --runs-root：扫描目录下一层的所有项目（bench/runs_htb）
 
 
 def read_json(path: Path, default=None):
@@ -56,8 +59,12 @@ def project_sources():
     # 跑分（bench/runs/<code>）也是"项目"，同一个界面里应该看得到。
     # ★ 注意它和 eval/results 是两套目录：跑分自己带 board/live/traces，
     #   不复用 eval/boards，否则不同题的黑板会串在一起。
-    bench = PROJECT / "bench" / "runs"
-    if bench.exists():
+    for root_name, prefix, label in (("bench/runs", "bench-", "跑分 "),
+                                     ("bench/runs_htb", "lab-", "靶机 "),
+                                     ("bench/vulnhub10", "vh-", "靶机 ")):
+        bench = PROJECT / root_name
+        if not bench.exists():
+            continue
         for run in sorted(bench.iterdir()):
             if not run.is_dir():
                 continue
@@ -65,8 +72,8 @@ def project_sources():
             if not bt.exists():
                 continue
             out.append({
-                "project_id": "bench-" + run.name,
-                "title": "跑分 " + run.name,
+                "project_id": prefix + run.name,
+                "title": label + run.name,
                 "board_path": str(run / "board.jsonl"),
                 "tasks_path": str(bt),
                 "live_dir": str(run / "live"),
@@ -96,7 +103,50 @@ def project_sources():
     return out
 
 
+def _candidate_workdirs():
+    """--workdir 显式给的 + --runs-root 下扫出来的，去重。"""
+    seen, out = set(), []
+    for w in WORKDIRS:
+        r = w.resolve()
+        if r not in seen:
+            seen.add(r); out.append(r)
+    for root in RUNS_ROOTS:
+        if not root.exists():
+            continue
+        for d in sorted(root.iterdir(), key=lambda x: x.stat().st_mtime if x.exists() else 0, reverse=True):
+            if not d.is_dir():
+                continue
+            if not ((d / "tasks.jsonl").exists() or (d / "board.jsonl").exists()):
+                continue
+            r = d.resolve()
+            if r not in seen:
+                seen.add(r); out.append(r)
+    return out
+
+
+def _live_dirs():
+    ws = _candidate_workdirs()
+    return [w / "live" for w in ws] if ws else [LIVE]
+
+
+def _live_dir() -> Path:
+    return _live_dirs()[0]
+
+
 def list_runs():
+    # 单轮目录模式：直接把 workdir 当成唯一 run，省得为 HTB 造 eval/results 目录树
+    workdirs = _candidate_workdirs()
+    if workdirs:
+        out = []
+        for work in workdirs:
+            traces = work / "traces"
+            out.append({"run": work.name, "tasks": [{
+                "task": work.name, "solved": None, "elapsed_s": None, "steps": None,
+                "tokens": 0, "error": "", "work": str(work),
+                "has_trace": traces.exists() and any(traces.glob("*.jsonl")),
+                "has_graph": (work / "tasks.jsonl").exists(),
+            }]})
+        return out
     runs = []
     if not RESULTS.exists():
         return runs
@@ -141,14 +191,23 @@ def list_runs():
 
 
 def load_live():
-    if not LIVE.exists():
-        return []
     out = []
-    for f in sorted(LIVE.glob("*.json")):
-        data = read_json(f)
-        if data:
-            out.append(data)
+    for live in _live_dirs():
+        if not live.exists():
+            continue
+        for f in sorted(live.glob("*.json")):
+            data = read_json(f)
+            if data:
+                out.append(data)
     return out
+
+
+def _board_path(work: Path) -> Path:
+    """黑板文件在哪。三处都看一眼，别让调用方猜目录层级。"""
+    for candidate in (work / "board.jsonl", work.parent / "board.jsonl"):
+        if candidate.exists():
+            return candidate
+    return BOARDS / (work.parent.name + ".jsonl")
 
 
 def load_graph(work: str):
@@ -167,11 +226,12 @@ def load_graph(work: str):
     import time as _time
     now = _time.time()
     hb = {}
-    if LIVE.exists():
-        for f in LIVE.glob("*.json"):
-            d2 = read_json(f, {}) or {}
-            if d2.get("worker"):
-                hb[d2["worker"]] = d2.get("updated") or 0
+    for _ld in _live_dirs():
+        if _ld.exists():
+            for f in _ld.glob("*.json"):
+                d2 = read_json(f, {}) or {}
+                if d2.get("worker"):
+                    hb[d2["worker"]] = d2.get("updated") or 0
     if task_file.exists():
         folded = {}
         for rec in read_jsonl(task_file):
@@ -197,9 +257,11 @@ def load_graph(work: str):
                 edges.append({"from": tid, "to": fid, "kind": "produce"})
             if t.get("merged_into"):
                 edges.append({"from": tid, "to": t["merged_into"], "kind": "merge"})
-    # 黑板事实（按题目存）
-    task_name = d.parent.name
-    board_file = BOARDS / (task_name + ".jsonl")
+    # 黑板事实：优先用工作目录自带的（跑分每题目录一份），
+    # 其次看上一层（评测台的 <run>/<task>/work），最后退回 eval/boards/<题目>.jsonl。
+    # ★ 2026-11-23：原来写死 BOARDS / d.parent.name —— 对 bench/runs/e1-01 得到
+    #   boards/runs.jsonl，于是 /console 里任务节点在、事实一条都没有（实测 0 facts、13 条悬空边）。
+    board_file = _board_path(d)
     if board_file.exists():
         for f in read_jsonl(board_file):
             nodes.append({"id": f.get("id"), "type": "fact", "kind": f.get("kind"),
@@ -236,6 +298,15 @@ def load_lanes(work: str):
     return lanes
 
 
+def load_assetgraph(work: str):
+    p = Path(work) / "asset_graph.json"
+    return read_json(p, {}) or {"entities": [], "relations": [], "properties": [], "claims": []}
+
+
+def load_chat(work: str):
+    return read_jsonl(Path(work) / "messages.jsonl")
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -254,13 +325,31 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         qs = parse_qs(u.query)
         if u.path in ("/", "/index.html"):
-            # 根路径给他那套前端；我们自己的调试台挪到 /console
+            # 2026-12-09：旧版 Lucy/Cairn 前端回到 /；新调试台仍在 /console。
             return self._send((LEGACY / "index.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/console":
             return self._send((HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/prompts":
             # 提示词查看器：每一轮实际发给模型的完整请求
             return self._send((HERE / "prompts.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/agents":
+            # 三个独立 agent 的实时状态卡（live/*.json + tasks/traces 汇总）
+            return self._send((HERE / "agents.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/agents":
+            from viz.agent_status import build_agents
+            pid = (qs.get("project") or [""])[0]
+            work_q = (qs.get("work") or [""])[0]
+            work = None
+            if pid:
+                src = next((s for s in project_sources() if s["project_id"] == pid), None)
+                if src and src.get("board_path"):
+                    work = Path(src["board_path"]).parent
+            elif work_q:
+                p = Path(work_q)
+                work = p if p.is_absolute() else PROJECT / p
+            if work is None:
+                return self._json({"error": "缺少 project 或 work 参数，或找不到该项目的目录"})
+            return self._json(build_agents(work))
         if u.path == "/api/prompts":
             from urllib.parse import unquote
             run = unquote(qs.get("run", [""])[0])
@@ -290,13 +379,111 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(list_runs())
         if u.path == "/api/live":
             return self._json(load_live())
+        if u.path == "/api/assetgraph":
+            return self._json(load_assetgraph((qs.get("work") or [""])[0]))
+        if u.path == "/api/chat":
+            return self._json(load_chat((qs.get("work") or [""])[0]))
         if u.path == "/api/board":
+            work = (qs.get("work") or [""])[0]
+            channel = (qs.get("channel") or [""])[0]
+            if work and channel == "share":
+                return self._json(read_jsonl(Path(work) / "shared.jsonl"))
+            if work:
+                return self._json(read_jsonl(_board_path(Path(work))))
             task = (qs.get("task") or [""])[0]
             return self._json(read_jsonl(BOARDS / (task + ".jsonl")))
         if u.path == "/api/graph":
             return self._json(load_graph((qs.get("work") or [""])[0]))
         if u.path == "/api/trace":
             return self._json(load_lanes((qs.get("work") or [""])[0]))
+        if u.path == "/explorations":
+            import html as _html
+            base = PROJECT / "bench" / "vulnhub10"
+            items = []
+            if base.exists():
+                for d in sorted(base.iterdir()):
+                    if (d / "exploration.html").is_file():
+                        items.append(d.name)
+            body = "<!doctype html><meta charset=utf-8><title>Exploration Graphs</title>"
+            body += "<body style='background:#0b1020;color:#e6edf7;font:16px system-ui;padding:24px'>"
+            body += "<h1>Capricorn · Exploration Graphs</h1><ul>"
+            for name in items:
+                body += "<li><a style='color:#4cc9f0' href='/exploration/%s' target='_blank'>%s</a></li>" % (_html.escape(name), _html.escape(name))
+            body += "</ul></body>"
+            return self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+        if u.path.startswith("/exploration/"):
+            from urllib.parse import unquote
+            name = unquote(u.path[len("/exploration/"):]).strip("/")
+            f = PROJECT / "bench" / "vulnhub10" / name / "exploration.html"
+            if f.is_file():
+                return self._send(f.read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/assets":
+            import html as _html
+            base = PROJECT / "bench" / "vulnhub10"
+            items = []
+            if base.exists():
+                for d in sorted(base.iterdir()):
+                    if (d / "assets.html").is_file():
+                        items.append(d.name)
+            body = "<!doctype html><meta charset=utf-8><title>Collector Assets</title>"
+            body += "<body style='background:#0b1020;color:#e6edf7;font:16px system-ui;padding:24px'>"
+            body += "<h1>Capricorn · Collector Asset Graphs</h1><ul>"
+            for name in items:
+                body += "<li><a style='color:#4cc9f0' href='/asset/%s' target='_blank'>%s</a></li>" % (_html.escape(name), _html.escape(name))
+            body += "</ul></body>"
+            return self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+        if u.path.startswith("/asset/"):
+            from urllib.parse import unquote
+            name = unquote(u.path[len("/asset/"):]).strip("/")
+            f = PROJECT / "bench" / "vulnhub10" / name / "assets.html"
+            if f.is_file():
+                return self._send(f.read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/sessions":
+            import html as _html
+            base = PROJECT / "bench" / "vulnhub10"
+            items = []
+            if base.exists():
+                for d in sorted(base.iterdir()):
+                    f = d / "sessions.html"
+                    if f.is_file():
+                        items.append((d.name, f))
+            body = "<!doctype html><meta charset=utf-8><title>Capricorn Sessions</title>"
+            body += "<body style='background:#0b1020;color:#e6edf7;font:16px system-ui;padding:24px'>"
+            body += "<h1>Capricorn · Agent Sessions</h1><ul>"
+            for name, f in items:
+                body += "<li><a style='color:#4cc9f0' href='/session/%s' target='_blank'>%s</a></li>" % (_html.escape(name), _html.escape(name))
+            body += "</ul></body>"
+            return self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+        if u.path.startswith("/session/"):
+            from urllib.parse import unquote
+            name = unquote(u.path[len("/session/"):]).strip("/")
+            f = PROJECT / "bench" / "vulnhub10" / name / "sessions.html"
+            if f.is_file():
+                return self._send(f.read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/timelines":
+            import html as _html
+            base = PROJECT / "bench" / "vulnhub10"
+            items = []
+            if base.exists():
+                for d in sorted(base.iterdir()):
+                    f = d / "timeline.html"
+                    if f.is_file():
+                        items.append((d.name, f))
+            body = "<!doctype html><meta charset=utf-8><title>Capricorn Timelines</title>"
+            body += "<body style='background:#0b1020;color:#e6edf7;font:16px system-ui;padding:24px'>"
+            body += "<h1>Capricorn · 单机时间线</h1><ul>"
+            for name, f in items:
+                body += "<li><a style='color:#4cc9f0' href='/timeline/%s' target='_blank'>%s</a></li>" % (_html.escape(name), _html.escape(name))
+            body += "</ul></body>"
+            return self._send(body.encode("utf-8"), "text/html; charset=utf-8")
+        if u.path.startswith("/timeline/"):
+            from urllib.parse import unquote
+            name = unquote(u.path[len("/timeline/"):]).strip("/")
+            if name.startswith("vh-"):
+                name = name[3:]
+            f = PROJECT / "bench" / "vulnhub10" / name / "timeline.html"
+            if f.is_file():
+                return self._send(f.read_bytes(), "text/html; charset=utf-8")
         self.send_response(404)
         self.end_headers()
 
@@ -329,7 +516,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8770)
     ap.add_argument("--bind", default="127.0.0.1")
+    ap.add_argument("--workdir", action="append", default=[],
+                    help="单轮目录（含 board/tasks/traces），可重复：多轮对比")
+    ap.add_argument("--runs-root", action="append", default=[],
+                    help="扫描该目录下所有含 tasks/board 的子目录（项目目录列表）")
     a = ap.parse_args()
+    global WORKDIR, WORKDIRS, RUNS_ROOTS
+    WORKDIRS = [Path(x).resolve() for x in a.workdir]
+    RUNS_ROOTS = [Path(x).resolve() for x in a.runs_root]
+    WORKDIR = WORKDIRS[0] if WORKDIRS else None
     srv = ThreadingHTTPServer((a.bind, a.port), Handler)
     print("调试台: http://%s:%d/" % (a.bind, a.port))
     try:

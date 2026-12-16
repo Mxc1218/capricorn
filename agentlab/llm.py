@@ -57,9 +57,11 @@ class LLM:
         retries: int = 3,
         recorder=None,          # PromptRecorder：把每次请求落盘，供人查看
     ):
-        self.api_key = api_key or os.environ.get("DEEPSEEK_API_KEY", "")
+        self.api_key = api_key or os.environ.get("OPENCODE_API_KEY", "") or os.environ.get("DEEPSEEK_API_KEY", "")
         self.base_url = (base_url or os.environ.get("AGENTLAB_BASE_URL", "https://api.deepseek.com")).rstrip("/")
         self.model = model or os.environ.get("AGENTLAB_MODEL", "deepseek-flash")
+        self.session_id = os.environ.get("AGENTLAB_SESSION_ID", "") or os.environ.get("OPENCODE_SESSION_ID", "")
+        self.user_agent = os.environ.get("AGENTLAB_USER_AGENT", "capricorn-agent/0.2")
         self.timeout = timeout
         self.retries = retries
         self.recorder = recorder
@@ -89,10 +91,11 @@ class LLM:
                 msg = choice["message"]
                 u = data.get("usage") or {}
                 details = u.get("completion_tokens_details") or {}
+                prompt_details = u.get("prompt_tokens_details") or {}
                 usage = Usage(
                     prompt_tokens=int(u.get("prompt_tokens") or 0),
                     completion_tokens=int(u.get("completion_tokens") or 0),
-                    cached_tokens=int(u.get("prompt_cache_hit_tokens") or 0),
+                    cached_tokens=int(u.get("prompt_cache_hit_tokens") or prompt_details.get("cached_tokens") or 0),
                     reasoning_tokens=int(details.get("reasoning_tokens") or 0),
                 )
                 reply = Reply(
@@ -121,13 +124,17 @@ class LLM:
         raise RuntimeError(f"LLM 调用失败（重试 {self.retries} 次）: {last}") from last
 
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+            "User-Agent": self.user_agent,
+        }
+        if self.session_id:
+            headers["x-opencode-session"] = self.session_id
         req = urllib.request.Request(
             self.base_url + path,
             data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
+            headers=headers,
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:

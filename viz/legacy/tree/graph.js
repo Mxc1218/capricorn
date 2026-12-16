@@ -72,7 +72,10 @@ function render() {
   const conclRows = conclIds.length ? Math.ceil(conclIds.length / 6) : 0;
   const conclH = conclRows ? (conclRows * 46 + 30) : 0;
 
-  const width = Math.max(lanesRight + 140, Math.min(TRIG_PER_ROW, trigList.length) * 88 + 40, 940);
+  /* ★ goal 占最右边一个槽位：在 lanesRight 之后隔一槽 */
+  const goalSlotX = FACTS["goal"] ? (lanesRight + 44) : 0;
+  const width = Math.max(lanesRight + (FACTS["goal"] ? 44 + 190 + 60 : 140),
+                        Math.min(TRIG_PER_ROW, trigList.length) * 88 + 40, 940);
   const height = laneBot + 46 + conclH + 60;
 
   svg.setAttribute("width", width);
@@ -110,7 +113,25 @@ function render() {
 
   /* ── 起点带：goal / origin 作为触发源芯片画在下面那条带里，不再单独占一行 ── */
 
-  /* ── 触发带：origin / goal 排最前（它们是攻击链起点），其余按触发次数 ── */
+  /* ── 终点：画在图最右边，比最新的事实/推断再隔一个槽位 ──
+     用户要求：终点要独立于攻击链，放在整张图的最右侧，看上去像"要达到的目标"。
+     origin 仍在触发带里（它是起点），只有 goal 挪出来。 */
+  if (FACTS["goal"]) {
+    const gw = 170, gh = 64;
+    const gx = goalSlotX, gy = laneTop + 10;
+    const gg = el("g", { class: "trig special goal-card", "data-fid": "goal" }, gNode);
+    el("rect", { x: gx, y: gy, width: gw, height: gh, rx: 8, class: "trig-rect" }, gg);
+    const tt = el("text", { x: gx + 10, y: gy + 20, class: "trig-t" }, gg);
+    tt.textContent = "终点";
+    const desc = el("text", { x: gx + 10, y: gy + 40, class: "lane-num" }, gg);
+    const dtext = (FACTS["goal"].description || "").replace(/^终点：/, "");
+    desc.textContent = dtext.slice(0, 22);
+    bindNode(gg, "fact", "goal");
+    LAY.goal = { id: "goal", x: gx, y: gy, w: gw, h: gh };
+    LAY.cards.push({ id: "goal", lane: -1, x: gx, y: gy, w: gw, h: gh, kind: "goal" });
+  }
+
+  /* ── 触发带：origin 排最前（它是攻击链起点），其余按触发次数 ── */
   const trigIds = trigList;
   const trigPos = {};
   if (trigIds.length) {
@@ -371,13 +392,13 @@ function render() {
       if (t.has("denial")) cls.push("denial");
       if (!matches(f) && state.filter !== "running") cls.push("dim");
       const cg = el("g", { class: cls.join(" "), "data-cid": id }, gc);
-      const isConclusion = f.is_conclusion_of.length > 0;
+      const isConclusion = (f.is_conclusion_of || []).length > 0;
       el("rect", { x, y, width: 140, height: 38, rx: 7, class: "card-rect",
                    fill: isConclusion ? "var(--gold-bg)" : "var(--card)",
                    stroke: f.orphan_reason === "missing_source" ? "var(--amber)" : isConclusion ? "var(--gold)" : "var(--card-line)",
                    "stroke-width": 1.8 }, cg);
       const tt = el("text", { x: x + 8, y: y + 16, class: "concl-t" }, cg);
-      tt.textContent = (f.orphan_reason === "missing_source" ? "⚠ 来源缺失 " : f.is_conclusion_of.length ? "✓ " : "· ") + id;
+      tt.textContent = (f.orphan_reason === "missing_source" ? "⚠ 来源缺失 " : (f.is_conclusion_of || []).length ? "✓ " : "· ") + id;
       const t2 = el("text", { x: x + 8, y: y + 30, class: "card-t2", fill: "var(--fg2)" }, cg);
       t2.textContent = oneLine(f.description, 16);
       bindNode(cg, "fact", id);
@@ -703,7 +724,8 @@ function topTriggers(g, cap) {
 function topTriggersWithSpecial(g, cap) {
   const m = new Map();
   (g.edges || []).forEach(e => { if (e.type === "trigger") m.set(e.from, (m.get(e.from) || 0) + 1); });
-  const special = ["origin", "goal"].filter(id => FACTS[id]);
+  /* ★ goal 不放进触发带 —— 它是终点，要画在图的最右边（见下方 goal 卡片） */
+  const special = ["origin"].filter(id => FACTS[id]);
   const rest = Array.from(m.keys()).filter(id => id !== "origin" && id !== "goal")
     .sort((a, b) => (m.get(b) - m.get(a)) || a.localeCompare(b));
   return special.concat(rest).slice(0, Math.max(cap, special.length));

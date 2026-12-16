@@ -1,0 +1,4256 @@
+{
+  "count": 100,
+  "seed": 1971,
+  "budget": 70,
+  "summary": {
+    "single": {
+      "top_exact": 95,
+      "verified_exact": 92,
+      "incorrect_pass": 0,
+      "inconclusive": 8,
+      "mean_spent": 35.9
+    },
+    "team": {
+      "top_exact": 98,
+      "verified_exact": 95,
+      "incorrect_pass": 0,
+      "inconclusive": 5,
+      "mean_spent": 32.11
+    }
+  },
+  "runs": [
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_0"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1"
+        ],
+        "flip": [
+          "stage1:1"
+        ],
+        "lost": [
+          "stage1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 25
+      },
+      "team": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 23
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_1",
+          "cause0_2"
+        ],
+        "flip": [
+          "cause1_0:1",
+          "stage4:1"
+        ],
+        "lost": [
+          "stage0:1",
+          "cause5_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_2",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause0_2",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 20,
+        "spent": 49
+      },
+      "team": {
+        "prediction": [
+          "cause0_2",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause0_2",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 41
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_1",
+          "cause3_0"
+        ],
+        "flip": [],
+        "lost": [
+          "group0:1",
+          "stage1:1",
+          "symptom:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_0",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause3_0",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 14,
+        "spent": 37
+      },
+      "team": {
+        "prediction": [
+          "cause3_0",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause3_0",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 33
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_0"
+        ],
+        "flip": [
+          "stage2:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 40
+      },
+      "team": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 30
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_0"
+        ],
+        "flip": [
+          "stage1:1",
+          "group1:1"
+        ],
+        "lost": [
+          "stage0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 20,
+        "spent": 47
+      },
+      "team": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 35
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause1_1",
+          "cause3_0"
+        ],
+        "flip": [],
+        "lost": [
+          "cause1_1:1",
+          "cause1_2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 44
+      },
+      "team": {
+        "prediction": [
+          "cause1_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 34
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "flip": [
+          "group1:1"
+        ],
+        "lost": [
+          "cause3_1:1",
+          "cause1_1:1",
+          "cause2_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "matched": false,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 10,
+        "spent": 27
+      },
+      "team": {
+        "prediction": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 46
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_1"
+        ],
+        "flip": [
+          "cause0_1:1",
+          "group0:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause3_1"
+        ],
+        "actual": [
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 41
+      },
+      "team": {
+        "prediction": [
+          "cause3_1"
+        ],
+        "actual": [
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 31
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_0"
+        ],
+        "flip": [],
+        "lost": [
+          "cause1_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 24
+      },
+      "team": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 22
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_0",
+          "cause5_2"
+        ],
+        "flip": [
+          "cause2_0:1"
+        ],
+        "lost": [
+          "cause1_1:1",
+          "cause3_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause4_0",
+          "cause5_2"
+        ],
+        "actual": [
+          "cause4_0",
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 37
+      },
+      "team": {
+        "prediction": [
+          "cause4_0",
+          "cause5_2"
+        ],
+        "actual": [
+          "cause4_0",
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 27
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_0",
+          "cause3_0"
+        ],
+        "flip": [
+          "cause2_1:1",
+          "stage0:1"
+        ],
+        "lost": [
+          "cause1_1:1",
+          "stage0:1",
+          "stage2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 12,
+        "spent": 31
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 28
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_0"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_0"
+        ],
+        "flip": [
+          "cause3_0:1"
+        ],
+        "lost": [
+          "cause2_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 12,
+        "spent": 31
+      },
+      "team": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 37
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_0",
+          "cause5_1"
+        ],
+        "flip": [
+          "cause4_2:1",
+          "cause5_1:1"
+        ],
+        "lost": [
+          "cause1_2:1",
+          "cause4_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause4_0",
+          "cause5_1"
+        ],
+        "actual": [
+          "cause4_0",
+          "cause5_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 21,
+        "spent": 52
+      },
+      "team": {
+        "prediction": [
+          "cause4_0",
+          "cause5_1"
+        ],
+        "actual": [
+          "cause4_0",
+          "cause5_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 46
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "flip": [],
+        "lost": [
+          "stage0:1",
+          "cause0_1:1",
+          "cause3_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 46
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 41
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_2"
+        ],
+        "flip": [
+          "cause1_2:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause0_2"
+        ],
+        "actual": [
+          "cause0_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause0_2"
+        ],
+        "actual": [
+          "cause0_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_0"
+        ],
+        "flip": [
+          "group1:1",
+          "stage3:1"
+        ],
+        "lost": [
+          "stage3:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 36
+      },
+      "team": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 31
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_1",
+          "cause3_2"
+        ],
+        "flip": [],
+        "lost": [
+          "group1:1",
+          "cause3_2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_2",
+          "cause4_1"
+        ],
+        "actual": [
+          "cause3_2",
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 18,
+        "spent": 45
+      },
+      "team": {
+        "prediction": [
+          "cause3_2",
+          "cause4_1"
+        ],
+        "actual": [
+          "cause3_2",
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 38
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "flip": [
+          "cause0_0:1"
+        ],
+        "lost": [
+          "stage0:1",
+          "symptom:1",
+          "stage3:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 18,
+        "spent": 45
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 38
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_2"
+        ],
+        "flip": [
+          "cause2_0:1",
+          "cause0_2:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause4_2"
+        ],
+        "actual": [
+          "cause4_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause4_2"
+        ],
+        "actual": [
+          "cause4_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_0"
+        ],
+        "flip": [],
+        "lost": [
+          "cause2_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 24
+      },
+      "team": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 22
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_2",
+          "cause2_1"
+        ],
+        "flip": [
+          "cause1_1:1"
+        ],
+        "lost": [
+          "cause3_2:1",
+          "cause1_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1",
+          "cause3_2"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 18,
+        "spent": 45
+      },
+      "team": {
+        "prediction": [
+          "cause2_1",
+          "cause3_2"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 37
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause0_1"
+        ],
+        "flip": [
+          "stage1:1",
+          "group1:1"
+        ],
+        "lost": [
+          "stage2:1",
+          "cause2_1:1",
+          "cause1_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": false,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 10,
+        "spent": 27
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 37
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_0"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_1"
+        ],
+        "flip": [
+          "group1:1"
+        ],
+        "lost": [
+          "symptom:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_1"
+        ],
+        "actual": [
+          "cause1_1"
+        ],
+        "matched": true,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 13,
+        "spent": 33
+      },
+      "team": {
+        "prediction": [
+          "cause1_1"
+        ],
+        "actual": [
+          "cause1_1"
+        ],
+        "matched": true,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 5,
+        "spent": 27
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause0_1"
+        ],
+        "flip": [
+          "cause0_1:1",
+          "cause4_2:1"
+        ],
+        "lost": [
+          "cause0_0:1",
+          "cause0_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 44
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 46
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_1",
+          "cause0_0"
+        ],
+        "flip": [],
+        "lost": [
+          "group1:1",
+          "cause0_1:1",
+          "cause1_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 13,
+        "spent": 35
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 29
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_2"
+        ],
+        "flip": [
+          "group0:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause2_2"
+        ],
+        "actual": [
+          "cause2_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 40
+      },
+      "team": {
+        "prediction": [
+          "cause2_2"
+        ],
+        "actual": [
+          "cause2_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 30
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_1"
+        ],
+        "flip": [
+          "stage1:1",
+          "cause2_0:1"
+        ],
+        "lost": [
+          "cause0_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 29
+      },
+      "team": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 37
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause5_1"
+        ],
+        "flip": [],
+        "lost": [
+          "group0:1",
+          "cause0_2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_0",
+          "cause5_1"
+        ],
+        "actual": [
+          "cause3_0",
+          "cause5_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 43
+      },
+      "team": {
+        "prediction": [
+          "cause3_0",
+          "cause5_1"
+        ],
+        "actual": [
+          "cause3_0",
+          "cause5_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 33
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause1_0"
+        ],
+        "flip": [
+          "symptom:1"
+        ],
+        "lost": [
+          "cause0_0:1",
+          "cause1_0:1",
+          "stage1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 39
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 33
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause5_2"
+        ],
+        "flip": [
+          "cause3_2:1",
+          "cause5_0:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause5_2"
+        ],
+        "actual": [
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 16,
+        "spent": 38
+      },
+      "team": {
+        "prediction": [
+          "cause5_2"
+        ],
+        "actual": [
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 30
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_0"
+        ],
+        "flip": [],
+        "lost": [
+          "stage1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 12,
+        "spent": 30
+      },
+      "team": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 22
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_0",
+          "cause3_1"
+        ],
+        "flip": [
+          "cause1_1:1"
+        ],
+        "lost": [
+          "group0:1",
+          "cause4_2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_0",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause2_0",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 39
+      },
+      "team": {
+        "prediction": [
+          "cause2_0",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause2_0",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 37
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_0",
+          "cause0_0"
+        ],
+        "flip": [
+          "cause0_0:1",
+          "group1:1"
+        ],
+        "lost": [
+          "group0:1",
+          "stage2:1",
+          "stage3:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause2_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 21,
+        "spent": 50
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause2_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 48
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_0"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_0"
+        ],
+        "flip": [
+          "group0:1"
+        ],
+        "lost": [
+          "stage3:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 14,
+        "spent": 34
+      },
+      "team": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause1_0",
+          "cause5_0"
+        ],
+        "flip": [
+          "stage3:1",
+          "cause3_0:1"
+        ],
+        "lost": [
+          "stage4:1",
+          "group0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0",
+          "cause5_0"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 12,
+        "spent": 31
+      },
+      "team": {
+        "prediction": [
+          "cause1_0",
+          "cause5_0"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 35
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause2_1"
+        ],
+        "flip": [],
+        "lost": [
+          "stage3:1",
+          "group0:1",
+          "cause1_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 39
+      },
+      "team": {
+        "prediction": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 34
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_1"
+        ],
+        "flip": [
+          "cause0_1:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 38
+      },
+      "team": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 36
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_0"
+        ],
+        "flip": [
+          "cause3_1:1",
+          "stage0:1"
+        ],
+        "lost": [
+          "cause3_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 36
+      },
+      "team": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_0",
+          "cause0_2"
+        ],
+        "flip": [],
+        "lost": [
+          "cause2_0:1",
+          "cause5_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause0_2"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause0_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 29
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause0_2"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause0_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 23
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "flip": [
+          "stage3:1"
+        ],
+        "lost": [
+          "stage1:1",
+          "group1:1",
+          "cause0_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 13,
+        "spent": 33
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 37
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_2"
+        ],
+        "flip": [
+          "cause3_0:1",
+          "cause4_1:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause4_2"
+        ],
+        "actual": [
+          "cause4_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 13,
+        "spent": 34
+      },
+      "team": {
+        "prediction": [
+          "cause4_2"
+        ],
+        "actual": [
+          "cause4_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 36
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1"
+        ],
+        "flip": [],
+        "lost": [
+          "cause0_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 12,
+        "spent": 32
+      },
+      "team": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 28
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_1",
+          "cause5_2"
+        ],
+        "flip": [
+          "cause4_0:1"
+        ],
+        "lost": [
+          "cause1_2:1",
+          "stage0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1",
+          "cause5_2"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 43
+      },
+      "team": {
+        "prediction": [
+          "cause2_1",
+          "cause5_2"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 33
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "flip": [
+          "group1:1",
+          "symptom:1"
+        ],
+        "lost": [
+          "cause2_1:1",
+          "stage0:1",
+          "cause3_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "matched": false,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 13,
+        "spent": 34
+      },
+      "team": {
+        "prediction": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 46
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_0"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause4_0"
+        ],
+        "actual": [
+          "cause4_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause4_0"
+        ],
+        "actual": [
+          "cause4_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0"
+        ],
+        "flip": [
+          "cause3_1:1"
+        ],
+        "lost": [
+          "cause0_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 13,
+        "spent": 34
+      },
+      "team": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 28
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_1",
+          "cause0_1"
+        ],
+        "flip": [
+          "cause1_0:1",
+          "stage1:1"
+        ],
+        "lost": [
+          "cause0_1:1",
+          "cause4_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 23,
+        "spent": 58
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 49
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_0",
+          "cause2_1"
+        ],
+        "flip": [],
+        "lost": [
+          "cause3_1:1",
+          "cause1_0:1",
+          "cause2_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 14,
+        "spent": 37
+      },
+      "team": {
+        "prediction": [
+          "cause1_0",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 33
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause5_0"
+        ],
+        "flip": [
+          "group0:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause5_0"
+        ],
+        "actual": [
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 40
+      },
+      "team": {
+        "prediction": [
+          "cause5_0"
+        ],
+        "actual": [
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 30
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_1"
+        ],
+        "flip": [
+          "group0:1",
+          "stage2:1"
+        ],
+        "lost": [
+          "stage0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_1"
+        ],
+        "actual": [
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 20,
+        "spent": 48
+      },
+      "team": {
+        "prediction": [
+          "cause3_1"
+        ],
+        "actual": [
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 43
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "flip": [],
+        "lost": [
+          "cause2_0:1",
+          "cause0_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 29
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 27
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause2_0"
+        ],
+        "flip": [
+          "group1:1"
+        ],
+        "lost": [
+          "stage0:1",
+          "cause3_0:1",
+          "cause1_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_0",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_0",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 41
+      },
+      "team": {
+        "prediction": [
+          "cause2_0",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_0",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 44
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause1_0"
+        ],
+        "flip": [
+          "stage5:1",
+          "cause4_2:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 36
+      },
+      "team": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 31
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0"
+        ],
+        "flip": [],
+        "lost": [
+          "stage0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 22
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause5_0",
+          "cause2_0"
+        ],
+        "flip": [
+          "cause0_2:1"
+        ],
+        "lost": [
+          "cause5_2:1",
+          "cause2_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_0",
+          "cause5_0"
+        ],
+        "actual": [
+          "cause2_0",
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 14,
+        "spent": 35
+      },
+      "team": {
+        "prediction": [
+          "cause2_0",
+          "cause5_0"
+        ],
+        "actual": [
+          "cause2_0",
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 32
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause0_0"
+        ],
+        "flip": [
+          "cause1_1:1",
+          "cause1_0:1"
+        ],
+        "lost": [
+          "cause1_0:1",
+          "cause2_0:1",
+          "stage3:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 10,
+        "spent": 29
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 29
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_0"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0"
+        ],
+        "flip": [
+          "cause3_1:1"
+        ],
+        "lost": [
+          "cause0_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 13,
+        "spent": 34
+      },
+      "team": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 28
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause2_2"
+        ],
+        "flip": [
+          "stage1:1",
+          "cause2_1:1"
+        ],
+        "lost": [
+          "group1:1",
+          "stage3:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_2",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_2",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 19,
+        "spent": 45
+      },
+      "team": {
+        "prediction": [
+          "cause2_2",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_2",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 40
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "flip": [],
+        "lost": [
+          "stage1:1",
+          "cause0_1:1",
+          "cause3_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 42
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 36
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_2"
+        ],
+        "flip": [
+          "cause3_1:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause3_2"
+        ],
+        "actual": [
+          "cause3_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 16,
+        "spent": 40
+      },
+      "team": {
+        "prediction": [
+          "cause3_2"
+        ],
+        "actual": [
+          "cause3_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 36
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_1"
+        ],
+        "flip": [
+          "cause0_0:1",
+          "cause1_1:1"
+        ],
+        "lost": [
+          "cause3_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_1"
+        ],
+        "actual": [
+          "cause1_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 30
+      },
+      "team": {
+        "prediction": [
+          "cause1_1"
+        ],
+        "actual": [
+          "cause1_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 28
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause5_0",
+          "cause0_1"
+        ],
+        "flip": [],
+        "lost": [
+          "stage5:1",
+          "group0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause5_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 43
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause5_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause5_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 37
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "flip": [
+          "stage2:1"
+        ],
+        "lost": [
+          "group0:1",
+          "cause3_1:1",
+          "cause2_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "matched": false,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 10,
+        "spent": 27
+      },
+      "team": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause2_1"
+        ],
+        "matched": false,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 4,
+        "spent": 23
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_1"
+        ],
+        "flip": [
+          "cause4_1:1",
+          "cause2_1:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 38
+      },
+      "team": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 36
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0"
+        ],
+        "flip": [],
+        "lost": [
+          "cause1_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause3_0"
+        ],
+        "actual": [
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 22
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause5_2",
+          "cause3_2"
+        ],
+        "flip": [
+          "cause2_0:1"
+        ],
+        "lost": [
+          "stage1:1",
+          "cause2_2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause3_2",
+          "cause5_2"
+        ],
+        "actual": [
+          "cause3_2",
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 14,
+        "spent": 35
+      },
+      "team": {
+        "prediction": [
+          "cause3_2",
+          "cause5_2"
+        ],
+        "actual": [
+          "cause3_2",
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 28
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_0",
+          "cause0_1"
+        ],
+        "flip": [
+          "cause0_0:1",
+          "stage0:1"
+        ],
+        "lost": [
+          "stage3:1",
+          "cause1_1:1",
+          "symptom:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause2_0"
+        ],
+        "matched": false,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 12,
+        "spent": 30
+      },
+      "team": {
+        "prediction": [
+          "cause2_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause2_0"
+        ],
+        "matched": false,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause5_2"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause5_2"
+        ],
+        "actual": [
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 14,
+        "spent": 34
+      },
+      "team": {
+        "prediction": [
+          "cause5_2"
+        ],
+        "actual": [
+          "cause5_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_0"
+        ],
+        "flip": [
+          "symptom:1"
+        ],
+        "lost": [
+          "stage3:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 13,
+        "spent": 32
+      },
+      "team": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_2",
+          "cause5_1"
+        ],
+        "flip": [
+          "cause5_1:1",
+          "stage1:1"
+        ],
+        "lost": [
+          "cause0_0:1",
+          "cause0_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_2",
+          "cause5_1"
+        ],
+        "actual": [
+          "cause2_2",
+          "cause5_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 25,
+        "spent": 60
+      },
+      "team": {
+        "prediction": [
+          "cause2_2",
+          "cause5_1"
+        ],
+        "actual": [
+          "cause2_2",
+          "cause5_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 42
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_1",
+          "cause3_1"
+        ],
+        "flip": [],
+        "lost": [
+          "cause0_1:1",
+          "stage0:1",
+          "symptom:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 41
+      },
+      "team": {
+        "prediction": [
+          "cause1_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause1_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 35
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_2"
+        ],
+        "flip": [
+          "cause1_0:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause2_2"
+        ],
+        "actual": [
+          "cause2_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause2_2"
+        ],
+        "actual": [
+          "cause2_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_0"
+        ],
+        "flip": [
+          "symptom:1",
+          "cause3_0:1"
+        ],
+        "lost": [
+          "stage0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 10,
+        "spent": 26
+      },
+      "team": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": false,
+        "status": "尚未验证",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_2",
+          "cause2_1"
+        ],
+        "flip": [],
+        "lost": [
+          "cause5_1:1",
+          "stage0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1",
+          "cause4_2"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause4_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 43
+      },
+      "team": {
+        "prediction": [
+          "cause2_1",
+          "cause4_2"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause4_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 29
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "flip": [
+          "cause0_0:1"
+        ],
+        "lost": [
+          "symptom:1",
+          "cause2_1:1",
+          "group1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 17,
+        "spent": 43
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 33
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_2"
+        ],
+        "flip": [
+          "cause2_0:1",
+          "cause5_0:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause0_2"
+        ],
+        "actual": [
+          "cause0_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause0_2"
+        ],
+        "actual": [
+          "cause0_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1"
+        ],
+        "flip": [],
+        "lost": [
+          "cause2_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 9,
+        "spent": 25
+      },
+      "team": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 23
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_1",
+          "cause2_1"
+        ],
+        "flip": [
+          "symptom:1"
+        ],
+        "lost": [
+          "cause2_0:1",
+          "cause5_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1",
+          "cause4_1"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 19,
+        "spent": 49
+      },
+      "team": {
+        "prediction": [
+          "cause2_1",
+          "cause4_1"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 39
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "flip": [
+          "stage1:1",
+          "group1:1"
+        ],
+        "lost": [
+          "symptom:1",
+          "cause2_1:1",
+          "group1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 19,
+        "spent": 48
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 39
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_2"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause2_2"
+        ],
+        "actual": [
+          "cause2_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause2_2"
+        ],
+        "actual": [
+          "cause2_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_0"
+        ],
+        "flip": [
+          "cause1_0:1"
+        ],
+        "lost": [
+          "stage1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 31
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause3_2",
+          "cause1_0"
+        ],
+        "flip": [
+          "stage5:1",
+          "cause3_1:1"
+        ],
+        "lost": [
+          "cause4_0:1",
+          "cause2_2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0",
+          "cause3_2"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause3_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 16,
+        "spent": 39
+      },
+      "team": {
+        "prediction": [
+          "cause1_0",
+          "cause3_2"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause3_2"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 38
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_1",
+          "cause2_1"
+        ],
+        "flip": [],
+        "lost": [
+          "stage2:1",
+          "stage0:1",
+          "stage1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 19,
+        "spent": 49
+      },
+      "team": {
+        "prediction": [
+          "cause2_1",
+          "cause3_1"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 40
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_1"
+        ],
+        "flip": [
+          "stage5:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause4_1"
+        ],
+        "actual": [
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 29
+      },
+      "team": {
+        "prediction": [
+          "cause4_1"
+        ],
+        "actual": [
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 31
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause1_0"
+        ],
+        "flip": [
+          "stage0:1",
+          "stage1:1"
+        ],
+        "lost": [
+          "group0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 19,
+        "spent": 44
+      },
+      "team": {
+        "prediction": [
+          "cause1_0"
+        ],
+        "actual": [
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 35
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_1",
+          "cause0_0"
+        ],
+        "flip": [],
+        "lost": [
+          "stage0:1",
+          "cause4_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 39
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 6,
+        "spent": 33
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause0_1"
+        ],
+        "flip": [
+          "cause3_1:1"
+        ],
+        "lost": [
+          "symptom:1",
+          "cause1_1:1",
+          "cause2_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 14,
+        "spent": 37
+      },
+      "team": {
+        "prediction": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause0_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 46
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause0_0"
+        ],
+        "flip": [
+          "cause5_2:1",
+          "cause5_1:1"
+        ],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 28
+      },
+      "team": {
+        "prediction": [
+          "cause0_0"
+        ],
+        "actual": [
+          "cause0_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 26
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause2_1"
+        ],
+        "flip": [],
+        "lost": [
+          "group1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 10,
+        "spent": 27
+      },
+      "team": {
+        "prediction": [
+          "cause2_1"
+        ],
+        "actual": [
+          "cause2_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 27
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause1_0",
+          "cause0_0"
+        ],
+        "flip": [
+          "stage1:1"
+        ],
+        "lost": [
+          "cause4_0:1",
+          "cause3_1:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 16,
+        "spent": 39
+      },
+      "team": {
+        "prediction": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "actual": [
+          "cause0_0",
+          "cause1_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 7,
+        "spent": 35
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause2_1"
+        ],
+        "flip": [
+          "cause0_0:1",
+          "cause1_0:1"
+        ],
+        "lost": [
+          "cause0_0:1",
+          "stage2:1",
+          "cause3_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 15,
+        "spent": 39
+      },
+      "team": {
+        "prediction": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause2_1",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 8,
+        "spent": 44
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause4_1"
+        ],
+        "flip": [],
+        "lost": []
+      },
+      "single": {
+        "prediction": [
+          "cause4_1"
+        ],
+        "actual": [
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 11,
+        "spent": 29
+      },
+      "team": {
+        "prediction": [
+          "cause4_1"
+        ],
+        "actual": [
+          "cause4_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 27
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause0_1"
+        ],
+        "flip": [
+          "cause3_0:1"
+        ],
+        "lost": [
+          "stage2:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 10,
+        "spent": 27
+      },
+      "team": {
+        "prediction": [
+          "cause0_1"
+        ],
+        "actual": [
+          "cause0_1"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 4,
+        "spent": 23
+      }
+    },
+    {
+      "case": "server",
+      "noise": {
+        "roots": [
+          "cause2_0",
+          "cause1_0"
+        ],
+        "flip": [
+          "cause0_1:1",
+          "stage0:1"
+        ],
+        "lost": [
+          "cause1_0:1",
+          "stage0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0",
+          "cause2_0"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 13,
+        "spent": 33
+      },
+      "team": {
+        "prediction": [
+          "cause1_0",
+          "cause2_0"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause2_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 27
+      }
+    },
+    {
+      "case": "line",
+      "noise": {
+        "roots": [
+          "cause3_0",
+          "cause1_0"
+        ],
+        "flip": [],
+        "lost": [
+          "group1:1",
+          "cause2_1:1",
+          "cause3_0:1"
+        ]
+      },
+      "single": {
+        "prediction": [
+          "cause1_0",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 12,
+        "spent": 31
+      },
+      "team": {
+        "prediction": [
+          "cause1_0",
+          "cause3_0"
+        ],
+        "actual": [
+          "cause1_0",
+          "cause3_0"
+        ],
+        "matched": true,
+        "passed": true,
+        "status": "仿真对照通过",
+        "rounds": 5,
+        "spent": 27
+      }
+    }
+  ]
+}
