@@ -60,7 +60,7 @@
 - **问题**：Moonraker 重跑（reasoning-moonraker-20261218-r2）中，agent 把 XSS 回调确认写成了 `f020 kind=flag`（内容里没有 flag 值），而 `findFlagFact` 只按 kind 含 flag 就把任意事实当目标 flag，导致运行尚未拿到 root flag 时目标显示“已达成”，达成链路和上游关联全部变绿。
 - **方案**：收紧 `viz/capricorn-live.html` 的 `findFlagFact`：kind=flag 的事实必须内容里含 `flag{...}` 或 32–64 位 hex 才算；fallback 同样要求像 flag 且有 flag 捕获上下文。这样 XSS 回调确认等中间结果不会被误认。
 - **结果**：当前 r2 的 f020 不再命中，严格规则下没有真实 flag 事实，目标应为“未达成”；旧的 Moonraker f024 / Jetty f022 内容含 32 位 hex，仍能正确识别。需要刷新页面（Ctrl+F5）加载新脚本。重跑实验仍在进行中。
-- **提交**：待提交
+- **提交**：67573f5
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
