@@ -53,7 +53,7 @@
   - `/tree/projects` 返回 archived=22，归档 id 形如 `vh-arch-reasoning-moonraker-20261217-burst`；`/api/tree?project=vh-arch-...` 可读（Moonraker burst：84 事实 / 11 意图 / 30 猜想）；
   - 前端渲染检查：侧栏出现“归档项目 22”，活跃项目列表 50 个且不含归档项目；
   - 限制：仅归档 `reasoning-<target>-*`，其它手工目录（如 `go-*`、`recon-*`）仍在 active；归档目录仍在同一 `/mnt/e` 可被 agent 主动搜索，进程清理依赖 WSL `/proc`；这不是容器级强隔离，彻底隔离仍要在独立环境里运行。
-- **提交**：待提交
+- **提交**：f3784c4
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
