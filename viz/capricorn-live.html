@@ -1264,16 +1264,35 @@ async function liveRefresh(manual){
   }catch(err){ if(manual)notify('刷新失败：'+(err&&err.message||err)); }
   finally{ LIVE.busy=false; }
 }
+function openArchive(){
+  try{closeDetail();}catch(e){}
+  document.body.classList.remove('open');
+  const selfPath=location.pathname==='/'?'/hypotheses':location.pathname;
+  const arch=LIVE.projects.filter(function(p){return !!p.archived;});
+  let html='<h2>归档项目</h2><p class="hint">旧运行目录（已移出当前运行目录），只读查看；点击打开对应推理图。</p>';
+  if(!arch.length)html+='<div class="empty"><h3>暂无归档项目</h3><p class="hint">启动新 run 前会把旧 <code>reasoning-&lt;target&gt;-*</code> 目录移到 bench/archive/vulnhub10。</p></div>';
+  else html+=arch.map(function(p){
+    const meta=(p.fact_count||0)+'F/'+(p.intent_count||0)+'T';
+    return '<div style="margin:6px 0"><a href="'+selfPath+'?project='+encodeURIComponent(p.id)+'" style="display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid #e3e9f8;border-radius:8px;color:inherit;text-decoration:none"><span>'+icon('folder',16)+'</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escS(p.title||p.id)+'</span><small class="hint" style="white-space:nowrap">'+escS(meta)+'</small></a></div>';
+  }).join('');
+  panel('归档项目',html);
+}
+
 shell=function(){
   const selfPath=location.pathname==='/'?'/hypotheses':location.pathname;
   document.title='推理图 · '+LIVE.name+' · Capricorn';
   const navDefs=[['tree','推理图'],['agents','Agent 监控'],['messages','消息传递'],['tools','工具管理']];
-  $('nav').innerHTML=navDefs.map(function(it){const v=it[0],n=it[1],base=v==='tree'?selfPath:('/'+v);return '<a href="'+base+'?project='+encodeURIComponent(LIVE.pid)+'" '+(v==='tree'?'aria-current="page"':'')+'>'+icon(v,19)+n+'</a>';}).join('');
-  $('#projectCount').textContent=LIVE.projects.length;
-  $('.projects').innerHTML=LIVE.projects.map(function(p){ const name=p.title||p.id, on=p.id===LIVE.pid; return '<a href="'+selfPath+'?project='+encodeURIComponent(p.id)+'" '+(on?'aria-current="true"':'')+' title="'+escS(name)+'">'+icon('folder')+'<span class="pname">'+escS(name)+'</span><span class="fill"></span>'+(on?'<i class="dot green"></i>':'')+'</a>'; }).join('');
+  const activeProjects=LIVE.projects.filter(function(p){return !p.archived;});
+  const archivedProjects=LIVE.projects.filter(function(p){return !!p.archived;});
+  $('nav').innerHTML=navDefs.map(function(it){const v=it[0],n=it[1],base=v==='tree'?selfPath:('/'+v);return '<a href="'+base+'?project='+encodeURIComponent(LIVE.pid)+'" '+(v==='tree'?'aria-current="page"':'')+'>'+icon(v,19)+n+'</a>';}).join('')+'<a href="#archive" id="archiveEntry">'+icon('folder',19)+'归档项目<span class="fill"></span><span class="count" id="archiveCount">'+archivedProjects.length+'</span></a>';
+  const isArchProject=LIVE.projects.some(function(p){return p.id===LIVE.pid&&p.archived;});
+  $('#projectCount').textContent=activeProjects.length;
+  $('.projects').innerHTML=activeProjects.map(function(p){ const name=p.title||p.id, on=p.id===LIVE.pid; return '<a href="'+selfPath+'?project='+encodeURIComponent(p.id)+'" '+(on?'aria-current="true"':'')+' title="'+escS(name)+'">'+icon('folder')+'<span class="pname">'+escS(name)+'</span><span class="fill"></span>'+(on?'<i class="dot green"></i>':'')+'</a>'; }).join('');
   const active=!!(LIVE.api&&LIVE.api.run&&LIVE.api.run.active);
-  const stateTxt=active?'进行中':(rows.length?'已结束':'空项目');
+  const stateTxt=isArchProject?'归档':(active?'进行中':(rows.length?'已结束':'空项目'));
   $('header').innerHTML=btn('menu','menu','打开菜单')+'<h1>'+pages[page]+'</h1><span class="sep"></span><button class="project" id="about" title="查看项目摘要">'+escS(LIVE.name)+' '+icon('info',15)+'</button><span class="narrowHide">'+pill(stateTxt,active?'green':'')+'</span><span class="fill"></span><small id="clock" class="narrowHide"></small>'+btn('tick','refresh','刷新真实数据')+'<span class="sep"></span>'+toggle('play','自动刷新',auto);
+  const ae=document.getElementById('archiveEntry');
+  if(ae)ae.onclick=function(ev){ev.preventDefault();openArchive();};
   $('#menu').onclick=function(){document.body.classList.add('open');};
   $('#veil').onclick=function(){document.body.classList.remove('open');};
   $('#help').innerHTML=icon('info',16);
@@ -1301,7 +1320,11 @@ async function bootLive(){
     const qp=new URLSearchParams(location.search).get('project');
     let pid='';
     if(qp&&LIVE.projects.some(function(p){return p.id===qp;}))pid=qp;
-    if(!pid){ const cand=LIVE.projects.find(function(p){return String(p.id||'').includes('reasoning');})||LIVE.projects[0]; pid=cand?cand.id:''; }
+    if(!pid){
+      const active=LIVE.projects.filter(function(p){return !p.archived;});
+      const cand=active.find(function(p){return String(p.id||'').includes('reasoning');})||active[0]||LIVE.projects.find(function(p){return String(p.id||'').includes('reasoning');})||LIVE.projects[0];
+      pid=cand?cand.id:'';
+    }
     LIVE.pid=pid;
     if(!pid)throw new Error('没有可用的推理图项目');
     const r=await fetch('/api/tree?project='+encodeURIComponent(pid),{cache:'no-store'});

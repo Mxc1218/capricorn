@@ -11,6 +11,9 @@ export AGENTLAB_SHELL=sh
 export AGENTLAB_SHELL_TIMEOUT=180
 
 BASE=${1:-/mnt/e/dsh_workspace/agentlab/bench/vulnhub10}
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCHIVE_HELPER="$SCRIPT_DIR/archive_runs.py"
+python3 "$ARCHIVE_HELPER" --base "$BASE" --target nyx --target jetty --target moonraker --target insanity --target db9 || { echo "[abort] archive previous runs failed"; exit 1; }
 LABEL=${5:-$(date +%Y%m%d)}
 MINUTES=${2:-30}
 AGENTS=${3:-3}

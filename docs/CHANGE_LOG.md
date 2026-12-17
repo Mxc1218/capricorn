@@ -38,6 +38,23 @@
 - **结果**：版本号统一为 **0.0.2**（VERSION 与 agentlab.__version__ 均为 0.0.2）；已创建本地发布提交与 `v0.0.2` tag。
 - **提交**：59cf433
 
+## 2026-12-18 归档上一轮 run + 归档项目查看入口
+
+- **问题**：issue-0x05 —— Moonraker 40m 的 B 会话2 通过残留监听进程的 `/proc/87215/cwd` 以及父目录兄弟关系，读到了上一轮 `reasoning-moonraker-20261217-burst/` 的旧 board/日志和凭据；`run_shell` 在 WSL 中没有文件系统隔离，旧 run 目录和残留进程默认留在当前父目录。用户要求：每次启动新 run 前把上一轮信息备份（移走）到其他位置，并给前端加归档项目查看入口。
+- **方案**：
+  - 新增 `bench/archive_runs.py`：按 `--target` 找 `<base>/reasoning-<target>-*`；先通过 `/proc` 清理 cwd/命令行引用旧目录的进程，再把旧目录移动到 `bench/archive/vulnhub10/`（重名加时间戳）；支持 `--keep-latest`、`--dry-run`；
+  - 启动脚本（`run_four_40m_20261218.sh`、`run_five_hyp_20261218.sh`、`run_insanity_20261218.sh`、`run_hint_2.sh`、`run_hint_3.sh`、`run_five_reasoning.sh`、`run_moonraker_hyp.sh`、`run_moonraker_burst.sh`）在启动前调用它归档对应靶机的旧 run；`run_moonraker_burst2.sh` 特意续跑同一目录，不归档；
+  - `bench/archive/` 加入 `.gitignore`；
+  - `viz/server.py` 的 `project_sources()` 增加 `bench/archive/vulnhub10` 来源（project id `vh-arch-*`，标题前缀“归档 ”，带 `archived` 标记）；`viz/adapter.py` 的 `list_projects` 透出 `archived`；
+  - `viz/capricorn-live.html` 左侧工作空间加“归档项目”入口（带数量），点击打开归档列表抽屉；归档项目仍用同一推理图页面只读查看，默认选项目仍优先活跃项目，归档项目标题/状态显示“归档”；活跃项目列表不再混入归档项目。
+  - 初始清理：对 nyx/jetty/moonraker/insanity/db9 执行 `--keep-latest`，把 22 个旧 reasoning 目录移入 archive，保留五个 20261218 当前 run。
+- **结果**：
+  - 活跃 `bench/vulnhub10` 下 reasoning-* 只剩 5 个 20261218 run；归档目录 22 个；
+  - `/tree/projects` 返回 archived=22，归档 id 形如 `vh-arch-reasoning-moonraker-20261217-burst`；`/api/tree?project=vh-arch-...` 可读（Moonraker burst：84 事实 / 11 意图 / 30 猜想）；
+  - 前端渲染检查：侧栏出现“归档项目 22”，活跃项目列表 50 个且不含归档项目；
+  - 限制：仅归档 `reasoning-<target>-*`，其它手工目录（如 `go-*`、`recon-*`）仍在 active；归档目录仍在同一 `/mnt/e` 可被 agent 主动搜索，进程清理依赖 WSL `/proc`；这不是容器级强隔离，彻底隔离仍要在独立环境里运行。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |

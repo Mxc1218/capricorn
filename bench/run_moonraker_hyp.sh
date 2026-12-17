@@ -9,6 +9,9 @@ export AGENTLAB_SHELL=sh
 export AGENTLAB_SHELL_TIMEOUT=180
 
 BASE=/mnt/e/dsh_workspace/agentlab/bench/vulnhub10
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCHIVE_HELPER="$SCRIPT_DIR/archive_runs.py"
+python3 "$ARCHIVE_HELPER" --base "$BASE" --target moonraker || { echo "[abort] archive previous runs failed"; exit 1; }
 WORK="$BASE/reasoning-moonraker-20261217-hyp"
 if [ -e "$WORK" ]; then echo "work dir already exists: $WORK"; exit 1; fi
 mkdir -p "$WORK"

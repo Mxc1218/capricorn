@@ -9,6 +9,9 @@ export AGENTLAB_SHELL=sh
 export AGENTLAB_SHELL_TIMEOUT=180
 
 BASE=/mnt/e/dsh_workspace/agentlab/bench/vulnhub10
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCHIVE_HELPER="$SCRIPT_DIR/archive_runs.py"
+python3 "$ARCHIVE_HELPER" --base "$BASE" --target moonraker --target insanity || { echo "[abort] archive previous runs failed"; exit 1; }
 LABEL=20261216-hint
 
 MOON_HINT='前次运行已发现（只作起点，需自行验证）：

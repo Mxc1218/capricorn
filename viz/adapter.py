@@ -395,6 +395,7 @@ def list_projects(sources: list[dict]) -> list[dict]:
             "created_at": _iso(s.get("created_at")) or _iso(min([t.get("created") or time.time() for t in tasks.values()] or [time.time()])),
             "fact_count": len(facts),
             "intent_count": len(tasks),
+            "archived": bool(s.get("archived")),
         })
     # 排序用真实创建时间（他那套按 created_at 倒序，最新的排第一）。
     # 不能伪造：『项目总用时』就是 now-created，伪造会让计时器永远显示 0.0 秒。

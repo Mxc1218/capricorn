@@ -44,3 +44,4 @@ docs/architecture_question_driven.html
 docs/*.png
 bench/design_flow.py
 bench/kernel_nyx*.py
+bench/archive/

@@ -61,9 +61,10 @@ def project_sources():
     # 跑分（bench/runs/<code>）也是"项目"，同一个界面里应该看得到。
     # ★ 注意它和 eval/results 是两套目录：跑分自己带 board/live/traces，
     #   不复用 eval/boards，否则不同题的黑板会串在一起。
-    for root_name, prefix, label in (("bench/runs", "bench-", "跑分 "),
-                                     ("bench/runs_htb", "lab-", "靶机 "),
-                                     ("bench/vulnhub10", "vh-", "靶机 ")):
+    for root_name, prefix, label, is_archived in (("bench/runs", "bench-", "跑分 ", False),
+                                                    ("bench/runs_htb", "lab-", "靶机 ", False),
+                                                    ("bench/vulnhub10", "vh-", "靶机 ", False),
+                                                    ("bench/archive/vulnhub10", "vh-arch-", "归档 ", True)):
         bench = PROJECT / root_name
         if not bench.exists():
             continue
@@ -79,6 +80,7 @@ def project_sources():
                 "board_path": str(run / "board.jsonl"),
                 "tasks_path": str(bt),
                 "live_dir": str(run / "live"),
+                "archived": is_archived,
             })
 
     if not RESULTS.exists():

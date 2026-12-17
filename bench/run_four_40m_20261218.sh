@@ -7,6 +7,9 @@ if [ -f /root/.dsh/opencode.env ]; then source /root/.dsh/opencode.env; fi
 export PYTHONPATH="$ROOT" AGENTLAB_SHELL=sh AGENTLAB_SHELL_TIMEOUT=180
 
 BASE=/mnt/e/dsh_workspace/agentlab/bench/vulnhub10
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ARCHIVE_HELPER="$SCRIPT_DIR/archive_runs.py"
+python3 "$ARCHIVE_HELPER" --base "$BASE" --target jetty --target moonraker --target db9 --target insanity || { echo "[abort] archive previous runs failed"; exit 1; }
 LABEL=20261218
 MINUTES=40
 run_one() {
