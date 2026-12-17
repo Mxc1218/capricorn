@@ -952,10 +952,22 @@ function showFactDetail(fid){
   $('#close').onclick=closeDetail; $('#close').focus({preventScroll:true});
 }
 function findFlagFact(facts){
+  // 只有内容真的像 flag（flag{...} 或 32-64 位 hex）才算达成；
+  // 有些 agent 会把“XSS 命中确认”等中间结果写成 kind=flag，不能只看 kind。
+  function looksLikeFlag(x){
+    const c=String(x.content||'');
+    if(/flag\{[^}\n]+\}/i.test(c)) return true;
+    if(/\b[0-9a-fA-F]{32,64}\b/.test(c)) return true;
+    return false;
+  }
   let f=null;
-  (facts||[]).forEach(function(x){ if(/flag/i.test(String(x.kind||''))) f=x; });
+  (facts||[]).forEach(function(x){ if(/flag/i.test(String(x.kind||'')) && looksLikeFlag(x)) f=x; });
   if(f) return f;
-  const hits=(facts||[]).filter(function(x){ const c=String(x.content||''); return /root\s*flag|flag\{[^}]+\}|ROOT\s+FLAG/i.test(c) && /(拿到|取得|获取|读到|已取得|内容)/.test(c); });
+  const hits=(facts||[]).filter(function(x){
+    const c=String(x.content||'');
+    if(!looksLikeFlag(x)) return false;
+    return /root\s*flag|user\s*flag|flag\.txt|flag\s*已|(?:拿到|取得|获取|读到).{0,20}flag/i.test(c);
+  });
   return hits.length?hits[hits.length-1]:null;
 }
 function buildLive(api, facts, hyps, tasks){
