@@ -73,7 +73,7 @@
   - Jetty：`未达成 · 仅 user flag`，无达成链；
   - Nyx：`已达成`（result.json 兜底，无链路）；DB9：`已达成`（result.json 兜底，无链路）；
   - Moonraker r2：`未达成`；归档 Moonraker 20261218：`已达成`，链路 R000→T003→F024→O000。
-- **提交**：待提交
+- **提交**：f8fc7b8
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
