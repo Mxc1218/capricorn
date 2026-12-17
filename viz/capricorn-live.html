@@ -993,7 +993,17 @@ function classifyGoal(facts, api){
   if(wantsRoot && userFact) return {fact:userFact, achieved:false, partial:true, reason:'仅拿到 user flag；goal 要求 root flag'};
   const runFlag=String((api.run&&api.run.flag)||'').trim();
   if(runFlag) return {fact:null, achieved:true, partial:false, reason:'依据 result.json 记录 flag='+runFlag+'（board 无对应 flag 事实）', resultOnly:true};
-  return {fact:null, achieved:false, partial:false, reason:''};
+  return {fact:null, achieved:false, partial:false, reason:''}
+
+function goalStateInfo(gs, facts){
+  const ef=String(gs.evidence_fact||'').toUpperCase();
+  const fact=(facts||[]).find(function(f){ return String(f.id||'').toUpperCase()===ef; })||null;
+  const achieved=!!gs.achieved;
+  let reason=String(gs.note||'');
+  if(gs.decided_by==='agent' && gs.declared_by) reason=(reason?reason+' · ':'')+'由 '+gs.declared_by+' 声明';
+  else if(gs.decided_by==='system_fallback') reason=(reason?reason+' · ':'')+'系统兜底检测';
+  return {fact:fact, achieved:achieved, partial:false, reason:reason, resultFlag:String(gs.flag||'')};
+};
 }
 function buildLive(api, facts, hyps, tasks){
   RAW.clear();
@@ -1093,7 +1103,8 @@ function buildLive(api, facts, hyps, tasks){
       (children[id]||[]).forEach(emit);
     }
     emit(rootId);
-    const goalInfo=classifyGoal(facts,api);
+    const gs=(api.goal_state&&typeof api.goal_state.achieved==='boolean')?api.goal_state:null;
+    const goalInfo=gs?goalStateInfo(gs,facts):classifyGoal(facts,api);
     const flagFact=goalInfo.fact;
     const flagUid=flagFact?upId(flagFact.id):'';
     const goalDone=!!goalInfo.achieved;

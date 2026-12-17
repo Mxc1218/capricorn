@@ -75,6 +75,19 @@
   - Moonraker r2：`未达成`；归档 Moonraker 20261218：`已达成`，链路 R000→T003→F024→O000。
 - **提交**：f8fc7b8
 
+## 2026-12-18 目标达成改由 agent 声明（graph_declare_goal）
+
+- **问题**：目标是否达成此前一直是前端/代码按 kind、32 位 hex、goal 文本正则推断，先后出错：XSS 回调被写成 kind=flag 导致假达成、Jetty 的 username 让 root 目标被当 user、Nyx/DB9 的 result.json flag 不被识别。目标语义（user/root、哪些是 flag）应由 agent 判断，代码只做可验证的校验。
+- **方案**：
+  - `agentlab/reasoning_agents.py` 新增 `graph_declare_goal(flag, flag_kind, evidence_fact, note)`：agent 在拿到 flag 后显式声明；
+  - 校验：flag 格式符合 target.json 的 GoalSpec；flag_kind 只能是 user/root 且与 target/ evidence 内容一致；evidence_fact 存在且内容包含该 flag；不通过返回原因，不标达成；
+  - 通过后写 `goal_declared.json`、追加 `goal_claims.jsonl`、停止运行；运行结束写 `goal.json`，result/run.json 增加 `flag_kind / decided_by / evidence_fact / goal_state`；
+  - prompt 第 8 条和收尾 allow 列表加入 `graph_declare_goal`；
+  - `/api/tree` 返回 `goal_state`；前端优先用 goal_state（旧数据 fallback 到 classifyGoal，兼容旧 run）；
+  - 新增 `tests/test_goal_declare.py`（5 个校验测试）。
+- **结果**：新测试 5/5 通过；旧 hypothesis 测试 10/10 通过；runner 已同步到 `/opt/capricorn`；当前运行中的 Moonraker r2 是旧 runner，不受新代码影响；下次新 run 会使用 agent 声明。服务端已重启，旧项目 API 的 goal_state 为空并继续走 fallback。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |

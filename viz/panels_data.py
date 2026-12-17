@@ -108,6 +108,7 @@ def tree_data(work, project_id):
     work = Path(work)
     run = _read_json(work / "run.json", {}) or {}
     result = _read_json(work / "result.json", {}) or {}
+    goal_state = (_read_json(work / "goal.json", {}) or _read_json(work / "goal_declared.json", {}) or {})
     tasks = _fold_tasks(_read_jsonl(work / "tasks.jsonl"))
     hyps = _fold_tasks(_read_jsonl(work / "hypotheses.jsonl"))
     facts = []
@@ -172,7 +173,8 @@ def tree_data(work, project_id):
                            "total_minutes": float((run.get("budget") or result.get("budget") or {}).get("total_minutes") or 0)},
                 "sessions": {str(k): int((v or {}).get("sessions") or 0) for k, v in (result.get("sessions") or {}).items()},
                 "max_sessions": max([int((v or {}).get("sessions") or 0) for v in (result.get("sessions") or {}).values()] or [0]),
-                "flag": result.get("flag") or run.get("flag") or ""},
+                "flag": result.get("flag") or run.get("flag") or goal_state.get("flag") or ""},
+        "goal_state": goal_state,
         "facts": facts,
         "hypotheses": hyp_rows,
         "tasks": task_rows,

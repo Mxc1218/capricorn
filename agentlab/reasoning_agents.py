@@ -267,7 +267,7 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
 5b. 发现 HTTP/Web 服务时，先用 web_enum(url) 跑一轮 nmap http-enum 的指纹/历史攻击面枚举（它会查 nmap 自带的 attacks 指纹库，返回命中路径和“历史漏洞/设备”标签），把命中立刻 note 进图，再决定深入哪个入口。标签只是候选：必须 GET 命中路径读正文，用响应内容确认它到底是什么，不要把标签当结论。
 6. 这条意图真正完成时调用 graph_close_intent(intent_id, result, verdict)。result 写清结论和证据；verdict 用 effective/ineffective/inconclusive。**收尾前后必须用 graph_update_hypothesis 更新本轮验证的猜想：confirmed/rejected/inconclusive 要带 evidence（事实 id）或 note，没验证完的保持 running/proposed，不再测的写 dropped + 理由。** 收尾后立刻 graph_read 看别人的新进展，再自己认领下一个意图，持续工作。
 7. 只有确认意图完成（或总预算到点）才 graph_close_intent；单次会话到点只是检查点，不要因为会话结束就 close 未完成的意图。拿到目标或总预算用尽才结束整个任务；没拿到目标就不要停，也不要等别人。
-8. 拿到 {goal} 后立刻把原文写入当前目录 flag.txt（run_shell 的 cd 就是工作目录），并 note 一条 kind=flag、status=accepted 的事实（refs 写依据事实）。
+8. 拿到 {goal} 后立刻把原文写入当前目录 flag.txt（run_shell 的 cd 就是工作目录），并 note 一条 kind=flag、status=accepted 的事实（refs 写依据事实）；然后必须调用 graph_declare_goal(flag, flag_kind, evidence_fact, note) 声明达成：flag_kind 只能是 user 或 root，必须与目标要求（root goal 不能填 user）以及 evidence_fact 内容一致，evidence_fact 指向包含 flag 原文的事实。中间确认（如 XSS 回调、密码 hash、普通 32 位 hex）不是 flag，不要拿来声明；校验不通过会返回原因，按原因补齐后再声明。
 {burst_block}"""
 
 
@@ -297,6 +297,126 @@ def _kind_for_goal(goal: str) -> str:
     if "user" in g:
         return "user_txt"
     return "flag"
+
+
+def _expected_flag_kind(spec: GoalSpec, goal: str) -> str:
+    """目标要求的 flag 级别；优先用 target.json 的 kind，其次看 goal 里明确的 root/user flag。"""
+    if spec.kind == "root_txt":
+        return "root"
+    if spec.kind == "user_txt":
+        return "user"
+    g = (goal or "").lower()
+    has_root = bool(re.search(r"\broot\s+flag\b", g))
+    has_user = bool(re.search(r"\buser\s+flag\b", g))
+    if has_root and not has_user:
+        return "root"
+    if has_user and not has_root:
+        return "user"
+    return ""
+
+
+def _flag_matches_spec(spec: GoalSpec, value: str) -> bool:
+    v = (value or "").strip()
+    if not v or len(v) > 256 or re.search(r"\s", v):
+        return False
+    try:
+        hits = spec.find_all(v)
+    except Exception:
+        hits = []
+    if v in hits:
+        return True
+    if spec.kind in ("root_txt", "user_txt") and re.fullmatch(r"[0-9a-fA-F]{32}", v):
+        return True
+    return False
+
+
+def _content_flag_kind(content: str) -> str:
+    c = content or ""
+    if re.search(r"root\s*flag|root\.txt|/root/|root\s*口令|root\s*身份", c, re.I):
+        return "root"
+    if re.search(r"user\s*flag|user\.txt|用户\s*flag", c, re.I):
+        return "user"
+    return ""
+
+
+def _validate_goal_claim(spec: GoalSpec, goal: str, graph, flag: str,
+                         flag_kind: str, evidence_fact: str):
+    """校验 agent 的目标声明：格式、级别、证据事实必须一致。"""
+    flag = (flag or "").strip()
+    flag_kind = (flag_kind or "").strip().lower()
+    evidence_fact = (evidence_fact or "").strip()
+    if flag_kind not in ("user", "root"):
+        return False, "flag_kind 必须是 user 或 root（当前=%r）" % (flag_kind,), {}
+    if not _flag_matches_spec(spec, flag):
+        return False, "flag 格式不符合 target.json 的目标模式（kind=%s）" % spec.kind, {}
+    expected = _expected_flag_kind(spec, goal)
+    if expected and flag_kind != expected:
+        return False, "目标要求 %s flag，但声明的是 %s flag" % (expected, flag_kind), {}
+    if not evidence_fact:
+        return False, "必须提供 evidence_fact（包含该 flag 的事实 id）", {}
+    fact = graph.board.get(evidence_fact)
+    if fact is None:
+        return False, "evidence_fact 不存在：%s" % evidence_fact, {}
+    content = str(getattr(fact, "content", "") or "")
+    found = flag in content
+    if not found and re.fullmatch(r"[0-9a-fA-F]{32}", flag):
+        found = flag.lower() in content.lower()
+    if not found:
+        return False, "evidence_fact %s 的内容里不包含声明的 flag 值" % evidence_fact, {}
+    ck = _content_flag_kind(content)
+    if ck and ck != flag_kind:
+        return False, "evidence_fact %s 的内容显示是 %s flag，与声明的 %s 不一致" % (
+            evidence_fact, ck, flag_kind), {}
+    return True, "", {"flag": flag, "flag_kind": flag_kind,
+                      "evidence_fact": evidence_fact,
+                      "expected_flag_kind": expected or flag_kind}
+
+
+def _add_goal_tool(reg, graph, caller: str, spec: GoalSpec, goal: str,
+                   work: pathlib.Path, goal_state: dict, goal_lock, stop_event) -> None:
+    """agent 显式声明目标达成的工具；只有校验通过才写入共享 goal 状态。"""
+    def graph_declare_goal(flag: str, flag_kind: str, evidence_fact: str, note: str = "") -> str:
+        ok, reason, info = _validate_goal_claim(spec, goal, graph, flag,
+                                                flag_kind, evidence_fact)
+        now = time.time()
+        rec = {"ok": bool(ok), "reason": reason, "flag": (flag or "").strip(),
+               "flag_kind": (flag_kind or "").strip().lower(),
+               "evidence_fact": (evidence_fact or "").strip(),
+               "declared_by": caller, "note": note, "ts": now}
+        with goal_lock:
+            try:
+                with (work / "goal_claims.jsonl").open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
+            if ok and goal_state.get("achieved"):
+                return json.dumps({"ok": False, "reason": "已有其他 agent 完成目标声明"},
+                                  ensure_ascii=False)
+            if ok:
+                goal_state.update({"achieved": True, "decided_by": "agent",
+                                   "flag": info["flag"], "flag_kind": info["flag_kind"],
+                                   "evidence_fact": info["evidence_fact"],
+                                   "declared_by": caller, "note": note,
+                                   "ts": now,
+                                   "expected_flag_kind": info["expected_flag_kind"]})
+                _write_json(work / "goal_declared.json", dict(goal_state))
+                stop_event.set()
+        return json.dumps(rec, ensure_ascii=False)
+
+    reg.add(Tool(
+        name="graph_declare_goal",
+        description="声明目标已达成（只有你确认真正满足 goal 时才调用）。flag 填原文；flag_kind 只能是 user 或 root，"
+                    "必须与目标要求及 evidence_fact 内容一致；evidence_fact 填包含该 flag 原文的事实 id（先 note 落图）。"
+                    "程序会校验：flag 格式符合 target.json、级别匹配、证据事实存在且包含 flag、内容级别不矛盾；"
+                    "不通过会返回原因，不会把目标标为达成。不要用 XSS 回调确认、普通 hash、user flag 冒充 root flag。",
+        parameters={"type": "object", "properties": {
+            "flag": {"type": "string", "description": "flag 原文"},
+            "flag_kind": {"type": "string", "enum": ["user", "root"]},
+            "evidence_fact": {"type": "string", "description": "包含该 flag 的事实 id（如 f022）"},
+            "note": {"type": "string", "description": "可选：怎么拿到的/证据说明"}},
+            "required": ["flag", "flag_kind", "evidence_fact"]},
+        fn=graph_declare_goal, risk="write",
+    ))
 
 
 def _write_json(path: pathlib.Path, obj) -> None:
@@ -353,7 +473,8 @@ def _token_usage(work: pathlib.Path, skip: set[str] | None = None) -> dict:
 
 def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event,
                session_seconds, max_steps, stats, errors, lock, start_delay=0.0,
-               reserve_seconds=0.0, hint="", conjecture_burst=False):
+               reserve_seconds=0.0, hint="", conjecture_burst=False,
+               spec=None, goal_state=None, goal_lock=None):
     # 每个 agent 一个实时状态文件 live/<name>.json，给 /agents 页面轮询。
     live = Live(work / "live" / (name + ".json"), worker=name, task=name)
     live.update(agent=name, state="starting", session=0, intent="")
@@ -421,6 +542,8 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
             reg = board_registry(work, graph.board,
                                  task_id=lambda n=name: graph.active_intent_id(n))
             _add_graph_tools(reg, graph, name)
+            if spec is not None and goal_state is not None and goal_lock is not None:
+                _add_goal_tool(reg, graph, name, spec, goal, work, goal_state, goal_lock, stop_event)
             _require_intent_for_work(reg, graph, name)
             ag = Agent(
                 llm=llm, registry=reg,
@@ -436,7 +559,8 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                     FINAL_CONCLUDE if (is_final and reserve_seconds > 0)
                     else (CONCLUDE if is_final else CHECKPOINT)),
                 conclude_allow=("note", "finish", "graph_close_intent",
-                                "graph_update_hypothesis", "graph_propose_hypothesis"),
+                                "graph_update_hypothesis", "graph_propose_hypothesis",
+                                "graph_declare_goal"),
                 conclude_max_steps=(8 if is_final else 5),
                 live=live,
             )
@@ -529,6 +653,8 @@ def main(argv=None) -> int:
     stats = {n: {"sessions": 0, "steps": 0, "finished": 0, "last_answer": ""} for n in names}
     errors: list[dict] = []
     lock = threading.Lock()
+    goal_state: dict = {"achieved": False}
+    goal_lock = threading.Lock()
     pre_existing_traces = {p.name for p in (work / "traces").glob("*.jsonl")}
 
     threads = []
@@ -537,13 +663,20 @@ def main(argv=None) -> int:
             target=_peer_loop, name="peer-" + n, daemon=True,
             args=(n, names, graph, llm, work, a.target, a.goal, deadline, stop_event,
                   a.session_seconds, a.max_steps, stats, errors, lock,
-                  idx * a.stagger_seconds, reserve, a.hint, a.conjecture_burst))
+                  idx * a.stagger_seconds, reserve, a.hint, a.conjecture_burst,
+                  spec, goal_state, goal_lock))
         th.start()
         threads.append(th)
 
     flag = ""
     timed_out = False
     while time.time() < deadline:
+        with goal_lock:
+            declared = dict(goal_state) if goal_state.get("achieved") else None
+        if declared:
+            flag = str(declared.get("flag") or "")
+            stop_event.set()
+            break
         flag = _detect_flag(spec, graph, work)
         if flag:
             stop_event.set()
@@ -551,6 +684,10 @@ def main(argv=None) -> int:
         if not any(th.is_alive() for th in threads):
             break
         time.sleep(2)
+    with goal_lock:
+        declared = dict(goal_state) if goal_state.get("achieved") else None
+    if declared:
+        flag = str(declared.get("flag") or flag)
     if not flag:
         flag = _detect_flag(spec, graph, work)
     if not flag:
@@ -562,6 +699,37 @@ def main(argv=None) -> int:
             th.join(timeout=max(0.0, j_deadline - time.time()))
     closed = graph.close_open_intents("已拿到 flag，收工" if flag else "总预算结束，收尾窗口内未关闭")
 
+    expected_flag_kind = _expected_flag_kind(spec, a.goal)
+    if declared:
+        decided_by = "agent"
+        flag_kind = str(declared.get("flag_kind") or "")
+        evidence_fact = str(declared.get("evidence_fact") or "")
+        declared_by = str(declared.get("declared_by") or "")
+        goal_note = str(declared.get("note") or "")
+    elif flag:
+        decided_by = "system_fallback"
+        flag_kind = expected_flag_kind
+        evidence_fact = ""
+        declared_by = ""
+        goal_note = ""
+        for gf in reversed(graph.board.all()):
+            if getattr(gf, "kind", "") == "flag" and flag in str(getattr(gf, "content", "") or ""):
+                evidence_fact = str(getattr(gf, "id", "") or "")
+                ck = _content_flag_kind(str(getattr(gf, "content", "") or ""))
+                if ck:
+                    flag_kind = ck
+                break
+    else:
+        decided_by = ""
+        flag_kind = ""
+        evidence_fact = ""
+        declared_by = ""
+        goal_note = ""
+    goal_record = {"achieved": bool(flag), "flag": flag, "flag_kind": flag_kind,
+                   "goal_kind": spec.kind, "expected_flag_kind": expected_flag_kind,
+                   "evidence_fact": evidence_fact, "decided_by": decided_by,
+                   "declared_by": declared_by, "note": goal_note, "ts": time.time()}
+    _write_json(work / "goal.json", goal_record)
     ended = time.time()
     counts = graph.counts()
     token_usage = _token_usage(work, pre_existing_traces)
@@ -576,10 +744,13 @@ def main(argv=None) -> int:
         "budget": {"total_minutes": a.minutes, "session_seconds": a.session_seconds,
                    "stagger_seconds": a.stagger_seconds, "lease_ttl": a.lease_ttl,
                    "reserve_seconds": reserve},
+        "goal": goal_record,
     })
     result = {
         "architecture": "independent-reasoning-graph-agents",
         "agents": names, "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "flag": flag,
+        "flag_kind": flag_kind, "decided_by": decided_by, "evidence_fact": evidence_fact,
+        "goal_state": goal_record,
         "minutes": a.minutes, "elapsed_s": elapsed, "timed_out": timed_out,
         "token_usage": token_usage,
         "budget": {"total_minutes": a.minutes, "session_seconds": a.session_seconds,
