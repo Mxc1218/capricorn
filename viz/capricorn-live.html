@@ -892,7 +892,8 @@ function detailBody(uid){
   if(raw.type==='goal'){
     const gd=raw.data||{}, path=gd.path||[], rev=path.slice().reverse();
     const chain=rev.map(function(id){ if(nodes&&nodes.has(id)) return '<button class="jump" data-go="'+escS(id)+'"><code>'+escS(id)+'</code></button>'; return '<code>'+escS(id)+'</code>'; }).join(' → ');
-    return '<div class="row">'+typeTag('goal')+(gd.achieved?pill('已达成','green'):pill('未达成','orange'))+'</div><h2>'+(gd.achieved?'目标已达成：':'目标 · ')+escS(gd.goal||LIVE.api.goal||'')+'</h2><dl class="detail">'+field('状态',gd.achieved?'✅ 已达成（已拿到 flag）':'尚未达成')+(gd.flagId?field('达成依据',factBtn(gd.flagId,T)):'')+field('达成链路',chain||'—')+'</dl>';
+    const gst=gd.achieved?'已达成':(gd.partial?'未达成 · 仅 user flag':'未达成');
+    return '<div class="row">'+typeTag('goal')+pill(gst,gd.achieved?'green':'orange')+'</div><h2>'+escS(gd.goal||LIVE.api.goal||'')+'</h2><dl class="detail">'+field('状态',gd.achieved?'✅ 已达成（已拿到目标 flag）':'尚未达成')+(gd.reason?field('判定说明',escS(gd.reason)):'')+(gd.flagId?field('相关 flag 事实',factBtn(gd.flagId,T)):'')+(gd.resultFlag?field('result.json 记录 flag',escS(gd.resultFlag)):'')+field('达成链路',chain||'—')+'</dl>';
   }
   if(raw.type==='group'){
     const d=raw.data||{}, hypIds=d.hypIds||[], taskIds=d.taskIds||[], factIds=d.factIds||[];
@@ -969,6 +970,30 @@ function findFlagFact(facts){
     return /root\s*flag|user\s*flag|flag\.txt|flag\s*已|(?:拿到|取得|获取|读到).{0,20}flag/i.test(c);
   });
   return hits.length?hits[hits.length-1]:null;
+}
+
+function classifyGoal(facts, api){
+  // 目标值按 goal 文本判断要 user 还是 root；flag 事实按内容判断层级。
+  // board 没有 flag 事实时，退回 result.json 的 flag（Nyx/DB9 属于这种）。
+  const goalText=String(api.goal||'');
+  const wantsRoot=/root\b/i.test(goalText) && !/\buser\s*flag\b/i.test(goalText);
+  function looksReal(f){ const c=String(f.content||''); return /flag\{[^}\n]+\}/i.test(c)||/\b[0-9a-fA-F]{32,64}\b/.test(c); }
+  function level(f){
+    const c=String(f.content||'');
+    if(/root\s*flag|root\.txt|\/root\/|root\s*口令|root\s*身份/i.test(c)) return 'root';
+    if(/user\s*flag|user\.txt|用户\s*flag/i.test(c)) return 'user';
+    return 'unknown';
+  }
+  // 只看 kind 里明确是 flag 的事实；普通事实里出现 32 位 hex（URL 哈希、md5 等）不能当 flag。
+  const valid=(facts||[]).filter(function(f){ return /flag/i.test(String(f.kind||'')) && looksReal(f); });
+  let fact=null;
+  valid.forEach(function(f){ const lv=level(f); if(wantsRoot ? (lv==='root'||lv==='unknown') : (lv==='user'||lv==='unknown')) fact=f; });
+  if(fact) return {fact:fact, achieved:true, partial:false, reason:''};
+  const userFact=valid.find(function(f){ return level(f)==='user'; });
+  if(wantsRoot && userFact) return {fact:userFact, achieved:false, partial:true, reason:'仅拿到 user flag；goal 要求 root flag'};
+  const runFlag=String((api.run&&api.run.flag)||'').trim();
+  if(runFlag) return {fact:null, achieved:true, partial:false, reason:'依据 result.json 记录 flag='+runFlag+'（board 无对应 flag 事实）', resultOnly:true};
+  return {fact:null, achieved:false, partial:false, reason:''};
 }
 function buildLive(api, facts, hyps, tasks){
   RAW.clear();
@@ -1068,12 +1093,15 @@ function buildLive(api, facts, hyps, tasks){
       (children[id]||[]).forEach(emit);
     }
     emit(rootId);
-    const flagFact=findFlagFact(facts);
+    const goalInfo=classifyGoal(facts,api);
+    const flagFact=goalInfo.fact;
     const flagUid=flagFact?upId(flagFact.id):'';
-    built.push(['O000', flagUid||'', escS(clipTxt('目标 · '+(api.goal||'完成目标'),44)), 0, flagUid?'已达成':'未达成', '', '', '', '', 'goal', (flagFact&&flagFact.ts)||run.started_at||0, '', '']);
+    const goalDone=!!goalInfo.achieved;
+    const goalStatus=goalDone?'已达成':(goalInfo.partial?'未达成 · 仅 user flag':'未达成');
+    built.push(['O000', goalDone&&flagUid?flagUid:'', escS(clipTxt('目标 · '+(api.goal||'完成目标'),44)), 0, goalStatus, '', '', '', '', 'goal', (flagFact&&flagFact.ts)||run.started_at||0, '', '']);
     times.push(fmtHM((flagFact&&flagFact.ts)||run.started_at));
     let goalPath=[];
-    if(flagUid){
+    if(goalDone && flagUid){
       const pset={}; let cur='O000'; pset[cur]=1; let guard=0;
       while(cur && cur!==rootId && guard<1000){ cur=(cur==='O000')?flagUid:(parentMap[cur]||rootId); if(cur)pset[cur]=1; guard++; }
       goalPath=Object.keys(pset);
@@ -1086,7 +1114,7 @@ function buildLive(api, facts, hyps, tasks){
       return arr;
     }
     const seeds=[];
-    if(flagUid){
+    if(goalDone){
       goalPath.forEach(function(id){ if(id!==rootId && id!=='O000' && idSet[id]) seeds.push(id); });
     } else {
       hyps.forEach(function(hh){ const st=String(hh.status||''); if(st==='proposed'||st==='running'||st==='inconclusive') seeds.push(upId(hh.id)); });
@@ -1102,14 +1130,14 @@ function buildLive(api, facts, hyps, tasks){
     }
     Object.keys(seen).forEach(function(id){ potentialSet[id]=1; });
     const potentialPath=Object.keys(potentialSet);
-    if(flagUid){
+    if(goalDone){
       taskOverrides={};
       goalPath.forEach(function(id){ if(String(id)[0]==='T') taskOverrides[id]=1; });
       if(flagFact && flagFact.produced_by) taskOverrides[upId(flagFact.produced_by)]=1;
       built.forEach(function(r){ if(r[9]==='task' && taskOverrides[r[0]] && r[4]===escS('失败')) r[4]=escS('完成'); });
     }
-    RAW.set('O000',{type:'goal',data:{goal:api.goal||'',achieved:!!flagUid,flagId:flagUid,path:goalPath,potential:potentialPath}});
-    return {rows:built,times:times,extras:extras,goal:{achieved:!!flagUid,flagId:flagUid,path:goalPath,potential:potentialPath},taskOverrides:taskOverrides};
+    RAW.set('O000',{type:'goal',data:{goal:api.goal||'',achieved:goalDone,partial:!!goalInfo.partial,reason:goalInfo.reason||'',flagId:flagUid,path:goalPath,potential:potentialPath,resultFlag:(run&&run.flag)||''}});
+    return {rows:built,times:times,extras:extras,goal:{achieved:goalDone,partial:!!goalInfo.partial,reason:goalInfo.reason||'',flagId:flagUid,path:goalPath,potential:potentialPath,resultFlag:(run&&run.flag)||''},taskOverrides:taskOverrides};
   }
   const groups={};
   hyps.forEach(function(hh){ const k=(hh.klass||hh.class||'other')||'other'; (groups[k]=groups[k]||[]).push(hh); });

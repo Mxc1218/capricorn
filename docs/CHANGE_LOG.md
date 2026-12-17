@@ -62,6 +62,19 @@
 - **结果**：当前 r2 的 f020 不再命中，严格规则下没有真实 flag 事实，目标应为“未达成”；旧的 Moonraker f024 / Jetty f022 内容含 32 位 hex，仍能正确识别。需要刷新页面（Ctrl+F5）加载新脚本。重跑实验仍在进行中。
 - **提交**：67573f5
 
+## 2026-12-18 修正 root/user 目标判定与 result.json flag 兜底
+
+- **问题**：上一版只修了 kind=flag 误判，但目标判定仍有三处错误：
+  - Jetty 的 goal 含 "username"，被 `/user/i` 误判成 user 目标，导致 user flag 把 root 目标标成已达成并画绿链；
+  - fallback 对所有事实找 32 位 hex，Nyx 的 URL 里 `d41d8cd98f00b204e9800998ecf8427e`、DB9 的正文 hex 被误当 flag，goal 连到错误事实；
+  - Nyx/DB9 的 flag 只在 result.json、board 没有 flag 事实，所以目标显示未达成。
+- **方案**：`wantsRoot` 改为按 root 与 "user flag" 判断（不再被 username 影响）；`valid` 只接受 kind 含 flag 且内容像 flag（flag{...}/32-64 hex）的事实；`/api/tree` 的 run 增加 result.json 的 `flag`；无 board flag 时用 run.flag 作为 resultOnly 达成（不伪造链路）；Jetty 识别 USER FLAG 事实为 partial。
+- **结果**（headless DOM 核对）：
+  - Jetty：`未达成 · 仅 user flag`，无达成链；
+  - Nyx：`已达成`（result.json 兜底，无链路）；DB9：`已达成`（result.json 兜底，无链路）；
+  - Moonraker r2：`未达成`；归档 Moonraker 20261218：`已达成`，链路 R000→T003→F024→O000。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |
