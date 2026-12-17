@@ -86,7 +86,7 @@
   - `/api/tree` 返回 `goal_state`；前端优先用 goal_state（旧数据 fallback 到 classifyGoal，兼容旧 run）；
   - 新增 `tests/test_goal_declare.py`（5 个校验测试）。
 - **结果**：新测试 5/5 通过；旧 hypothesis 测试 10/10 通过；runner 已同步到 `/opt/capricorn`；当前运行中的 Moonraker r2 是旧 runner，不受新代码影响；下次新 run 会使用 agent 声明。服务端已重启，旧项目 API 的 goal_state 为空并继续走 fallback。
-- **提交**：待提交
+- **提交**：0d0e013
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
