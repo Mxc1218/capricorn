@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -28,6 +29,7 @@ LIVE = PROJECT / "live"
 WORKDIR = None  # 兼容单轮
 WORKDIRS = []   # --workdir 可重复：多轮对比（HTB r1 / r2）
 RUNS_ROOTS = [] # --runs-root：扫描目录下一层的所有项目（bench/runs_htb）
+SERVER_STARTED = time.time()  # 开发者面板：/api/dev 显示服务运行时长
 
 
 def read_json(path: Path, default=None):
@@ -335,6 +337,64 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/agents":
             # 三个独立 agent 的实时状态卡（live/*.json + tasks/traces 汇总）
             return self._send((HERE / "agents.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/dev":
+            # 开发者面板：所有项目一览 + 系统状态 + 单项目详情
+            return self._send((HERE / "dev.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/dev":
+            from viz.dev_panel import build_dev
+            return self._json(build_dev(project_sources(), SERVER_STARTED))
+        if u.path == "/api/dev/run":
+            from viz.dev_panel import run_detail, _work_of
+            pid = (qs.get("project") or [""])[0]
+            src = next((s for s in project_sources() if s["project_id"] == pid), None)
+            if not src:
+                return self._json({"error": "未知项目: " + str(pid)})
+            work = _work_of(src)
+            if work is None:
+                return self._json({"error": "找不到项目目录: " + str(pid)})
+            return self._json(run_detail(pid, work))
+        if u.path == "/panel.css":
+            return self._send((HERE / "panels.css").read_bytes(), "text/css; charset=utf-8")
+        if u.path == "/hypotheses":
+            return self._send((HERE / "capricorn-live.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/capricorn":
+            return self._send((HERE / "capricorn-live.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/messages":
+            return self._send((HERE / "messages.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/tools":
+            return self._send((HERE / "tools.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/api/tree":
+            from viz.panels_data import tree_data
+            from viz.dev_panel import _work_of
+            pid = (qs.get("project") or [""])[0]
+            src = next((s for s in project_sources() if s["project_id"] == pid), None)
+            if not src:
+                return self._json({"error": "未知项目: " + str(pid)})
+            work = _work_of(src)
+            if work is None:
+                return self._json({"error": "找不到项目目录: " + str(pid)})
+            return self._json(tree_data(work, pid))
+        if u.path == "/api/messages":
+            from viz.panels_data import messages_data
+            from viz.dev_panel import _work_of
+            pid = (qs.get("project") or [""])[0]
+            src = next((s for s in project_sources() if s["project_id"] == pid), None)
+            if not src:
+                return self._json({"error": "未知项目: " + str(pid)})
+            work = _work_of(src)
+            if work is None:
+                return self._json({"error": "找不到项目目录: " + str(pid)})
+            return self._json(messages_data(work, pid))
+        if u.path == "/api/tools":
+            from viz.panels_data import tools_data
+            from viz.dev_panel import _work_of
+            pid = (qs.get("project") or [""])[0]
+            work = None
+            if pid:
+                src = next((s for s in project_sources() if s["project_id"] == pid), None)
+                if src:
+                    work = _work_of(src)
+            return self._json(tools_data(work, pid))
         if u.path == "/api/agents":
             from viz.agent_status import build_agents
             pid = (qs.get("project") or [""])[0]

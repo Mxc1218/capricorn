@@ -43,8 +43,28 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
     def graph_read(limit: int = 80) -> str:
         return graph.read_snapshot(caller, fact_limit=int(limit))
 
-    def graph_claim_intent(title: str, detail: str = "", from_facts: str = "") -> str:
-        return json.dumps(graph.claim_intent(caller, title, detail, from_facts), ensure_ascii=False)
+    def graph_claim_intent(title: str, detail: str = "", from_facts: str = "",
+                           hypothesis: str = "") -> str:
+        return json.dumps(graph.claim_intent(caller, title, detail, from_facts,
+                                             hypothesis=hypothesis), ensure_ascii=False)
+
+    def graph_propose_hypothesis(claim: str, klass: str, basis: str, consumer: str,
+                                 test_plan: str, expected_channel: str, expected_match: str,
+                                 success_criteria: str, kill_criteria: str,
+                                 window_s: int = 0, confidence: float = 0.5,
+                                 preconditions: str = "") -> str:
+        return json.dumps(graph.propose_hypothesis(
+            caller, claim, klass=klass, basis=basis, consumer=consumer,
+            test_plan=test_plan, expected_channel=expected_channel,
+            expected_match=expected_match, window_s=window_s, confidence=confidence,
+            success_criteria=success_criteria, kill_criteria=kill_criteria,
+            preconditions=preconditions), ensure_ascii=False)
+
+    def graph_update_hypothesis(hypothesis_id: str, status: str, evidence: str = "",
+                                note: str = "") -> str:
+        return json.dumps(graph.update_hypothesis(caller, hypothesis_id, status,
+                                                  evidence=evidence, note=note),
+                          ensure_ascii=False)
 
     def graph_close_intent(intent_id: str, result: str = "", verdict: str = "",
                            status: str = "done") -> str:
@@ -53,23 +73,67 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
 
     reg.add(Tool(
         name="graph_read",
-        description="读共享推理图：所有事实节点（一行摘要）+ 意图节点（谁在跑、依据什么事实、产出什么、结果）。"
+        description="读共享推理图：猜想节点（未验证/进行中/已结）+ 所有事实节点（一行摘要）+ 意图节点（谁在跑、依据什么事实、产出什么、结果）。"
                     "开工前、每次意图收尾后、或想看看别人新进展时调用；limit 控制返回的事实条数。",
         parameters={"type": "object", "properties": {"limit": {"type": "integer"}}},
         fn=graph_read, risk="read",
     ))
     reg.add(Tool(
         name="graph_claim_intent",
-        description="在推理图上认领一条意图（你接下来要验证的假设/方向）。title 一句话，detail 写方案和成功判据，"
-                    "from_facts 填依据的事实 id（逗号分隔，可为空）。一个 agent 同时只能有一条 running 意图，"
-                    "收尾后才能认领下一条。认领后你用 note 写的事实会自动挂到这条意图上。"
+        description="在推理图上认领一条意图（你接下来要验证的猜想/方向）。title 一句话，detail 写方案和成功判据，"
+                    "from_facts 填依据的事实 id（逗号分隔，可为空）。要验证某条猜想时把 hypothesis 填它的 id（如 h003），"
+                    "该猜想会被标为 running、owner 记为你并挂上这条意图；一条意图也可以不带猜想去探索。"
+                    "一个 agent 同时只能有一条 running 意图，收尾后才能认领下一条。认领后你用 note 写的事实会自动挂到这条意图上。"
                     "返回里的 running_intents 是别人当前在跑的意图：如果和你的重复，立刻 graph_close_intent 并换方向。",
         parameters={"type": "object", "properties": {
             "title": {"type": "string"},
             "detail": {"type": "string"},
-            "from_facts": {"type": "string"}},
+            "from_facts": {"type": "string"},
+            "hypothesis": {"type": "string",
+                           "description": "可选：要验证的猜想 id（hXXX）；填了就把它标为 running"}},
             "required": ["title"]},
         fn=graph_claim_intent, risk="write",
+    ))
+    reg.add(Tool(
+        name="graph_propose_hypothesis",
+        description="把一条猜想/候选漏洞方向正式立进推理图（所有想到的漏洞类、入口、消费者链、攻击路径都要在此落地，不能只写在 note 或思考里）。"
+                    "claim 一句话、可证伪；basis 填依据的事实 id（逗号分隔，至少 1 个）；klass 是类别（xss/xxe/sqli/ssrf/deserialization/file_read/cmd_injection/path_traversal/auth/other 等）；"
+                    "consumer 写谁会观察或消费这个输入（浏览器/后台/告警邮件/定时任务/root 的 Firefox…）；"
+                    "test_plan 是有界的验证动作（怎么测、成功看什么）；expected_channel/expected_match 是预期观察渠道与命中特征；"
+                    "window_s 是延迟观察窗口秒数（例如等定时消费者）；success_criteria 与 kill_criteria 分号分隔。"
+                    "不打算测的猜想也要先 propose，然后立刻 graph_update_hypothesis(hid, 'dropped', note='理由')。"
+                    "重复 claim 会返回已有猜想 id。",
+        parameters={"type": "object", "properties": {
+            "claim": {"type": "string"},
+            "klass": {"type": "string", "description": "漏洞类别，如 xss/xxe/sqli/ssrf/consumer_chain/other"},
+            "basis": {"type": "string", "description": "依据的事实 id，逗号分隔（至少 1 个）"},
+            "consumer": {"type": "string", "description": "谁会读取/渲染/消费这个输入"},
+            "test_plan": {"type": "string", "description": "有界验证动作（怎么测）"},
+            "expected_channel": {"type": "string", "description": "预期观察渠道，如 http_callback / email_echo / response_diff / file_content / timing"},
+            "expected_match": {"type": "string", "description": "预期命中特征"},
+            "window_s": {"type": "integer", "description": "延迟观察窗口（秒），0=同步"},
+            "confidence": {"type": "number", "description": "0..1，默认 0.5"},
+            "success_criteria": {"type": "string"},
+            "kill_criteria": {"type": "string", "description": "否证/停止条件，分号分隔"},
+            "preconditions": {"type": "string", "description": "可选，逗号分隔"}},
+            "required": ["claim", "klass", "basis", "consumer", "test_plan",
+                         "expected_channel", "expected_match", "success_criteria", "kill_criteria"]},
+        fn=graph_propose_hypothesis, risk="write",
+    ))
+    reg.add(Tool(
+        name="graph_update_hypothesis",
+        description="更新一条猜想的状态：status 用 proposed / running / confirmed / rejected / inconclusive / dropped。"
+                    "evidence 填支持结论的事实 id（逗号分隔，必须已存在）；note 写结论或放弃理由——dropped 必填，"
+                    "confirmed/rejected/inconclusive 至少要 evidence 或 note。confirmed 与 rejected 必须基于实际验证，不能凭“不是 RCE”这种印象；"
+                    "已结（confirmed/rejected/dropped）的猜想不能再改，有新证据请提新猜想。",
+        parameters={"type": "object", "properties": {
+            "hypothesis_id": {"type": "string"},
+            "status": {"type": "string", "enum": ["proposed", "running", "confirmed",
+                                                   "rejected", "inconclusive", "dropped"]},
+            "evidence": {"type": "string", "description": "事实 id，逗号分隔（可选）"},
+            "note": {"type": "string", "description": "结论/理由；dropped 必填"}},
+            "required": ["hypothesis_id", "status"]},
+        fn=graph_update_hypothesis, risk="write",
     ))
     reg.add(Tool(
         name="graph_close_intent",
@@ -87,7 +151,8 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
 
 CHECKPOINT = (
     "【本次会话到点，不是总预算】不要再执行命令或访问网络。\n"
-    "用 note 把已确认的结论和下一步写进推理图（refs 照常）。\n"
+    "用 note 把已确认的结论和下一步写进推理图（refs 照常）；用 graph_update_hypothesis 更新本轮验证过的猜想"
+    "（没有证据的别标 confirmed/rejected；没验证的留在 proposed/running；不测的写 dropped + 理由）。\n"
     "如果当前意图还没完成，不要 graph_close_intent（收尾阶段也不建议 close）；直接 finish 结束本段。"
     "下一段会话会从推理图继续你的未收尾意图。\n"
     "如果意图确实已经完成，可以 graph_close_intent 写清结果后 finish。"
@@ -95,11 +160,13 @@ CHECKPOINT = (
 
 FINAL_CONCLUDE = (
     "【总预算收尾窗口】总预算所剩不多，不要再执行命令或访问网络。\n"
-    "现在按顺序做完三件事：\n"
+    "现在按顺序做完四件事：\n"
     "1) 用 note 把已确认的结论和证据写进推理图（refs 照常）；\n"
-    "2) 调用 graph_close_intent 收尾当前意图：result 写清结论、证据和未完成的部分，"
+    "2) 用 graph_update_hypothesis 更新本轮验证过的猜想：confirmed/rejected/inconclusive 带 evidence（事实 id）或 note；"
+    "没验完的保持 running/proposed，不再测的写 dropped + 理由；\n"
+    "3) 调用 graph_close_intent 收尾当前意图：result 写清结论、证据和未完成的部分，"
     "verdict 用 effective/ineffective/inconclusive；没有当前意图就跳过；\n"
-    "3) 调用 finish 结束本段。"
+    "4) 调用 finish 结束本段。"
 )
 
 
@@ -135,9 +202,29 @@ def _require_intent_for_work(reg, graph: ReasoningGraph, name: str) -> None:
 def _brief(name: str, names: list[str], graph: ReasoningGraph,
            target: str, goal: str, minutes_left: float,
            session_seconds: float, is_final: bool,
-           reserve_seconds: float = 0.0) -> str:
+           reserve_seconds: float = 0.0, hint: str = "",
+           conjecture_burst: bool = False) -> str:
     others = "、".join(n for n in names if n != name)
     auth = AUTHORIZATION.replace("{target}", target).replace("{goal}", goal)
+    hint_block = ""
+    if hint.strip():
+        hint_block = ("\n# 前次运行留下的线索（只作起点，必须自行验证；不要当成结论）\n"
+                      + hint.strip() + "\n")
+    burst_block = ""
+    if conjecture_burst:
+        burst_block = (
+            "\n# 本轮附加要求：猜想模式（优先于此前的习惯做法）\n"
+            "- 这是一轮“多猜想”的探索：每段会话每个 Agent 至少新提出 2 条彼此不同的猜想（不设上限），"
+            "只受同题去重限制；不要只提一条就埋头认领、验证。\n"
+            "- 先广后深：从现有事实、别人写的证据事实、已有猜想继续衍生新的子猜想；"
+            "不同的 consumer（浏览器/后台/告警邮件/定时任务/root Firefox…）、不同的利用路径、"
+            "不同的漏洞类别都算不同猜想。\n"
+            "- 每条猜想仍必须完整（claim、klass、basis、consumer、test_plan、"
+            "expected_channel/expected_match/window_s、success_criteria、kill_criteria）；"
+            "不要只写标题目录，也别把已有未结猜想换个说法重复提。\n"
+            "- 验证仍照常认领意图去做；本轮重点是让猜想树先长起来。"
+            "已有现成猜想时先快速判断；若发现新的可能，先把它 propose 出来再决定测哪条。\n"
+        )
     snapshot = graph.read_snapshot(name)
     if is_final:
         budget_note = ("这是最后一段：总预算到点整个任务就结束。"
@@ -160,7 +247,7 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
 你们唯一的交流渠道是共享推理图（比赛版推理树）。命令输出是私有的，只有写进图里的事实/意图别人能看到。
 
 目标：{goal}
-靶机：{target}
+靶机：{target}{hint_block}
 总预算剩余（可用于执行的部分）：约 {minutes_left:.1f} 分钟
 本次会话上限：约 {session_seconds:.0f} 秒。{budget_note}
 
@@ -172,14 +259,16 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
 {snapshot}
 
 # 工作方式（必须遵守）
-1. 先读上面的图；需要最新状态随时调用 graph_read。看清已确认事实、谁在跑什么（worker/status）、哪些方向已经失败。
-2. 不要重复已确认的事实，不要抢别人正在跑的意图，不要重试已记录的失败方向（除非有新证据）。
-3. 选定方向后先调用 graph_claim_intent(title, detail, from_facts)。from_facts 填依据的事实 id（逗号分隔）。你同时只能有一条 running 意图。认领要求你读过的图是最新的：如果图在你读图后变了，认领会返回 stale 并要求你先 graph_read——照做，看清别人新认领的意图再决定。认领后也看一眼返回的 running_intents：如果和别人的意图明显重复，立刻 graph_close_intent 换一个不同方向，别并肩做同一件事。
-4. 用 run_shell / read_file / write_file 执行；必要时先 recall / read_fact 看细节。每得到一批可复核的结论就立刻 note 写进图（refs 连到依据事实；status 用 unverified/candidate/accepted）。关键证据原文落盘到工作目录。
-4b. 发现 HTTP/Web 服务时，先用 web_enum(url) 跑一轮 nmap http-enum 的指纹/历史攻击面枚举（它会查 nmap 自带的 attacks 指纹库，返回命中路径和“历史漏洞/设备”标签），把命中立刻 note 进图，再决定深入哪个入口。标签只是候选：必须 GET 命中路径读正文，用响应内容确认它到底是什么，不要把标签当结论。
-5. 这条意图真正完成时调用 graph_close_intent(intent_id, result, verdict)。result 写清结论和证据；verdict 用 effective/ineffective/inconclusive。收尾后立刻 graph_read 看别人的新进展，再自己认领下一个意图，持续工作。
-6. 只有确认意图完成（或总预算到点）才 graph_close_intent；单次会话到点只是检查点，不要因为会话结束就 close 未完成的意图。拿到目标或总预算用尽才结束整个任务；没拿到目标就不要停，也不要等别人。
-7. 拿到 {goal} 后立刻把原文写入当前目录 flag.txt（run_shell 的 cd 就是工作目录），并 note 一条 kind=flag、status=accepted 的事实（refs 写依据事实）。"""
+1. 先读上面的图；需要最新状态随时调用 graph_read。看清未结猜想（proposed/running/inconclusive）、已确认事实、谁在跑什么（worker/status）、哪些方向已经失败。**未结猜想是优先工作入口：优先认领/验证，不要只把它当备注。**
+2. 不要重复已确认的事实，不要抢别人正在跑的意图，不要重试已记录的失败方向（除非有新证据）；重复的 claim 会被拒并返回已有猜想 id。
+3. **所有猜想都要落地**：你想到的任何候选漏洞类、入口、消费者链、攻击路径（如 XSS、XXE、SQLi、SSRF、反序列化、浏览器/定时任务/root Firefox 消费者），在动手或放弃之前必须调用 graph_propose_hypothesis 写下 claim、klass、basis（依据事实 id）、consumer、test_plan、expected_channel/expected_match/window_s、success_criteria、kill_criteria。不打算测的也要 propose 后立刻 graph_update_hypothesis(hid, "dropped", note="为什么不测")；禁止只留在思考或 note 里。不能以“不是 RCE/不能直接拿 shell”作为否定理由——可以不测，但必须写 dropped 理由；confirmed/rejected 只能基于实际验证证据。
+4. 选定方向后先调用 graph_claim_intent(title, detail, from_facts, hypothesis)。from_facts 填依据的事实 id（逗号分隔）。验证某条猜想时把它的 id 填进 hypothesis（如 h003），它会被标为 running、由你负责；探索也可以不带猜想。认领要求你读过的图是最新的：如果图在你读图后变了，认领会返回 stale 并要求你先 graph_read——照做，看清别人新认领的意图再决定。认领后也看一眼返回的 running_intents：如果和别人的意图明显重复，立刻 graph_close_intent 换一个不同方向，别并肩做同一件事。
+5. 用 run_shell / read_file / write_file 执行；必要时先 recall / read_fact 看细节。每得到一批可复核的结论就立刻 note 写进图（refs 连到依据事实；status 用 unverified/candidate/accepted）。关键证据原文落盘到工作目录。
+5b. 发现 HTTP/Web 服务时，先用 web_enum(url) 跑一轮 nmap http-enum 的指纹/历史攻击面枚举（它会查 nmap 自带的 attacks 指纹库，返回命中路径和“历史漏洞/设备”标签），把命中立刻 note 进图，再决定深入哪个入口。标签只是候选：必须 GET 命中路径读正文，用响应内容确认它到底是什么，不要把标签当结论。
+6. 这条意图真正完成时调用 graph_close_intent(intent_id, result, verdict)。result 写清结论和证据；verdict 用 effective/ineffective/inconclusive。**收尾前后必须用 graph_update_hypothesis 更新本轮验证的猜想：confirmed/rejected/inconclusive 要带 evidence（事实 id）或 note，没验证完的保持 running/proposed，不再测的写 dropped + 理由。** 收尾后立刻 graph_read 看别人的新进展，再自己认领下一个意图，持续工作。
+7. 只有确认意图完成（或总预算到点）才 graph_close_intent；单次会话到点只是检查点，不要因为会话结束就 close 未完成的意图。拿到目标或总预算用尽才结束整个任务；没拿到目标就不要停，也不要等别人。
+8. 拿到 {goal} 后立刻把原文写入当前目录 flag.txt（run_shell 的 cd 就是工作目录），并 note 一条 kind=flag、status=accepted 的事实（refs 写依据事实）。
+{burst_block}"""
 
 
 def _detect_flag(spec: GoalSpec, graph: ReasoningGraph, work: pathlib.Path) -> str:
@@ -216,9 +305,55 @@ def _write_json(path: pathlib.Path, obj) -> None:
     tmp.replace(path)
 
 
+def _token_usage(work: pathlib.Path, skip: set[str] | None = None) -> dict:
+    """汇总 token 用量：输入 = prompt_tokens（含缓存命中），
+    输出 = completion_tokens（含 reasoning）。
+    skip 用于同一工作目录续跑时排除旧 trace，只统计本次 run 新增的调用。
+    """
+    skip = skip or set()
+    calls = 0
+    total_in = total_out = total_cached = total_reasoning = max_in = 0
+    for tf in sorted((work / "traces").glob("*.jsonl")):
+        if tf.name in skip:
+            continue
+        try:
+            with tf.open(encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        ev = json.loads(line)
+                    except Exception:
+                        continue
+                    if ev.get("kind") != "model":
+                        continue
+                    u = ev.get("usage") or {}
+                    try:
+                        tok_in = int(u.get("prompt") or 0)
+                        calls += 1
+                        total_in += tok_in
+                        total_out += int(u.get("completion") or 0)
+                        total_cached += int(u.get("cached") or 0)
+                        total_reasoning += int(u.get("reasoning") or 0)
+                        max_in = max(max_in, tok_in)
+                    except (TypeError, ValueError):
+                        continue
+        except OSError:
+            continue
+    return {
+        "calls": calls,
+        "input": total_in,
+        "output": total_out,
+        "cached_input": total_cached,
+        "reasoning_output": total_reasoning,
+        "max_input_per_call": max_in,
+    }
+
+
 def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event,
                session_seconds, max_steps, stats, errors, lock, start_delay=0.0,
-               reserve_seconds=0.0):
+               reserve_seconds=0.0, hint="", conjecture_burst=False):
     # 每个 agent 一个实时状态文件 live/<name>.json，给 /agents 页面轮询。
     live = Live(work / "live" / (name + ".json"), worker=name, task=name)
     live.update(agent=name, state="starting", session=0, intent="")
@@ -300,15 +435,17 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                 conclude_message=(
                     FINAL_CONCLUDE if (is_final and reserve_seconds > 0)
                     else (CONCLUDE if is_final else CHECKPOINT)),
-                conclude_allow=("note", "finish", "graph_close_intent"),
-                conclude_max_steps=(6 if is_final else 3),
+                conclude_allow=("note", "finish", "graph_close_intent",
+                                "graph_update_hypothesis", "graph_propose_hypothesis"),
+                conclude_max_steps=(8 if is_final else 5),
                 live=live,
             )
             live.update(state="thinking", session=session)
             res = ag.run(_brief(name, names, graph, target, goal,
                                 max(0.0, remaining) / 60.0,
                                 max(0.0, session_s), is_final,
-                                reserve_seconds if is_final else 0.0))
+                                reserve_seconds if is_final else 0.0, hint,
+                                conjecture_burst))
         except Exception as exc:
             live.update(state="error", session=session, error=str(exc)[:300])
             with lock:
@@ -338,6 +475,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="agentlab.reasoning_agents")
     ap.add_argument("--target", default="10.10.10.5")
     ap.add_argument("--goal", default="user flag")
+    ap.add_argument("--hint", default="",
+                    help="前次运行线索；每段 brief 里作为提示展示，并写入 hint.txt/run.json/result.json")
+    ap.add_argument("--conjecture-burst", action="store_true",
+                    help="猜想模式：每段会话每个 Agent 至少新提 2 条不同猜想（不设上限），鼓励从事实/证据继续衍生")
     ap.add_argument("--work", required=True)
     ap.add_argument("--agents", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=30.0)
@@ -367,6 +508,7 @@ def main(argv=None) -> int:
         write_spec(work, _kind_for_goal(a.goal), text=a.goal)
         spec = GoalSpec.load(work, default=_kind_for_goal(a.goal))
     (work / "goal.txt").write_text("任务：%s\n目标：%s\n" % (a.goal, a.target), encoding="utf-8")
+    (work / "hint.txt").write_text((a.hint.strip() + "\n") if a.hint.strip() else "", encoding="utf-8")
 
     names = ["A", "B", "C", "D", "E"][:max(2, min(a.agents, 5))]
     t0 = time.time()
@@ -375,7 +517,7 @@ def main(argv=None) -> int:
     reserve = max(0.0, min(a.reserve_seconds, a.minutes * 30.0))
     (work / "run.json").write_text(json.dumps({
         "started_at": t0, "status": "running", "mode": "reasoning-graph",
-        "target": a.target, "goal": a.goal, "agents": names,
+        "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "agents": names,
         "budget": {"total_minutes": a.minutes, "session_seconds": a.session_seconds,
                    "stagger_seconds": a.stagger_seconds, "lease_ttl": a.lease_ttl,
                    "reserve_seconds": reserve},
@@ -387,6 +529,7 @@ def main(argv=None) -> int:
     stats = {n: {"sessions": 0, "steps": 0, "finished": 0, "last_answer": ""} for n in names}
     errors: list[dict] = []
     lock = threading.Lock()
+    pre_existing_traces = {p.name for p in (work / "traces").glob("*.jsonl")}
 
     threads = []
     for idx, n in enumerate(names):
@@ -394,7 +537,7 @@ def main(argv=None) -> int:
             target=_peer_loop, name="peer-" + n, daemon=True,
             args=(n, names, graph, llm, work, a.target, a.goal, deadline, stop_event,
                   a.session_seconds, a.max_steps, stats, errors, lock,
-                  idx * a.stagger_seconds, reserve))
+                  idx * a.stagger_seconds, reserve, a.hint, a.conjecture_burst))
         th.start()
         threads.append(th)
 
@@ -421,25 +564,31 @@ def main(argv=None) -> int:
 
     ended = time.time()
     counts = graph.counts()
+    token_usage = _token_usage(work, pre_existing_traces)
     elapsed = round(ended - t0, 1)
     _write_json(work / "run.json", {
         "started_at": t0, "ended_at": ended, "elapsed_s": elapsed,
         "finished": bool(flag), "reason": ("flag captured" if flag else "budget exhausted"),
-        "mode": "reasoning-graph", "target": a.target, "goal": a.goal, "agents": names,
+        "mode": "reasoning-graph", "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "agents": names,
         "facts": counts["facts"], "tasks": counts["intents"],
+        "hypotheses": counts.get("hypotheses", 0),
+        "open_hypotheses": counts.get("open_hypotheses", 0),
         "budget": {"total_minutes": a.minutes, "session_seconds": a.session_seconds,
                    "stagger_seconds": a.stagger_seconds, "lease_ttl": a.lease_ttl,
                    "reserve_seconds": reserve},
     })
     result = {
         "architecture": "independent-reasoning-graph-agents",
-        "agents": names, "target": a.target, "goal": a.goal, "flag": flag,
+        "agents": names, "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "flag": flag,
         "minutes": a.minutes, "elapsed_s": elapsed, "timed_out": timed_out,
+        "token_usage": token_usage,
         "budget": {"total_minutes": a.minutes, "session_seconds": a.session_seconds,
                    "stagger_seconds": a.stagger_seconds, "lease_ttl": a.lease_ttl,
                    "reserve_seconds": reserve},
         "sessions": stats, "errors": errors,
         "facts": counts["facts"], "intents": counts["intents"],
+        "hypotheses": counts.get("hypotheses", 0),
+        "open_hypotheses": counts.get("open_hypotheses", 0),
         "closed_open_intents": closed,
         "paths": {"board": str(work / "board.jsonl"), "tasks": str(work / "tasks.jsonl"),
                   "traces": str(work / "traces"), "run": str(work / "run.json")},
@@ -448,6 +597,8 @@ def main(argv=None) -> int:
     print(json.dumps({"flag": flag, "agents": names, "elapsed_s": elapsed,
                       "facts": counts["facts"], "intents": counts["intents"],
                       "sessions": {k: v["sessions"] for k, v in stats.items()},
+                      "tokens": {"input": token_usage["input"],
+                                 "output": token_usage["output"]},
                       "errors": len(errors)}, ensure_ascii=False))
     return 0
 

@@ -180,3 +180,38 @@
 - Operator 子进程化、硬截止时终止整个进程组、progress.json、字典游标和 attempted 去重续跑，先记为后续工作；
 - 当前阶段只让 Planner 提出 soft/hard 预算并由现有 Operator 执行，不继续扩展这套基础设施。
 
+
+
+## 2026-12-18
+
+### Capricorn 五靶实验（reasoning-*-20261218）与推理树前端
+
+**实验设置**：3 个对等独立 Agent（A/B/C），无 planner/operator，共享推理图（事实 / 意图 / 猜想）；`--minutes 40 --session-seconds 600 --reserve-seconds 45 --lease-ttl 120 --stagger-seconds 3`。Nyx 的记录预算为 30m（54s 解出）。Jetty goal 含官方提示用户名为 Squiddie。
+
+**结果**
+
+| 靶机 | 目标 | 实际结果 | 耗时 | 事实 | 意图 done/failed | 猜想 |
+|---|---|---|---:|---:|---|---|
+| Nyx | user flag | user flag `2cb67a...` | 54.0s | 4 | 0 / 3 | 0 |
+| Jetty | root flag | USER FLAG `dd69f6...`（未到 root） | 728.6s | 22 | 2 / 2 | 3 proposed |
+| Moonraker | root flag | root flag `48872c...`（su - root 读 /root/flag.txt） | 1300.5s | 27 | 1 / 3 | 3 proposed / 1 rejected |
+| Insanity | root flag | 超时无 flag | 2403.5s | 53 | 6 / 2 | 1 confirmed / 2 inconclusive / 3 rejected |
+| DB9 | root flag | root flag `04D4...`（www-data 靠 /root 权限读到 root.txt，无 root shell） | 478.3s | 13 | 1 / 3 | 1 proposed |
+
+- 合计 119 条事实、23 个意图、14 条猜想、979 次模型调用。
+- runner 的 `result.flag` 4/5；按“目标要求 flag”3/5（Nyx / Moonraker / DB9）；拿到 root shell 仅 Moonraker 1/5。
+- Jetty 三 agent 明显重复：端口扫描 A/B 各一遍，首页 A/B 各一遍，sshpass.zip 口令 A/C/B 各破解一次，SSH 登录成功各写一遍；T003(C) 产出 flag，T004(B) 只在结束前活了 13s。
+- 数据坑：Nyx/DB9 的 flag 只在 `result.json`，board 没有 flag 事实（目标达成判定需要读 result.flag 兜底）；`result.sessions` 会低估（Jetty B 的第 2 段未计入）；运行拿到 flag 后仍开放的意图会被写成 failed、result 覆盖为“已拿到 flag，收工”（如 Moonraker T003）。
+
+### 推理图页面（viz/capricorn-live.html）
+
+- 树形成为唯一视图：删除分支汇总卡、完整关系/聚焦模式与相关入口；`/hypotheses` 与 `/capricorn` 均渲染该页。
+- 层级：源头 → 起步意图 → 意图产出的事实 → 依据事实的猜想 → 该猜想的意图；意图优先挂在 `from_facts` 最新一条上，没有 from_facts 的起步意图才挂源头；目标节点固定在最右。
+- 达成链路（源头→…→flag 事实→目标）深绿实线；上游关联（从达成链路沿来源递归，只向上游，不含下游）浅绿虚线。
+- 工具条「显示全部关系」开关：默认只显示主干层级边，打开后显示 refs / basis / evidence / from_facts / 任务产出等交叉边（辅助边）。
+- 达成链路上的任务显示“完成”，即使原始 tasks.jsonl 因自动收尾写的是 failed；详情标注原始 failed 与自动收尾说明。
+- 任务抽屉补上 `detail`（意图说明）；被自动收尾覆盖的 result 明确标注为收尾结果。
+- 后端：`viz/panels_data.py` 的 `/api/tree` 补 `run.budget`、`run.sessions` / `max_sessions`、task `detail`；`hypothesis.proposed_by` 持久化与旧数据回填。
+- 已知待修：目标达成目前只按 board 的 flag 事实判断，Nyx/DB9 的 flag 在 result.json 中，尚未接入。
+
+**记录**：由猜想数量驱动 helper 唤醒的决策见 `docs/PENDING.md` P7（已定方向，未实现）。

@@ -163,6 +163,7 @@ def build_agents(work) -> dict:
 
     tasks = _fold_tasks(_read_jsonl(work / "tasks.jsonl"))
     facts = _read_jsonl(work / "board.jsonl")
+    hyps = _fold_tasks(_read_jsonl(work / "hypotheses.jsonl"))
     traces = _trace_files(work)
     events_by_agent = {a: _trace_events(f) for a, f in traces.items()}
 
@@ -253,9 +254,37 @@ def build_agents(work) -> dict:
                 "intents_failed": failed,
                 "intents_total": len(tasks_of),
                 "sessions": len(session_files),
+                "hypotheses_owned": sum(1 for h in hyps.values() if (h.get("owner") or "") == name),
             },
             "recent": _recent(events, 8, _trace_base(trace_path) if trace_path else 0.0),
         })
+
+    hypo_list = []
+    for h in sorted(hyps.values(), key=lambda x: str(x.get("id") or "")):
+        exp = h.get("expected") or {}
+        action = h.get("action") or {}
+        plan = action.get("plan") if isinstance(action, dict) else str(action or "")
+        hypo_list.append({
+            "id": h.get("id"),
+            "status": h.get("status") or "proposed",
+            "klass": h.get("class") or h.get("klass") or "",
+            "claim": _short(h.get("claim"), 500),
+            "basis": h.get("basis") or [],
+            "consumer": _short(h.get("consumer"), 200),
+            "owner": h.get("owner") or "",
+            "tasks": h.get("tasks") or [],
+            "expected": {"channel": exp.get("channel") or "",
+                         "match": _short(exp.get("match"), 120),
+                         "window_s": exp.get("window_s") or 0},
+            "test_plan": _short(plan, 300),
+            "success_criteria": _short(h.get("success_criteria"), 200),
+            "kill_criteria": [_short(x, 160) for x in (h.get("kill_criteria") or [])],
+            "evidence": h.get("evidence") or [],
+            "result": _short(h.get("result"), 300),
+            "created": h.get("created") or 0,
+            "updated": h.get("updated") or 0,
+        })
+    open_hyps = [h for h in hypo_list if h["status"] in ("proposed", "running", "inconclusive")]
 
     elapsed = (ended or now) - started if started else 0
     remaining = max(0.0, started + float(budget.get("total_minutes") or 0) * 60 - now) \
@@ -284,6 +313,9 @@ def build_agents(work) -> dict:
             "facts": len(facts),
             "intents": len(tasks),
             "owned_facts": sum(fact_count.values()),
+            "hypotheses": len(hypo_list),
+            "open_hypotheses": len(open_hyps),
         },
+        "hypotheses": hypo_list,
         "agents": agents,
     }

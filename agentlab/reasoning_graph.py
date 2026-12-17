@@ -13,11 +13,13 @@
 """
 from __future__ import annotations
 
+import re
 import threading
 import time
 from pathlib import Path
 
 from .board import Board
+from .hypothesis import ExpectedObservation, Hypothesis, HypothesisStore, VALID_STATUS
 from .tasks import TaskStore
 
 
@@ -33,6 +35,7 @@ class ReasoningGraph:
         self.workdir.mkdir(parents=True, exist_ok=True)
         self.board = Board(self.workdir / "board.jsonl")
         self.store = TaskStore(self.workdir / "tasks.jsonl")
+        self.hypotheses = HypothesisStore(self.workdir / "hypotheses.jsonl")
         self.target = target
         self.goal = goal
         self._lock = threading.RLock()
@@ -84,8 +87,9 @@ class ReasoningGraph:
     # -- 版本 / 读图 ---------------------------------------------------------
     def revision(self) -> str:
         tasks = self.store.all()
-        updated = max([t.updated for t in tasks] or [0.0])
-        return "f%d:t%d:%.6f" % (len(self.board.all()), len(tasks), updated)
+        hyps = self.hypotheses.all()
+        updated = max([t.updated for t in tasks] + [h.updated for h in hyps] or [0.0])
+        return "f%d:t%d:h%d:%.6f" % (len(self.board.all()), len(tasks), len(hyps), updated)
 
     def read_snapshot(self, agent: str, fact_limit: int = 80,
                       task_limit: int = 60, result_width: int = 160) -> str:
@@ -99,7 +103,32 @@ class ReasoningGraph:
     def snapshot_text(self, fact_limit: int = 80, task_limit: int = 60,
                       result_width: int = 160) -> str:
         facts = self.board.all()
-        lines = ["## 事实节点（共 %d 条）" % len(facts)]
+        hyps = self.hypotheses.all()
+        active = [h for h in hyps if h.status in ("proposed", "running", "inconclusive")]
+        closed = [h for h in hyps if h.status not in ("proposed", "running", "inconclusive")]
+        lines = []
+        lines.append("## 猜想节点（共 %d 条；未结 %d 条）" % (len(hyps), len(active)))
+        if not hyps:
+            lines.append("(空)")
+        else:
+            for h in active:
+                exp = h.expected
+                plan = str((h.action or {}).get("plan") or "")
+                kill = "；".join(h.kill_criteria or [])
+                lines.append("- %s [%s] %s | %s | basis=%s | consumer=%s | owner=%s | expected=%s:%s@%ss | test=%s | kill=%s" % (
+                    h.id, h.status, h.klass or "-", _one_line(h.claim, 140),
+                    ",".join(h.basis) or "-", _one_line(h.consumer, 40) or "-",
+                    h.owner or "-", exp.channel or "-", _one_line(exp.match, 60) or "-",
+                    int(exp.window_s or 0), _one_line(plan, 120) or "-",
+                    _one_line(kill, 100) or "-"))
+            if closed:
+                lines.append("（已结/放弃 %d 条，显示最近 %d 条）" % (len(closed), min(10, len(closed))))
+                for h in closed[-10:]:
+                    lines.append("- %s [%s] %s | %s | evidence=%s | result=%s" % (
+                        h.id, h.status, h.klass or "-", _one_line(h.claim, 90),
+                        ",".join(h.evidence) or "-", _one_line(h.result, 100) or "-"))
+        lines.append("")
+        lines.append("## 事实节点（共 %d 条）" % len(facts))
         lines.append(self.board.render(limit=fact_limit) if facts else "(空)")
         tasks = self.store.all()
         lines.append("")
@@ -127,17 +156,171 @@ class ReasoningGraph:
         return t.id if t else ""
 
     def counts(self) -> dict:
-        return {"facts": len(self.board.all()), "intents": len(self.store.all())}
+        hyps = self.hypotheses.all()
+        return {"facts": len(self.board.all()), "intents": len(self.store.all()),
+                "hypotheses": len(hyps),
+                "open_hypotheses": len([h for h in hyps if h.status in ("proposed", "running", "inconclusive")])}
+
+    # -- 猜想（2026-12-17 接入）----------------------------------------------
+    @staticmethod
+    def _norm_claim(text: str) -> str:
+        return re.sub(r"[\s\W_]+", "", str(text or ""), flags=re.UNICODE).lower()
+
+    def propose_hypothesis(self, agent: str, claim: str, klass: str = "other",
+                           basis=None, consumer: str = "", test_plan: str = "",
+                           expected_channel: str = "", expected_match: str = "",
+                           window_s: int = 0, confidence: float = 0.5,
+                           success_criteria: str = "", kill_criteria=None,
+                           preconditions=None, target: str = "") -> dict:
+        """把一条猜想正式立进推理图。所有想到的漏洞类/入口/消费者链都落在这里。"""
+        claim = str(claim or "").strip()
+        if not claim:
+            return {"ok": False, "error": "claim 不能为空（一句话可证伪的断言）"}
+        if isinstance(basis, str):
+            basis = [x.strip() for x in basis.split(",") if x.strip()]
+        basis = [str(x).strip() for x in (basis or []) if str(x).strip()]
+        if not basis:
+            return {"ok": False, "error": "basis 不能为空：请填至少 1 条依据事实 id（如 f008）"}
+        if isinstance(kill_criteria, str):
+            kill_criteria = [x.strip() for x in re.split(r"[;；\n]+", kill_criteria) if x.strip()]
+        kill_criteria = [str(x).strip() for x in (kill_criteria or []) if str(x).strip()]
+        if isinstance(preconditions, str):
+            preconditions = [x.strip() for x in preconditions.split(",") if x.strip()]
+        preconditions = [str(x).strip() for x in (preconditions or []) if str(x).strip()]
+        try:
+            window_s = int(window_s or 0)
+            confidence = float(confidence if confidence is not None else 0.5)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "window_s 需为整数、confidence 需为 0..1 的数"}
+        consumer = str(consumer or "").strip()
+        test_plan = str(test_plan or "").strip()
+        expected_channel = str(expected_channel or "").strip()
+        expected_match = str(expected_match or "").strip()
+        success_criteria = str(success_criteria or "").strip()
+        missing = []
+        if not consumer:
+            missing.append("consumer（谁/什么会观察这个输入）")
+        if not test_plan:
+            missing.append("test_plan（有界的验证动作）")
+        if not expected_channel:
+            missing.append("expected_channel（预期观察渠道）")
+        if not expected_match:
+            missing.append("expected_match（预期命中特征）")
+        if not success_criteria:
+            missing.append("success_criteria（成功判据）")
+        if not kill_criteria:
+            missing.append("kill_criteria（否证/停止条件）")
+        if missing:
+            return {"ok": False, "error": "猜想不完整，缺: " + "；".join(missing)}
+        with self._lock:
+            known = {f.id for f in self.board.all()}
+            bad = [x for x in basis if x not in known]
+            if bad:
+                return {"ok": False, "error": "unknown basis facts: " + ",".join(bad),
+                        "known_facts": sorted(known)[-10:]}
+            current = self.revision()
+            seen = self._seen.get(agent)
+            claim_norm = self._norm_claim(claim)
+            for h in self.hypotheses.all():
+                if h.status in ("proposed", "running", "inconclusive") and self._norm_claim(h.claim) == claim_norm:
+                    return {"ok": False,
+                            "error": "已有同题猜想 %s（%s）。不要重复 propose；直接认领/更新它，或换一个不同 claim。"
+                                     % (h.id, h.status),
+                            "existing": h.id, "existing_status": h.status}
+            h = Hypothesis(
+                id=self.hypotheses.next_id(),
+                target=str(target or self.target or ""),
+                klass=str(klass or "other"),
+                claim=claim,
+                action={"plan": test_plan},
+                consumer=consumer,
+                expected=ExpectedObservation(channel=expected_channel, match=expected_match,
+                                             window_s=window_s, confidence=confidence),
+                success_criteria=success_criteria,
+                kill_criteria=kill_criteria,
+                preconditions=preconditions,
+                cost={},
+                confidence=confidence,
+                status="proposed",
+                evidence=[],
+                basis=basis,
+                proposed_by=agent,
+                owner="",
+                tasks=[],
+                result="",
+            )
+            errors = h.validate()
+            if errors:
+                return {"ok": False, "error": "猜想不完整: " + "; ".join(errors)}
+            try:
+                self.hypotheses.add(h)
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+            if seen == current:
+                self._seen[agent] = self.revision()
+            return {"ok": True, "hypothesis": h.id, "status": h.status,
+                    "claim": _one_line(h.claim, 160)}
+
+    def update_hypothesis(self, agent: str, hypothesis_id: str, status: str,
+                          evidence="", note: str = "") -> dict:
+        hid = str(hypothesis_id or "").strip()
+        status = str(status or "").strip()
+        if status not in VALID_STATUS:
+            return {"ok": False, "error": "status 只能是: " + "/".join(sorted(VALID_STATUS))}
+        if isinstance(evidence, str):
+            evidence = [x.strip() for x in evidence.split(",") if x.strip()]
+        evidence = [str(x).strip() for x in (evidence or []) if str(x).strip()]
+        note = str(note or "").strip()
+        with self._lock:
+            h = self.hypotheses.get(hid)
+            if not h:
+                return {"ok": False, "error": "没有这条猜想: " + hid,
+                        "known": [x.id for x in self.hypotheses.all()][-10:]}
+            if h.status in ("confirmed", "rejected", "dropped") and status != h.status:
+                return {"ok": False,
+                        "error": "猜想 %s 已是 %s（已结），不能再改；有新证据请提一条新猜想。" % (h.id, h.status),
+                        "hypothesis": h.id, "status": h.status}
+            known = {f.id for f in self.board.all()}
+            bad = [x for x in evidence if x not in known]
+            if bad:
+                return {"ok": False, "error": "unknown evidence facts: " + ",".join(bad),
+                        "known_facts": sorted(known)[-10:]}
+            if status == "dropped" and not note:
+                return {"ok": False, "error": "dropped 必须写 note（为什么不测/放弃）"}
+            if status in ("confirmed", "rejected", "inconclusive") and not evidence and not note:
+                return {"ok": False,
+                        "error": "%s 需要至少一条 evidence（事实 id）或 note 说明" % status}
+            before = self.revision()
+            seen = self._seen.get(agent)
+            h.status = status
+            if not h.owner:
+                h.owner = agent
+            for ev in evidence:
+                if ev not in h.evidence:
+                    h.evidence.append(ev)
+            if note:
+                h.result = _one_line(note, 1200)
+            try:
+                self.hypotheses.update(h)
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+            if seen == before:
+                self._seen[agent] = self.revision()
+            return {"ok": True, "hypothesis": h.id, "status": h.status,
+                    "evidence": list(h.evidence), "owner": h.owner}
 
     # -- 认领 / 收尾 ---------------------------------------------------------
     def claim_intent(self, agent: str, title: str, detail: str = "",
-                     from_facts=None) -> dict:
+                     from_facts=None, hypothesis: str = "") -> dict:
         title = str(title or "").strip()
         if not title:
             return {"ok": False, "error": "title 不能为空"}
         if isinstance(from_facts, str):
             from_facts = [x.strip() for x in from_facts.split(",") if x.strip()]
         from_facts = [str(x).strip() for x in (from_facts or []) if str(x).strip()]
+        if isinstance(hypothesis, (list, tuple)):
+            hypothesis = next((str(x).strip() for x in hypothesis if str(x).strip()), "")
+        hid = str(hypothesis or "").strip()
         with self._lock:
             known = {f.id for f in self.board.all()}
             bad = [x for x in from_facts if x not in known]
@@ -151,13 +334,31 @@ class ReasoningGraph:
             current = self.revision()
             if self._seen.get(agent) != current:
                 return {"ok": False, "stale": True,
-                        "error": "推理图在你上次读图之后有更新（别人可能刚认领了意图或写了事实）。"
+                        "error": "推理图在你上次读图之后有更新（别人可能刚认领了意图、写了事实或改了猜想）。"
                                  "先 graph_read 看最新图，确认不和别人重复再认领。",
                         "running_intents": [{"id": x.id, "worker": x.worker,
                                              "title": _one_line(x.title, 80)}
                                             for x in self.store.all()
                                             if not x.ended_at
                                             and x.status in ("pending", "running")]}
+            h = None
+            if hid:
+                h = self.hypotheses.get(hid)
+                if not h:
+                    return {"ok": False, "error": "没有这条猜想: " + hid,
+                            "known": [x.id for x in self.hypotheses.all()][-10:]}
+                if h.status in ("confirmed", "rejected", "dropped"):
+                    return {"ok": False,
+                            "error": "猜想 %s 已是 %s（已结），不再认领；有新方向请 propose 新猜想。"
+                                     % (h.id, h.status),
+                            "hypothesis": h.id, "status": h.status}
+                for tid in h.tasks:
+                    t = self.store.get(tid)
+                    if (t and not t.ended_at and t.status in ("pending", "running")
+                            and t.worker and t.worker != agent):
+                        return {"ok": False,
+                                "error": "猜想 %s 正由 %s 测试（%s），不要重复认领。" % (h.id, t.worker, tid),
+                                "hypothesis": h.id, "owner": t.worker}
             running = [{"id": x.id, "worker": x.worker, "title": _one_line(x.title, 80)}
                        for x in self.store.all()
                        if not x.ended_at and x.status in ("pending", "running")
@@ -167,10 +368,21 @@ class ReasoningGraph:
             t.status = "running"
             t.started_at = time.time()
             self.store.update(t)
+            if h is not None:
+                h.tasks = list(h.tasks) + [t.id]
+                h.owner = agent
+                if h.status in ("proposed", "inconclusive"):
+                    h.status = "running"
+                self.hypotheses.update(h)
             # 意图写进图 = 决策事务完成，放行下一个等锁的 agent 来读图。
             self.release_turn(agent)
-            return {"ok": True, "intent": t.id, "worker": agent, "title": title,
-                    "from_facts": t.from_facts, "running_intents": running}
+            self._seen[agent] = self.revision()
+            out = {"ok": True, "intent": t.id, "worker": agent, "title": title,
+                   "from_facts": t.from_facts, "running_intents": running}
+            if h is not None:
+                out["hypothesis"] = h.id
+                out["hypothesis_status"] = h.status
+            return out
 
     def close_intent(self, agent: str, intent_id: str, result: str = "",
                      verdict: str = "", status: str = "done") -> dict:

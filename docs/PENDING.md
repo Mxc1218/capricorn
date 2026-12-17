@@ -114,3 +114,30 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 - 同题检索回自己只算"检索链路通过"，不能算规则验证 —— 这条要写进验收口径。
 
 **暂缓**：检索算法（现在是标签 + 二元组）、policy 误判、是否注入规划者，都等这条走通再说。
+
+
+## P7. 由猜想数量触发 helper 唤醒（已定方向，待实现，2026-12-18）
+
+**背景**：Jetty 三 agent 重复探索；用户提出：一开始只跑 1 个 agent，当它提出猜想意味着路径出现分支，按“一次完整 session 里提出的猜想数量”决定是否唤醒 helper。
+
+**统计**（traces 里的 `graph_propose_hypothesis`，reasoning-*-20261218）：
+
+| 项目 | A-s01 | B-s01 | C-s01 | 后续 session |
+|---|---:|---:|---:|---|
+| Nyx | 0 | 0 | 0 | — |
+| Jetty | 2（h002,h003） | 1（h001） | 0 | s02 全 0 |
+| Moonraker | 2（h001,h004） | 1（h002） | 1（h003） | s02 全 0 |
+| Insanity | 1（h004） | 3（h001,h002,h003） | 0 | C-s02 1（h005）；B-s03 1（h006） |
+| DB9 | 0 | 1（h001） | 0 | — |
+
+- 共 30 个 agent-session；10 个 session 提过猜想，共 14 条；只有 3 个 session 单次提出 ≥2 条（Jetty A-s01=2、Moonraker A-s01=2、Insanity B-s01=3）。
+- 用户定义：当前意图是主干，**提出 ≥1 条新猜想就有分叉**，所以阈值是 ≥1，不是 ≥2。
+
+**拟定规则**
+
+- lead 先跑；每个 session 新增 k 条未结猜想（k ≥ 1）就为每条猜想各唤醒 1 个 helper，lead 继续当前主干；并发上限 3，超出的排队；猜想结案/helper 收尾后释放槽位。
+- helper 绑定具体 `hNNN` 与 basis、scope、停止条件；不得重做基线侦察；helper 自己提出新猜想时按同一规则递归申请。
+- 若 lead 自己转去验证其中一条，则只需 k-1 个 helper（与上面 k 个方案的取舍待定；倾向 lead 留主干、k 个 helper）。
+- 时机：现有猜想多在 session 末尾才批量写入（Jetty A 约 653s、Moonraker A 约 707s），等 session 结束再唤醒会太晚；需 prompt 要求一出现分支立即 propose，或最迟在 session 边界唤醒 helper 跟进。
+
+**状态**：已定方向，未实现；待对比实验（Jetty/Moonraker 40m；指标：重复事实率、首 flag 时间、token、agent 数、root/user flag）。
