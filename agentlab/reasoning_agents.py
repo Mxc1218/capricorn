@@ -25,7 +25,9 @@ import traceback
 
 sys.path.insert(0, "/opt/capricorn")
 
+from agentlab.assets import AssetStore
 from agentlab.goal import GoalSpec, write_spec
+from agentlab.preflight import run_preflight
 from agentlab.live import Live
 from agentlab.llm import LLM
 from agentlab.loop import Agent, CONCLUDE
@@ -176,6 +178,55 @@ _WORK_TOOLS = ("run_shell", "write_file", "note", "web_enum", "record_feature_ca
                "finalize_recon")
 
 
+def _add_asset_tools(reg, assets: AssetStore, caller: str) -> None:
+    def asset_read(limit: int = 80) -> str:
+        return assets.snapshot_text(max_nodes=int(limit), max_edges=int(limit))
+
+    def asset_add(kind: str, name: str, details: str = "", refs: str = "") -> str:
+        try:
+            node = assets.add(kind, name, details=details, refs=refs, source="agent:" + caller)
+            return json.dumps({"ok": True, "asset": node}, ensure_ascii=False)
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False)
+
+    def asset_link(from_id: str, to_id: str, rel: str, refs: str = "") -> str:
+        return json.dumps(assets.link(from_id, to_id, rel, refs=refs,
+                                      source="agent:" + caller), ensure_ascii=False)
+
+    reg.add(Tool(
+        name="asset_read",
+        description="读资产图（主机、服务、URL、身份、凭据等资产节点及关系）。系统预跑已经建立基础资产；"
+                    "你可以用 asset_add / asset_link 继续收集，资产 refs 指向支撑它的事实 id。",
+        parameters={"type": "object", "properties": {"limit": {"type": "integer"}}},
+        fn=asset_read, risk="read",
+    ))
+    reg.add(Tool(
+        name="asset_add",
+        description="往资产图里补充资产（系统基础收集之后继续收集时用）。kind 例：host/service/url/webapp/identity/credential/file/note；"
+                    "name 写资产名；details 写版本、标题、端口等；refs 填依据的事实 id（逗号分隔，先 note 写证据）。"
+                    "同类同名的资产会合并更新，不会重复建节点。",
+        parameters={"type": "object", "properties": {
+            "kind": {"type": "string"},
+            "name": {"type": "string"},
+            "details": {"type": "string"},
+            "refs": {"type": "string", "description": "依据事实 id，逗号分隔（可选）"}},
+            "required": ["kind", "name"]},
+        fn=asset_add, risk="write",
+    ))
+    reg.add(Tool(
+        name="asset_link",
+        description="给两个资产建立关系，例如主机 --opens--> 服务、服务 --exposes--> URL、身份 --access--> 资产。"
+                    "from_id/to_id 填资产 id（如 a001）；rel 用 opens/exposes/has/access/owns 等短词；refs 可选事实 id。",
+        parameters={"type": "object", "properties": {
+            "from_id": {"type": "string"},
+            "to_id": {"type": "string"},
+            "rel": {"type": "string"},
+            "refs": {"type": "string"}},
+            "required": ["from_id", "to_id", "rel"]},
+        fn=asset_link, risk="write",
+    ))
+
+
 def _require_intent_for_work(reg, graph: ReasoningGraph, name: str) -> None:
     """执行动作/写事实前必须先认领意图。
 
@@ -203,7 +254,7 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
            target: str, goal: str, minutes_left: float,
            session_seconds: float, is_final: bool,
            reserve_seconds: float = 0.0, hint: str = "",
-           conjecture_burst: bool = False) -> str:
+           conjecture_burst: bool = False, assets: AssetStore | None = None) -> str:
     others = "、".join(n for n in names if n != name)
     auth = AUTHORIZATION.replace("{target}", target).replace("{goal}", goal)
     hint_block = ""
@@ -225,6 +276,11 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
             "- 验证仍照常认领意图去做；本轮重点是让猜想树先长起来。"
             "已有现成猜想时先快速判断；若发现新的可能，先把它 propose 出来再决定测哪条。\n"
         )
+    asset_block = ""
+    if assets is not None:
+        asset_block = ("\n\n# 资产图（系统预跑 + 之前补充；前端有独立“资产图”页签）\n"
+                       + assets.snapshot_text(max_nodes=40, max_edges=40)
+                       + "\n- 你可以继续收集：用 asset_add 补充资产、asset_link 连关系；证据用 note 写事实，refs 填事实 id。收集本身可以是一条普通猜想。\n")
     snapshot = graph.read_snapshot(name)
     if is_final:
         budget_note = ("这是最后一段：总预算到点整个任务就结束。"
@@ -256,7 +312,7 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
 {active_note}
 
 # 共享推理图（当前快照；生成这份快照即视为你已读图）
-{snapshot}
+{snapshot}{asset_block}
 
 # 工作方式（必须遵守）
 1. 先读上面的图；需要最新状态随时调用 graph_read。看清未结猜想（proposed/running/inconclusive）、已确认事实、谁在跑什么（worker/status）、哪些方向已经失败。**未结猜想是优先工作入口：优先认领/验证，不要只把它当备注。**
@@ -474,7 +530,7 @@ def _token_usage(work: pathlib.Path, skip: set[str] | None = None) -> dict:
 def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event,
                session_seconds, max_steps, stats, errors, lock, start_delay=0.0,
                reserve_seconds=0.0, hint="", conjecture_burst=False,
-               spec=None, goal_state=None, goal_lock=None):
+               spec=None, goal_state=None, goal_lock=None, assets=None):
     # 每个 agent 一个实时状态文件 live/<name>.json，给 /agents 页面轮询。
     live = Live(work / "live" / (name + ".json"), worker=name, task=name)
     live.update(agent=name, state="starting", session=0, intent="")
@@ -542,6 +598,8 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
             reg = board_registry(work, graph.board,
                                  task_id=lambda n=name: graph.active_intent_id(n))
             _add_graph_tools(reg, graph, name)
+            if assets is not None:
+                _add_asset_tools(reg, assets, name)
             if spec is not None and goal_state is not None and goal_lock is not None:
                 _add_goal_tool(reg, graph, name, spec, goal, work, goal_state, goal_lock, stop_event)
             _require_intent_for_work(reg, graph, name)
@@ -560,7 +618,7 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                     else (CONCLUDE if is_final else CHECKPOINT)),
                 conclude_allow=("note", "finish", "graph_close_intent",
                                 "graph_update_hypothesis", "graph_propose_hypothesis",
-                                "graph_declare_goal"),
+                                "graph_declare_goal", "asset_add", "asset_link"),
                 conclude_max_steps=(8 if is_final else 5),
                 live=live,
             )
@@ -569,7 +627,7 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                                 max(0.0, remaining) / 60.0,
                                 max(0.0, session_s), is_final,
                                 reserve_seconds if is_final else 0.0, hint,
-                                conjecture_burst))
+                                conjecture_burst, assets))
         except Exception as exc:
             live.update(state="error", session=session, error=str(exc)[:300])
             with lock:
@@ -605,6 +663,10 @@ def main(argv=None) -> int:
                     help="猜想模式：每段会话每个 Agent 至少新提 2 条不同猜想（不设上限），鼓励从事实/证据继续衍生")
     ap.add_argument("--wake-on-hypothesis", action="store_true",
                     help="平等动态唤醒：开始时只启动 agent A；每出现一条新的未结猜想，就唤醒一个空闲的同侪 agent（B/C…，最多 --agents 个）。所有 agent 身份/prompt/权限相同、不绑定指定猜想；默认不启用")
+    ap.add_argument("--no-preflight", action="store_true",
+                    help="关闭系统预跑的基础信息收集（默认开启：扫描端口/服务/Web 并生成资产图，不耗模型 token）")
+    ap.add_argument("--preflight-timeout", type=float, default=120.0,
+                    help="系统基础收集超时秒数（默认 120）")
     ap.add_argument("--work", required=True)
     ap.add_argument("--agents", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=30.0)
@@ -636,6 +698,18 @@ def main(argv=None) -> int:
     (work / "goal.txt").write_text("任务：%s\n目标：%s\n" % (a.goal, a.target), encoding="utf-8")
     (work / "hint.txt").write_text((a.hint.strip() + "\n") if a.hint.strip() else "", encoding="utf-8")
 
+    (work / "tasks.jsonl").touch(exist_ok=True)
+    assets = AssetStore(work)
+    preflight_summary = None
+    preflight_meta = None
+    if not a.no_preflight:
+        preflight_summary = run_preflight(a.target, work, graph, assets, timeout=a.preflight_timeout)
+        preflight_meta = {"ok": bool(preflight_summary.get("ok")),
+                          "source": preflight_summary.get("source"),
+                          "open_ports": len(preflight_summary.get("open_ports") or []),
+                          "web": len(preflight_summary.get("web") or []),
+                          "duration_s": preflight_summary.get("duration_s"),
+                          "scan_error": preflight_summary.get("scan_error") or ""}
     names = ["A", "B", "C", "D", "E"][:max(2, min(a.agents, 5))]
     t0 = time.time()
     deadline = t0 + a.minutes * 60
@@ -645,7 +719,7 @@ def main(argv=None) -> int:
         "started_at": t0, "status": "running", "mode": "reasoning-graph",
         "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst),
         "agents": (["A"] if a.wake_on_hypothesis else names),
-        "max_agents": len(names),
+        "max_agents": len(names), "preflight": preflight_meta,
         "budget": {"total_minutes": a.minutes, "session_seconds": a.session_seconds,
                    "stagger_seconds": a.stagger_seconds, "lease_ttl": a.lease_ttl,
                    "reserve_seconds": reserve},
@@ -672,7 +746,7 @@ def main(argv=None) -> int:
             args=(n, names, graph, llm, work, a.target, a.goal, deadline, stop_event,
                   a.session_seconds, a.max_steps, stats, errors, lock,
                   delay, reserve, a.hint, a.conjecture_burst,
-                  spec, goal_state, goal_lock))
+                  spec, goal_state, goal_lock, assets))
         th.start()
         threads.append(th)
         return th
@@ -777,7 +851,7 @@ def main(argv=None) -> int:
         "finished": bool(flag), "reason": ("flag captured" if flag else "budget exhausted"),
         "mode": "reasoning-graph", "agent_mode": ("wake-on-hypothesis" if a.wake_on_hypothesis else "fixed"),
         "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst),
-        "agents": active_names, "max_agents": len(names),
+        "agents": active_names, "max_agents": len(names), "preflight": preflight_meta,
         "facts": counts["facts"], "tasks": counts["intents"],
         "hypotheses": counts.get("hypotheses", 0),
         "open_hypotheses": counts.get("open_hypotheses", 0),
@@ -790,6 +864,7 @@ def main(argv=None) -> int:
         "architecture": "independent-reasoning-graph-agents",
         "agents": active_names, "agent_mode": ("wake-on-hypothesis" if a.wake_on_hypothesis else "fixed"),
         "max_agents": len(names), "agent_wakeups": str(work / "agent_wakeups.jsonl"),
+        "preflight": preflight_meta,
         "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "flag": flag,
         "flag_kind": flag_kind, "decided_by": decided_by, "evidence_fact": evidence_fact,
         "goal_state": goal_record,

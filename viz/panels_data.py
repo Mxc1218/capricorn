@@ -181,6 +181,42 @@ def tree_data(work, project_id):
     }
 
 
+def assets_data(work, project_id):
+    """资产图页：系统预跑 + agent 补充的资产节点/关系（只读）。"""
+    from agentlab.assets import AssetStore
+    work = Path(work)
+    run = _read_json(work / "run.json", {}) or {}
+    result = _read_json(work / "result.json", {}) or {}
+    preflight = _read_json(work / "preflight.json", {}) or {}
+    store = AssetStore(work)
+    nodes = store.all_nodes()
+    edges = store.all_edges()
+    by_kind = {}
+    for n in nodes:
+        k = str(n.get("kind") or "other")
+        by_kind[k] = by_kind.get(k, 0) + 1
+    preflight_meta = {
+        "ok": preflight.get("ok"),
+        "source": preflight.get("source") or "",
+        "open_ports": preflight.get("open_ports") or [],
+        "web": preflight.get("web") or [],
+        "duration_s": preflight.get("duration_s") or 0,
+        "scan_error": preflight.get("scan_error") or "",
+    }
+    return {
+        "project": project_id, "work": str(work),
+        "target": run.get("target") or result.get("target") or preflight.get("target") or "",
+        "goal": run.get("goal") or result.get("goal") or "",
+        "run": {"status": run.get("status") or ("finished" if run.get("ended_at") else ""),
+                "active": bool(run.get("started_at")) and not run.get("ended_at")
+                          and run.get("status", "running") == "running",
+                "started_at": run.get("started_at") or 0, "ended_at": run.get("ended_at") or 0},
+        "preflight": preflight_meta,
+        "assets": nodes, "edges": edges,
+        "counts": {"nodes": len(nodes), "edges": len(edges), "by_kind": by_kind},
+    }
+
+
 def _split_ids(value):
     if isinstance(value, (list, tuple)):
         return [str(x).strip() for x in value if str(x).strip()]

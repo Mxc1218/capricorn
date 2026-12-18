@@ -159,3 +159,18 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 
 - 观察：本轮唯一拿到 root flag 的是 DB9（不是最长线路）；线路更长的是 Moonraker（35 facts、3 agents、4 hyps）和 Insanity（32 facts、3 agents、4 hyps），但本轮均未拿到 root flag。
 - 另外：Nyx/DB9 的 flag 仍是 `system_fallback` 检测（没有走 `graph_declare_goal` agent 声明）；动态唤醒本身按预期工作。
+
+
+## P8. 系统预跑基础收集 + 资产图（第一阶段已实现，意图暂留，2026-12-18）
+
+**用户决定**：系统先跑一轮基础信息收集，生成资产图，然后交给 agent；agent 也可以继续收集。资产图单独一个页签。收集本身可以是一条普通猜想，不另立“收集类”。
+
+**已实现（第一阶段）**
+
+- `agentlab/assets.py`：`assets.jsonl` 资产图存储（节点 + 关系，按 kind+name 去重，refs 指向事实）；资产类型 host/service/url/webapp/identity/credential/file/note 等。
+- `agentlab/preflight.py`：系统预跑，不耗模型 token；nmap 端口/服务扫描 + HTTP 标题/Server/robots；失败退回常见端口探测；写 `preflight.json/log`、事实（`produced_by=preflight`）和初始资产图；同一工作目录已跑过则不重复扫。
+- `agentlab/reasoning_agents.py`：默认开启预跑（`--no-preflight` 可关，`--preflight-timeout`）；新增 agent 工具 `asset_read` / `asset_add` / `asset_link`；每段 prompt 带上资产图，并说明可继续收集；启动前 touch `tasks.jsonl` 让项目立即可见；run/result 带 preflight 摘要。
+- 前端：新增独立页签/页面 `/assetgraph`（`viz/capricorn-assets.html`）；推理图导航加“资产图”；API `/api/assets?project=...`；显示主机→服务→入口层级、其它资产、关系和预跑状态。
+- 测试：`tests/test_assets.py`（3 项，资产去重/关系/快照/nmap 解析）通过；既有目标校验 5/5、hypothesis 10/10 通过；预跑实测 DB9：14.6s，3 端口/1 Web，5 资产/4 关系，5 事实；资产页 headless 渲染正常。
+
+**尚未做（第二阶段）**：去掉意图，改成每轮一条猜想驱动（事实改挂猜想/轮次；无独立“收集类”）；待第一阶段验证后再做。

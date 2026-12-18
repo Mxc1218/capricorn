@@ -376,6 +376,17 @@ class Handler(BaseHTTPRequestHandler):
             if work is None:
                 return self._json({"error": "找不到项目目录: " + str(pid)})
             return self._json(tree_data(work, pid))
+        if u.path == "/api/assets":
+            from viz.panels_data import assets_data
+            from viz.dev_panel import _work_of
+            pid = (qs.get("project") or [""])[0]
+            src = next((s for s in project_sources() if s["project_id"] == pid), None)
+            if not src:
+                return self._json({"error": "未知项目: " + str(pid)})
+            work = _work_of(src)
+            if work is None:
+                return self._json({"error": "找不到项目目录: " + str(pid)})
+            return self._json(assets_data(work, pid))
         if u.path == "/api/messages":
             from viz.panels_data import messages_data
             from viz.dev_panel import _work_of
@@ -479,6 +490,8 @@ class Handler(BaseHTTPRequestHandler):
             f = PROJECT / "bench" / "vulnhub10" / name / "exploration.html"
             if f.is_file():
                 return self._send(f.read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/assetgraph":
+            return self._send((HERE / "capricorn-assets.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/assets":
             import html as _html
             base = PROJECT / "bench" / "vulnhub10"
