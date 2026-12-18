@@ -102,6 +102,13 @@
 - **结果**：headless DOM 核对：默认页、Nyx wake、Moonraker wake、归档 Moonraker r2 都没有错误提示且节点正常渲染（分别 5 / 5 / 24 / 67 个节点）。
 - **提交**：9cc3004
 
+## 2026-12-18 平等动态唤醒首轮五靶实验
+
+- **问题**：验证 `--wake-on-hypothesis` 是否能按新猜想唤醒同侪 agent，并看哪些靶机能拿 root flag、线路是否更长。
+- **方案**：五靶各 40 分钟，no hint，旧 run 归档；Insanity 回滚 clean-before-agent；启动脚本 `bench/run_five_wake_20261218.sh`。
+- **结果**：Nyx user flag 94.1s（仅 A）；**DB9 root flag 996.3s（A→B，B 由 h001 唤醒）**；Jetty/Moonraker/Insanity 超时（2407–2414s）。唤醒链：Jetty/DB9 A→B；Moonraker A→B→C；Insanity A→B、A→C。线路更长的是 Moonraker（35 facts/3 agents/4 hyps）和 Insanity（32 facts/3 agents/4 hyps），但均无 flag；唯一 root flag 的 DB9 线路并不长。flags 仍由 system_fallback 检测，未走 agent `graph_declare_goal`。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |

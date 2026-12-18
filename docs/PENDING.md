@@ -142,3 +142,20 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
   - 记录 `agent_wakeups.jsonl`；result/run 写入 `agent_mode`、实际 `agents`、`max_agents`、`agent_wakeups`；启动脚本 `bench/run_moonraker_wake.sh`。
 - 状态：代码已完成，py_compile + 既有测试通过；**尚未跑对照实验**（Moonraker 3000 服务在上一轮 RCE 后仍 closed，需要先重启/还原 VM）。
 - 仍需验证：动态唤醒时机是否够早（现有猜想多在本轮末尾才 propose）；平等 agent 自主选题是否足够减少重复（需对照 Jetty/Moonraker 的重复事实率/时间/token）。
+
+**首轮五靶实验（2026-12-18 23:21–00:01）**
+
+- 配置：五靶各 40 分钟，`--wake-on-hypothesis`，无 hint，旧 run 已归档；Insanity 先回滚到 clean-before-agent。
+- 唤醒：Nyx 无猜想→只 A（94.1s 拿到 user flag）；Jetty A→B（h001）；DB9 A→B（h001）；Moonraker A→B（h001）→C（B 的 h002）；Insanity A→B（h001）→C（h002）。三个 agent 身份/prompt 完全相同，没有 lead/helper，也没有绑定猜想。
+- 结果：
+
+| 靶机 | 结果 | 耗时 | agents | facts / intents / hyps |
+|---|---|---:|---|---|
+| Nyx | user flag | 94.1s | A | 2 / 1 / 0 |
+| DB9 | **root flag** | 996.3s | A,B | 8 / 3 / 1 |
+| Jetty | timeout | 2407.4s | A,B | 20 / 3 / 1 |
+| Moonraker | timeout | 2414.4s | A,B,C | 35 / 4 / 4 |
+| Insanity | timeout | 2411.7s | A,B,C | 32 / 3 / 4 |
+
+- 观察：本轮唯一拿到 root flag 的是 DB9（不是最长线路）；线路更长的是 Moonraker（35 facts、3 agents、4 hyps）和 Insanity（32 facts、3 agents、4 hyps），但本轮均未拿到 root flag。
+- 另外：Nyx/DB9 的 flag 仍是 `system_fallback` 检测（没有走 `graph_declare_goal` agent 声明）；动态唤醒本身按预期工作。
