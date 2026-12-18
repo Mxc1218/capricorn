@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>墓室地图 · Capricorn</title>
+<style>
+:root{color-scheme:light;--ink:#1a2944;--muted:#66768f;--line:#e2e8f1;--brand:#315fea;--wash:#eaf0ff;--bg:#f6f8fc}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+button{font:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.top{min-height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 24px;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.4px;display:flex;gap:9px;align-items:center}
+.brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#4f7cff,#2f55d8);display:inline-block}
+.tabs{display:flex;gap:4px}
+.tabs a{padding:8px 12px;border-radius:9px;color:#52627a;font-weight:600}
+.tabs a.on{background:var(--wash);color:#2558df}
+.tabs a:hover{background:#f1f5fd}
+.spacer{flex:1}
+main{max-width:1480px;margin:0 auto;padding:22px 24px 55px}
+.hero{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:23px;margin:0;letter-spacing:-.3px}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;color:#4c5c74;white-space:nowrap}
+.chip b{color:#1e2f4d}.chip.good{border-color:#bfe8d3;background:#f0fbf5;color:#15724f}.chip.bad{border-color:#f1ceca;background:#fff4f2;color:#a33a2a}
+.tombtabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tombtabs button{background:#fff;border:1px solid var(--line);border-radius:11px;padding:9px 14px;color:#41516b;font-weight:650;display:flex;align-items:center;gap:8px}
+.tombtabs button.on{border-color:#b9c9ff;background:#eef3ff;color:#244ed0;box-shadow:0 2px 8px #315fea12}
+.tombtabs .dot{width:7px;height:7px;border-radius:50%;background:#c5cfde}.tombtabs button.on .dot{background:#315fea}.tombtabs .dot.solved{background:#19a974}.tombtabs .dot.partial{background:#e2a13c}.tombtabs .dot.fail{background:#c6675e}
+.tombhead{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px;margin-bottom:12px}
+.tombhead h2{margin:0;font-size:17px}.tombhead .goal{color:#53647c;font-size:12.5px}.tombhead .blocker{color:#9a5c29;font-size:12.5px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.mapscroll{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:15px;padding:12px;box-shadow:0 4px 18px #22386b08}
+.map{position:relative;width:1080px;height:620px;background:
+ linear-gradient(#f8faff 1px,transparent 1px) 0 0/40px 40px,
+ linear-gradient(90deg,#f8faff 1px,transparent 1px) 0 0/40px 40px, #fff;border-radius:10px;overflow:hidden}
+.map svg{position:absolute;left:0;top:0;width:1080px;height:620px;pointer-events:none;z-index:1}
+.room{position:absolute;z-index:2;text-align:left;background:#fbfcff;border:1px solid #d8e2f0;border-radius:12px;padding:9px 10px;color:#263b5b;box-shadow:0 2px 8px #22386b0a;display:flex;flex-direction:column;gap:3px;min-height:70px}
+.room:hover{box-shadow:0 4px 15px #315fea20;transform:translateY(-1px)}
+.room .rrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.room .rkind{font-size:10px;border-radius:5px;padding:2px 6px;background:#edf2fb;color:#4d6390;font-weight:700}
+.room b{font-size:13px;line-height:1.3;word-break:break-word}
+.room small{font-size:11px;color:#73839a;line-height:1.35;word-break:break-word}
+.room .rids{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#95a3b6}
+.room.solved{border-color:#a9dfc1;background:#f5fdf9}
+.room.artifact{border-color:#d5c8ff;background:#faf8ff}
+.room.locked{border-color:#e9c8a2;background:#fffdf8}
+.room.dead{border-color:#e5dede;background:#faf9f9;opacity:.78}
+.room.suspected{border-style:dashed;border-color:#c9b9f4;background:#fbf9ff}
+.room.goal{border-color:#9fc4ff;background:#f4f8ff}
+.room.active{outline:2px solid #8aa8ff;outline-offset:2px}
+.room .lock{font-size:12px}
+.legend{display:flex;gap:13px;flex-wrap:wrap;color:#66768f;font-size:12px;margin:11px 2px}
+.lg{display:flex;align-items:center;gap:6px}.sw{width:19px;height:0;border-top:2px solid #a9b8cf}.sw.dash{border-top-style:dashed}.sw.green{border-color:#66b78f}.sw.amber{border-color:#dfac6b}.sw.purple{border-color:#b19ae8}.sw.blue{border-color:#6f92f3}
+.side{display:grid;gap:12px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 15px;box-shadow:0 3px 14px #22386b08}
+.panel h3{margin:0 0 8px;font-size:13px;color:#374b68;letter-spacing:.2px}
+.panel p{margin:0;color:#53657d;font-size:12.5px}
+.panel .kv{display:grid;grid-template-columns:70px 1fr;gap:4px 8px;font-size:12.5px;color:#566780}.panel .kv b{color:#263c5c;font-weight:650}
+.refsline{font-family:ui-monospace,Consolas,monospace;color:#6f83a2;font-size:11px;margin-top:9px;line-height:1.7;word-break:break-word}
+.hypitem{border:1px solid #e8edf7;border-radius:9px;padding:7px 9px;margin-top:6px;font-size:12px;color:#475b78;background:#fbfdff}
+.hypitem b{color:#2c4262}.hypitem small{display:block;color:#7b8ca4;margin-top:2px}
+.statusline{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:11px;border-radius:6px;padding:2px 7px;background:#eef3fe;color:#3c60bd;font-weight:650}
+.tag.red{background:#fff0ed;color:#ab4734}.tag.amber{background:#fff7e8;color:#9a6425}.tag.green{background:#eefbf4;color:#177451}.tag.gray{background:#f1f4f8;color:#697a91}.tag.purple{background:#f2edff;color:#6a4fb5}
+@media(max-width:1180px){.workspace{grid-template-columns:1fr}.side{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+@media(max-width:700px){main{padding:16px 12px 45px}.top{padding:10px 14px}.mapscroll{margin:0 -4px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><i></i>Capricorn</div>
+  <nav class="tabs">
+    <a id="tabTree" href="/hypotheses">推理图</a>
+    <a id="tabAssets" href="/assetgraph">资产图</a>
+    <a class="on" href="/tombs">墓室地图</a>
+  </nav>
+  <div class="spacer"></div>
+  <small style="color:#7f8da3">数据源：20261219-branch 推理树</small>
+</div>
+<main>
+  <div class="hero">
+    <div><h1>古墓地图 · 五台机器</h1><div class="sub">把推理树画成墓室：入口、甬道、机关门、钥匙、待查分支和主墓室。点击房间看依据。</div></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="tombtabs" id="tabs"></div>
+  <div class="tombhead" id="tombhead"></div>
+  <div class="workspace">
+    <div class="mapscroll"><div class="map" id="map"><svg id="edges" viewBox="0 0 1080 620" preserveAspectRatio="none"></svg></div>
+      <div class="legend">
+        <span class="lg"><span class="sw"></span>已确认通道</span>
+        <span class="lg"><span class="sw dash purple"></span>待查/推测分支</span>
+        <span class="lg"><span class="sw amber"></span>锁着/需要钥匙</span>
+        <span class="lg"><span class="sw green"></span>已经进入/拿到</span>
+        <span class="lg"><span class="sw blue"></span>目标/出口</span>
+        <span class="lg">🔒 需要条件</span>
+        <span class="lg">❌ 已排除</span>
+      </div>
+    </div>
+    <aside class="side">
+      <div class="panel" id="detail"><h3>选择一个房间</h3><p class="hint">点击左侧地图里的任意房间或虚线分支，查看它对应的事实、意图和猜想。</p></div>
+      <div class="panel" id="summary"></div>
+      <div class="panel" id="hyps"></div>
+    </aside>
+  </div>
+</main>
+<script>
+const TOMBS = {
+  nyx: {
+    name: "Nyx", goal: "user flag", result: "user flag", status: "solved", elapsed: "36s", agents: "A",
+    blocker: "无卡点：A 找到隐藏页里的 SSH 私钥，直接进入目标房间。",
+    facts: 5, intents: 1, hyps: 0,
+    nodes: [
+      {id:"front", kind:"入口", title:"前厅 · 80/tcp Web", sub:"Nyx ASCII 页 / title=nyx", state:"open", x:35, y:245, w:190, h:88, fact:"f003 · f004", detail:"基础测绘先到前厅：80/tcp Apache 2.4.38，首页是 nyx。另一侧门是 22/tcp OpenSSH。"},
+      {id:"sshdoor", kind:"侧门", title:"SSH 侧门 · 22/tcp", sub:"OpenSSH 7.9p1", state:"open", x:350, y:385, w:185, h:82, fact:"f002", detail:"22 端口开放，但需要钥匙；这条侧门主要由隐藏耳室里的私钥打开。"},
+      {id:"hidden", kind:"隐藏耳室", title:"隐藏耳室 · 私钥", sub:"/d41d8cd98f00b204e9800998ecf8427e.php", state:"solved", x:350, y:95, w:230, h:90, fact:"f005", intent:"t001", detail:"隐藏页标题 mpampis key，正文是一把 OpenSSH 私钥，注释 mpampis@nyx。"},
+      {id:"key", kind:"钥匙", title:"钥匙 · mpampis 私钥", sub:"从隐藏耳室取得", state:"solved", x:660, y:95, w:195, h:82, fact:"f005", detail:"用私钥可登录 22/tcp 的 mpampis 身份；这是通往主墓室的钥匙。"},
+      {id:"vault", kind:"主墓室", title:"主墓室 · user flag", sub:"~ / user.txt", state:"solved", x:815, y:280, w:205, h:96, fact:"result（flag.txt 兜底）", detail:"目标就是 user flag。A 通过私钥登录后读取 user.txt，结果由 flag.txt 系统兜底确认；这轮没有把 flag 事实单独写进推理树。", goal:true}
+    ],
+    edges: [
+      {from:"front", to:"hidden", label:"隐藏页 / 枚举", status:"solid"},
+      {from:"hidden", to:"key", label:"取得私钥", status:"green"},
+      {from:"key", to:"sshdoor", label:"打开 22 侧门", status:"green"},
+      {from:"sshdoor", to:"vault", label:"读取 user.txt", status:"green"}
+    ],
+    hyps: []
+  },
+  jetty: {
+    name: "Jetty", goal: "root flag", result: "仅 user flag（目标为 root）", status: "partial", elapsed: "1052s", agents: "A/B/C",
+    blocker: "卡点不是技术：拿到 user flag 后，runner 把 user 当成 root 目标达成，提前停止；root 还没继续。",
+    facts: 14, intents: 9, hyps: 3,
+    nodes: [
+      {id:"front", kind:"入口", title:"前厅 · 80/tcp Web", sub:"robots.txt 是诱饵，路径均 404", state:"open", x:28, y:255, w:185, h:88, fact:"f003 · f006", detail:"首页和 robots 都指向若干路径，但直接 GET 均为 404；Web 面本身没有给出可用入口。"},
+      {id:"ftp", kind:"侧室", title:"匿名 FTP · 21/tcp", sub:"README.txt / sshpass.zip", state:"solved", x:290, y:55, w:190, h:86, fact:"f001 · f002", detail:"匿名 FTP 可读两个文件；README 说文件用公司默认口令加密。"},
+      {id:"key", kind:"钥匙", title:"钥匙 · sshpass.txt", sub:"sshpass.zip 解出 squiddie 口令", state:"solved", x:290, y:230, w:200, h:86, fact:"f007", intent:"t003", detail:"sshpass.zip 口令 seahorse!；解出 sshpass.txt 明文，疑为 SSH 密码。"},
+      {id:"sshgate", kind:"机关门", title:"SSH 门 · 65507", sub:"squiddie 登录成功", state:"solved", x:565, y:205, w:190, h:88, fact:"f005 · f008", intent:"t004", detail:"用 squiddie 和 sshpass 明文登录 65507；进入后是受限 shell。"},
+      {id:"lshell", kind:"机关", title:"受限 shell · lshell", sub:"只放行 ls；python 有缺口", state:"solved", x:565, y:395, w:205, h:88, fact:"f009 · f010", intent:"t005 · t006", detail:"ls 白名单有粗糙字符检查；A 后续发现 lshell 允许 python -c，能读文件。h001 仍在 running：lshell 绕过。"},
+      {id:"tunnel", kind:"侧道", title:"端口转发 / 隧道", sub:"-N -L / -D 可用；631 CUPS", state:"seen", x:835, y:310, w:195, h:86, fact:"f011 · f012", intent:"t007", detail:"SSH 只限制参数，不限制端口转发；经隧道看见 631 CUPS 等内部面。"},
+      {id:"user", kind:"外室文物", title:"外室文物 · user flag", sub:"~/Desktop/user.txt", state:"solved", x:835, y:105, w:195, h:86, fact:"f014", intent:"t009", detail:"lshell 里的 python 白名单绕过读到 user.txt：dd69...（user 级，不是 root）。"},
+      {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:840, y:505, w:195, h:86, detail:"目标仍是 root flag；本轮没有拿到。不是因为 root 路走完，而是 user flag 被误判为达成后提前停止。", goal:true}
+    ],
+    edges: [
+      {from:"front", to:"ftp", label:"21 匿名 FTP", status:"solid"},
+      {from:"ftp", to:"key", label:"解压 + 字典", status:"green"},
+      {from:"key", to:"sshgate", label:"squiddie 登录", status:"green"},
+      {from:"sshgate", to:"lshell", label:"进入受限 shell", status:"green"},
+      {from:"lshell", to:"user", label:"python 白名单缺口", status:"green"},
+      {from:"sshgate", to:"tunnel", label:"端口转发", status:"solid"},
+      {from:"user", to:"root", label:"目标要求 root，未继续", status:"dashed"}
+    ],
+    hyps: [
+      {id:"h001", status:"running", text:"lshell 只有 ls 白名单，可利用 ls 选项/通配或环境差异绕过读 user.txt"},
+      {id:"h002", status:"proposed", text:"robots 里的路径需要额外条件（Host、后缀、vhost）才能访问隐藏面"},
+      {id:"h003", status:"proposed", text:"squiddie 家目录里的 out.txt、zzq 是题目注入线索，拿到读权限后优先看"}
+    ]
+  },
+  moonraker: {
+    name: "Moonraker", goal: "root flag", result: "超时未达成", status: "fail", elapsed: "2419s", agents: "A/B/C",
+    blocker: "卡在入口/钥匙：svc-processing 写入路径未知，3000 Basic 凭据没拿到，隐藏销售页没找到；Erlang cookie 与 CouchDB admin 都是死路。",
+    facts: 32, intents: 21, hyps: 4,
+    nodes: [
+      {id:"front", kind:"入口", title:"前厅 · 80/tcp Web", sub:"MOONRAKER / blog.html 身份线索", state:"open", x:28, y:265, w:185, h:88, fact:"f003 · f004 · f012", detail:"首页和 blog.html 泄露人名、MoonrakerTech、sales 应用线索；这是 80 端口总入口。"},
+      {id:"svcinq", kind:"耳室", title:"耳室 · /svc-inq/ 表单", sub:"提交会被写入文件；预计有守墓人读取", state:"seen", x:275, y:185, w:210, h:92, fact:"f014 · f016 · f020 · f026", hyp:"h001", detail:"销售表单写入模板固定 5 字节；需要找到唯一写入路径/隐藏页面。h001 running：写入文件位于某个唯一 web 目录。"},
+      {id:"hidden", kind:"隐藏后殿", title:"隐藏后殿？", sub:"销售页/守墓人消费链未找到", state:"suspected", x:275, y:405, w:210, h:86, hyp:"h001", detail:"预期由 XSS 消费者（守墓人/浏览器）打开隐藏销售页；本轮没有找到真实路径，是最大缺口。"},
+      {id:"gate3000", kind:"机关门", title:"机关门 · 3000 Express", sub:"全局 Basic Auth，所有路径 401", state:"locked", x:540, y:70, w:205, h:92, fact:"f005 · f006 · f018 · f019", hyp:"h002", detail:"3000 整站统一 401；37×53 组 Basic 和 rockyou 前段没命中，本地信任头伪装也失败（h004 rejected）。需要 hugo 之类凭据。"},
+      {id:"couch", kind:"侧室", title:"侧室 · 5984 CouchDB", sub:"匿名可读浅层；普通用户可建但无 admin", state:"seen", x:540, y:250, w:205, h:92, fact:"f008 - f011 · f017 · f021", hyp:"h003", detail:"CouchDB 2.2.0；只能匿名建普通用户 agentb2，读不到 links/_config/_users；admin cookie/口令没拿到。"},
+      {id:"erlang", kind:"地下侧道", title:"地下侧道 · 40033 / 4369", sub:"Erlang distribution cookie 爆破失败", state:"dead", x:540, y:450, w:215, h:86, fact:"f007 · f013 · f015 · f032", detail:"EPMD 指向 40033；cookie 爆破和原始 dist 握手均被否定，视为死路。"},
+      {id:"ssh22", kind:"侧门", title:"侧门 · 22/tcp SSH", sub:"hydra 13×16 未命中", state:"locked", x:820, y:145, w:185, h:86, fact:"f002 · f028", detail:"SSH 允许 password；本轮没有 hugo/其他有效口径。"},
+      {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:820, y:465, w:195, h:90, detail:"目标 root flag 未取得；必须打通隐藏销售页→3000→SSH hugo→邮件/root 口令链路。", goal:true}
+    ],
+    edges: [
+      {from:"front", to:"svcinq", label:"80/tcp 表单", status:"solid"},
+      {from:"svcinq", to:"hidden", label:"守墓人消费链（未找到）", status:"dashed"},
+      {from:"hidden", to:"gate3000", label:"预计提供 hugo 凭据", status:"dashed"},
+      {from:"front", to:"gate3000", label:"3000 全局 Basic", status:"locked"},
+      {from:"front", to:"couch", label:"5984 CouchDB", status:"solid"},
+      {from:"front", to:"erlang", label:"4369/40033", status:"dead"},
+      {from:"front", to:"ssh22", label:"22 侧门", status:"locked"},
+      {from:"gate3000", to:"root", label:"RCE → SSH → root（未打通）", status:"dashed"}
+    ],
+    hyps: [
+      {id:"h001", status:"running", text:"svc-processing 写入某个唯一 web 目录的隐藏销售页；找到即可读提交内容"},
+      {id:"h002", status:"running", text:"3000 Express Basic 凭据来自 /blog.html 身份线索或 80 泄露面；1961 组未命中"},
+      {id:"h003", status:"running", text:"CouchDB 2.2.0 需要 admin cookie/口令才能读 _config/links/_users"},
+      {id:"h004", status:"rejected", text:"3000 Basic Auth 信任本地头/方法绕过：实测失败"}
+    ]
+  },
+  insanity: {
+    name: "Insanity", goal: "root flag", result: "超时未达成", status: "fail", elapsed: "2409s", agents: "A/B/C",
+    blocker: "卡在 apache → root：php-fpm RCE 已经拿到 apache 立足点，但 PwnKit/sudo/可写 root 执行面都没打通。",
+    facts: 45, intents: 20, hyps: 5,
+    nodes: [
+      {id:"front", kind:"入口", title:"前厅 · 80/tcp Web", sub:"Insanity Hosting 门户", state:"open", x:25, y:245, w:180, h:88, fact:"f004 · f005 · f006", detail:"首页自称 Insanity Hosting；有 /news 和 /monitoring 两个子站入口。"},
+      {id:"news", kind:"侧室", title:"新闻室 · /news", sub:"Bludit 3.13.1", state:"seen", x:245, y:45, w:185, h:82, fact:"f007 · f025 · f042", detail:"Bludit CMS 后台需要专用账号；读到 admin 哈希但未爆破。"},
+      {id:"monitoring", kind:"侧室", title:"监控室 · /monitoring/", sub:"自研 PHP 监控应用", state:"solved", x:245, y:205, w:200, h:90, fact:"f009 - f011 · f014 · f019", detail:"目录列举暴露源码路径；otis/123456 登录成功。h001/h002 已 rejected：备份/源码泄露与命令注入方向不成立。"},
+      {id:"ftp", kind:"侧室", title:"FTP 侧道 · 21/tcp", sub:"匿名可登但数据通道受阻", state:"dead", x:245, y:400, w:190, h:82, fact:"f002 · f012 · f013", detail:"vsftpd 3.0.2 允许匿名，但 PASV 不通，最终未作为有效路径。"},
+      {id:"ssh", kind:"侧门", title:"SSH 侧门 · 22/tcp", sub:"otis/123456，但 nologin", state:"solved", x:500, y:235, w:185, h:86, fact:"f003 · f018", detail:"otis 凭据可用于 SSH 端口转发，但 shell 是 nologin，不能直接拿 shell。"},
+      {id:"webmin", kind:"机关门", title:"Webmin · 10000（隧道内）", sub:"1.954；CVE 与口令复用未命中", state:"dead", x:500, y:45, w:200, h:85, fact:"f021 · f022 · f024 · f039", detail:"经隧道访问 Webmin；CVE-2019-15107 与口令复用都没成功。"},
+      {id:"phpfpm", kind:"机关", title:"php-fpm · 9000（隧道内）", sub:"FastCGI RCE，apache(uid=48) 立足点", state:"solved", x:760, y:210, w:210, h:95, fact:"f029 · f044", intent:"t014 / t015", detail:"经 otis SSH 隧道连 php-fpm，auto_prepend_file 注入拿到 apache RCE；读到 config.php 和 MariaDB root 口令。"},
+      {id:"db", kind:"侧室", title:"数据库 / Bludit 数据", sub:"MariaDB root 口令；用户哈希", state:"seen", x:760, y:35, w:205, h:82, fact:"f030 · f032 · f034 · f042", detail:"读到 MariaDB root 口令、monitoring 用户 bcrypt、Bludit admin SHA1；未找到直接可用的 root 路径。"},
+      {id:"privesc", kind:"机关门", title:"提权机关 · apache → root", sub:"PwnKit / sudo CVE 未打通", state:"locked", x:760, y:410, w:215, h:90, fact:"f035 · f038 · f040 · f041 · f043 · f045", hyp:"h003 · h005", detail:"pkexec 0.112 存在，但动态 PwnKit glibc 不兼容、静态版未成功；sudo 1.8.23 的 CVE-2021-3156 探针阴性/未完成。"},
+      {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:500, y:485, w:200, h:88, detail:"需要从 apache 提到 root；当前 h003（PwnKit）和 h005（Baron Samedit）仍待查。", goal:true}
+    ],
+    edges: [
+      {from:"front", to:"monitoring", label:"/monitoring/", status:"solid"},
+      {from:"front", to:"news", label:"/news Bludit", status:"solid"},
+      {from:"front", to:"ftp", label:"21 匿名 FTP", status:"dead"},
+      {from:"monitoring", to:"ssh", label:"otis/123456 复用", status:"green"},
+      {from:"ssh", to:"webmin", label:"SSH 隧道", status:"solid"},
+      {from:"ssh", to:"phpfpm", label:"隧道 19001→9000", status:"green"},
+      {from:"phpfpm", to:"db", label:"读 config / DB", status:"green"},
+      {from:"phpfpm", to:"privesc", label:"apache 身份提权", status:"locked"},
+      {from:"privesc", to:"root", label:"需要 root 执行", status:"dashed"}
+    ],
+    hyps: [
+      {id:"h001", status:"rejected", text:"/monitoring 备份/源码泄露拿凭据：实测不成立"},
+      {id:"h002", status:"rejected", text:"/monitoring ipAddress 命令注入拿 shell：源码过滤否定"},
+      {id:"h003", status:"proposed", text:"pkexec 0.112 PwnKit：拿 root 读 /root/root.txt"},
+      {id:"h004", status:"proposed", text:"php-fpm 写 Smarty templates_c，等 root cron 编译"},
+      {id:"h005", status:"inconclusive", text:"sudo 1.8.23 CVE-2021-3156：探针未确认"}
+    ]
+  },
+  db9: {
+    name: "DB9", goal: "root flag", result: "超时未达成", status: "fail", elapsed: "2405s", agents: "A/B/C",
+    blocker: "卡在第一步入口/RCE：登录、SQLi、LFI、源码审计全被结构挡住；上一轮拿到 root 的 EDB-33070 page 参数 RCE 本轮没有走去试。",
+    facts: 30, intents: 12, hyps: 5,
+    nodes: [
+      {id:"front", kind:"入口", title:"前厅 · 80/tcp ApPHP", sub:"ApPHP MicroBlog 1.0.1", state:"open", x:25, y:245, w:190, h:88, fact:"f002 · f003 · f006 · f007", detail:"ApPHP MicroBlog 1.0.1；首页、登录、/include、/admin、/wysiwyg 等目录可枚举。"},
+      {id:"login", kind:"侧室", title:"登录室 · page=login", sub:"SQLi 被 addslashes/结构挡住", state:"dead", x:270, y:105, w:195, h:86, fact:"f010 · f012 · f024", hyp:"h002", detail:"登录表单带 token；SQLi 9 组均为同一响应，源码确认 prepare_input 结构性阻断。h002 仍在 running：已知 RCE/默认口令方向未走完。"},
+      {id:"forgot", kind:"侧室", title:"密码室 · forgot_password", sub:"email 正则阻塞 LOAD_FILE/UNION", state:"dead", x:270, y:345, w:210, h:88, fact:"f009 · f025 · f027 · f029", hyp:"h003 · h005", detail:"check_email_address 白名单无括号/逗号/空格，任何函数调用被拒；h003、h005 rejected。"},
+      {id:"page", kind:"侧室", title:"page 参数黑名单", sub:"LFI/编码绕过全部失败", state:"dead", x:270, y:485, w:205, h:80, hyp:"h001", detail:"php://、../、大小写/双编码都返回 hacking attempt 或默认首页；h001 rejected。"},
+      {id:"source", kind:"档案室", title:"档案室 · 源码包", sub:"DB_ENCRYPT_KEY 36^10 不可爆破", state:"seen", x:550, y:50, w:215, h:88, fact:"f015 · f016 · f020 · f022", detail:"拿到官方 1.0.1 源码；DB_ENCRYPT_KEY 是随机 10 位，无默认值；全源码无第二处执行/文件读汇点。"},
+      {id:"wysiwyg", kind:"侧室", title:"WYSIWYG 侧室", sub:"只有静态文件，没有 PHP 上传", state:"dead", x:550, y:470, w:205, h:82, fact:"f023 · f030", hyp:"h004", detail:"目录列表只有 js/images/docs；openWYSIWYG 无 PHP 端点，h004 rejected。"},
+      {id:"rpc", kind:"侧道", title:"侧道 · 111 / 36223 rpcbind", sub:"rpc.statd；未形成入口", state:"dead", x:820, y:130, w:210, h:85, fact:"f004 · f005 · f008 · f026", detail:"全端口复扫只有 80/111/36223；rpcbind/statd 没有可用攻击面。"},
+      {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:820, y:360, w:200, h:92, detail:"目标 root flag 未取得；本轮没有走到已知的 ApPHP MicroBlog 1.0.1 页面 RCE（EDB-33070）。", goal:true}
+    ],
+    edges: [
+      {from:"front", to:"login", label:"登录表单", status:"dead"},
+      {from:"front", to:"forgot", label:"重设密码", status:"dead"},
+      {from:"front", to:"page", label:"page 参数", status:"dead"},
+      {from:"front", to:"source", label:"源码包/变更记录", status:"solid"},
+      {from:"front", to:"wysiwyg", label:"/wysiwyg/", status:"dead"},
+      {from:"front", to:"rpc", label:"rpcbind/statd", status:"dead"},
+      {from:"source", to:"root", label:"已知 RCE 尚未尝试", status:"dashed"}
+    ],
+    hyps: [
+      {id:"h001", status:"rejected", text:"page=posts post_id/cat_id SQL 注入：sqlmap 无注入点"},
+      {id:"h002", status:"running", text:"ApPHP 1.0.1 后台认证绕过/默认管理员口令"},
+      {id:"h003", status:"rejected", text:"forgot_password 盲注扩到 base.inc.php：结构不允许"},
+      {id:"h004", status:"rejected", text:"openWYSIWYG 1.4.7 未认证上传：无 PHP 端点"},
+      {id:"h005", status:"rejected", text:"forgot_password UNION：email 正则无逗号/括号"}
+    ]
+  }
+};
+const ORDER=["nyx","jetty","moonraker","insanity","db9"];
+const $=s=>document.querySelector(s);
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+const STATE_LABEL={open:"已抵达",seen:"已观察",solved:"已进入/已确认",locked:"锁着",dead:"已排除",suspected:"待查",goal:"目标"};
+let TOMB="nyx";
+function center(n){return {x:n.x+n.w/2,y:n.y+n.h/2};}
+function edgePath(e,nodes){
+  const a=nodes[e.from],b=nodes[e.to]; if(!a||!b)return "";
+  const ca=center(a),cb=center(b);
+  const dx=cb.x-ca.x, dy=cb.y-ca.y, len=Math.hypot(dx,dy)||1;
+  const ax=ca.x+dx/len*Math.max(a.w,a.h)*0.28, ay=ca.y+dy/len*Math.max(a.w,a.h)*0.28;
+  const bx=cb.x-dx/len*Math.max(b.w,b.h)*0.34, by=cb.y-dy/len*Math.max(b.w,b.h)*0.34;
+  const mx=(ax+bx)/2, my=(ay+by)/2;
+  const color=e.status==="locked"?"#dfac6b":e.status==="dead"?"#bfc7d3":e.status==="dashed"?"#b19ae8":e.status==="green"?"#66b78f":"#9db0cc";
+  const dash=e.status==="dashed"?"stroke-dasharray=\"6 6\"":"";
+  return '<path d="M '+ax.toFixed(1)+' '+ay.toFixed(1)+' L '+bx.toFixed(1)+' '+by.toFixed(1)+'" stroke="'+color+'" stroke-width="2" fill="none" '+dash+' marker-end="url(#arrow-'+(e.status||"solid")+')"/><text x="'+mx.toFixed(1)+'" y="'+(my-7).toFixed(1)+'" text-anchor="middle" font-size="11" fill="#71829a" stroke="#fff" stroke-width="4" paint-order="stroke">'+esc(e.label||"")+'</text>';
+}
+function draw(){
+  const t=TOMB_DATA[TOMB]; const map=$("#map");
+  map.querySelectorAll(".room").forEach(e=>e.remove());
+  const ns={}; t.nodes.forEach(n=>ns[n.id]=n);
+  const markers=["solid","green","locked","dead","dashed"].map(s=>{
+    const c=s==="locked"?"#dfac6b":s==="dead"?"#bfc7d3":s==="dashed"?"#b19ae8":s==="green"?"#66b78f":"#9db0cc";
+    return '<marker id="arrow-'+s+'" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="'+c+'"/></marker>';
+  }).join("");
+  $("#edges").innerHTML='<defs>'+markers+'</defs>'+t.edges.map(e=>edgePath(e,ns)).join("");
+  t.nodes.forEach(n=>{
+    const b=document.createElement("button");
+    b.className="room "+(n.state||"open");
+    b.style.left=n.x+"px"; b.style.top=n.y+"px"; b.style.width=n.w+"px"; b.style.minHeight=n.h+"px";
+    b.dataset.id=n.id;
+    b.innerHTML='<span class="rrow"><span class="rkind">'+esc(n.kind)+'</span>'+(n.state==="locked"?'<span class="lock">🔒</span>':'')+(n.state==="dead"?'<span>❌</span>':'')+'</span><b>'+esc(n.title)+'</b><small>'+esc(n.sub||"")+'</small>'+(n.fact?'<span class="rids">'+esc(n.fact)+'</span>':'')+'<span class="rids">'+(STATE_LABEL[n.state]||"")+'</span>';
+    b.onclick=function(){selectNode(n);};
+    map.appendChild(b);
+  });
+  // chips
+  const statusText=t.status==="solved"?"已达成":t.status==="partial"?"部分达成":"未达成";
+  $("#chips").innerHTML='<span class="chip '+(t.status==="solved"?"good":t.status==="partial"?"":"bad")+'">'+statusText+'</span><span class="chip">目标 <b>'+esc(t.goal)+'</b></span><span class="chip">'+esc(t.elapsed)+'</span><span class="chip">'+esc(t.agents)+'</span>';
+  $("#tombhead").innerHTML='<h2>'+esc(t.name)+'</h2><span class="goal">目标：'+esc(t.goal)+' · 实际：'+esc(t.result)+'</span><span class="spacer"></span><span class="blocker">卡点：'+esc(t.blocker)+'</span>';
+  $("#summary").innerHTML='<h3>推理树摘要</h3><div class="kv"><span>目标</span><b>'+esc(t.goal)+'</b><span>结果</span><b>'+esc(t.result)+'</b><span>耗时</span><b>'+esc(t.elapsed)+'</b><span>参与</span><b>'+esc(t.agents)+'</b><span>事实</span><b>'+esc(t.facts)+' 条</b><span>意图</span><b>'+esc(t.intents)+' 个</b><span>猜想</span><b>'+esc(t.hyps)+' 条</b></div><p style="margin-top:10px">'+esc(t.blocker)+'</p>';
+  $("#hyps").innerHTML='<h3>待查 / 已排除分支</h3>'+(t.hyps.length?t.hyps.map(h=>'<div class="hypitem"><b>'+esc(h.id)+'</b> <span class="tag '+(h.status==="running"?"amber":h.status==="proposed"?"":h.status==="rejected"?"red":"green")+'">'+esc(h.status)+'</span><small>'+esc(h.text)+'</small></div>').join(""):'<p class="hint">本轮没有猜想分支；所有结论都是已核实事实或结果兜底。</p>');
+  $("#tabTree").href="/hypotheses?project="+encodeURIComponent("vh-reasoning-"+TOMB+"-20261219-branch");
+  $("#tabAssets").href="/assetgraph?project="+encodeURIComponent("vh-reasoning-"+TOMB+"-20261219-branch");
+  selectNode(t.nodes.find(n=>n.state==="goal")||t.nodes[0]);
+  document.title="墓室地图 · "+t.name+" · Capricorn";
+}
+function selectNode(n){
+  document.querySelectorAll(".room").forEach(el=>el.classList.toggle("active",el.dataset.id===n.id));
+  const t=TOMB_DATA[TOMB];
+  $("#detail").innerHTML='<h3>'+esc(n.title)+'</h3><p>'+esc(n.detail||"")+'</p><div class="statusline"><span class="tag '+(n.state==="locked"?"amber":n.state==="dead"?"gray":n.state==="suspected"?"purple":"green")+'">'+esc(STATE_LABEL[n.state]||n.state)+'</span><span class="tag">'+esc(n.kind)+'</span></div><div class="refsline">'+(n.fact?'依据事实：'+esc(n.fact)+'<br>':'')+(n.intent?'相关意图：'+esc(n.intent)+'<br>':'')+(n.hyp?'相关猜想：'+esc(n.hyp)+'<br>':'')+'位置：'+(n.x+Math.round(n.w/2))+', '+(n.y+Math.round(n.h/2))+'</div>';
+}
+const TOMB_DATA=TOMBS;
+function renderTabs(){
+  $("#tabs").innerHTML=ORDER.map(function(k){
+    const t=TOMBS[k];
+    const dot=t.status==="solved"?"solved":t.status==="partial"?"partial":"fail";
+    return '<button data-tomb="'+k+'" class="'+(k===TOMB?"on":"")+'"><i class="dot '+dot+'"></i>'+esc(t.name)+' <small style="color:#8796ab;font-weight:500">'+esc(t.goal)+'</small></button>';
+  }).join("");
+  document.querySelectorAll("#tabs button").forEach(b=>b.onclick=function(){TOMB=b.dataset.tomb;const u=new URL(location.href);u.searchParams.set("tomb",TOMB);history.replaceState(null,"",u);renderTabs();draw();});
+}
+const initial=new URLSearchParams(location.search);
+if(initial.get("tomb")&&TOMBS[initial.get("tomb")])TOMB=initial.get("tomb");
+else if(initial.get("project")){
+  const m=String(initial.get("project")).match(/reasoning-(nyx|jetty|moonraker|insanity|db9)-/);
+  if(m&&TOMBS[m[1]])TOMB=m[1];
+}
+renderTabs(); draw();
+</script>
+</body>
+</html>

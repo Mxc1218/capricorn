@@ -492,6 +492,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(f.read_bytes(), "text/html; charset=utf-8")
         if u.path == "/assetgraph":
             return self._send((HERE / "capricorn-assets.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/tombs":
+            return self._send((HERE / "capricorn-tombs.html").read_bytes(), "text/html; charset=utf-8")
         if u.path == "/assets":
             import html as _html
             base = PROJECT / "bench" / "vulnhub10"
