@@ -3,6 +3,18 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 Fenliu 接入 Phase A2：猜想/发现桥
+
+- **问题**：通用 runtime 只有 Finding(hypothesis) 和 Decision.hypothesis 字符串，没有摩羯的 hNNN、basis、consumer、test_plan、success/kill、状态流转和证据校验；直接接会丢推理树语义。
+- **方案**：新增 `agentlab/fenliu/findings.py`：
+  - `FindingBridge` / `HypothesisBridge` 把结构化猜想交给 `ReasoningGraph.propose_hypothesis/update_hypothesis`，完整复用重复 claim、basis 事实、状态、证据校验；
+  - 接受 JSON 字符串、dict、Finding(kind=hypothesis)；
+  - 不完整/纯文本猜想直接拒绝，不生成轻量 h；
+  - Finding(fact/evidence) 可写入 Board，支持 fact key 去重；
+  - 新增 4 项测试：完整猜想 propose/去重/update、纯文本拒绝、fact 写入/去重、Finding hypothesis。
+- **结果**：bridge 测试 15 项通过；新桥尚未自动挂到 Model 适配器，当前需 Model 层调用 `handle_decision_hypothesis`。
+- **提交**：待提交
+
 ## 2026-12-19 Fenliu 0.4.0 接入 Phase A
 
 - **问题**：Codex 的 0.4.0 已提供通用 runtime、动态任务、工具权限和目标验收，但还没有 Capricorn 侧的私有适配层。

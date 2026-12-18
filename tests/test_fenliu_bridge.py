@@ -11,9 +11,11 @@ from agentlab.fenliu import (
     build_capricorn_snapshot,
     build_capricorn_tools,
     export_run_result,
+    FindingBridge,
+    HypothesisBridge,
 )
 from engine.runtime import (
-    AgentRuntime, AgentSpec, Decision, Limits, ReadOnlySnapshot, Snapshot, Task, ToolCall,
+    AgentRuntime, AgentSpec, Decision, Finding, Limits, ReadOnlySnapshot, Snapshot, Task, ToolCall,
 )
 from engine.runtime.goals import _freeze
 from engine.runtime.tools import ToolRegistry
@@ -250,6 +252,92 @@ class BridgeRuntimeSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(any(e.kind == "tool_call" for e in result.events))
             self.assertTrue(any(e.kind == "observation" for e in result.events))
             self.assertIn(USER_FLAG, (root / "goal.json").read_text(encoding="utf-8"))
+
+
+class BridgeHypothesisTests(unittest.TestCase):
+    def test_full_hypothesis_propose_update_and_dedupe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bridge = HypothesisBridge(root, target="192.0.2.10")
+            bridge.graph.board.add("host", "target host", source="test")
+            payload = {
+                "claim": "the form is consumed by a browser",
+                "class": "consumer_verification",
+                "basis": ["f001"],
+                "consumer": "browser bot",
+                "test_plan": "submit a marker and wait for callback",
+                "expected_channel": "http callback",
+                "expected_match": "marker",
+                "window_s": 60,
+                "success_criteria": "callback observed",
+                "kill_criteria": "no callback within window",
+                "preconditions": ["form reachable"],
+            }
+            out = bridge.handle_decision_hypothesis("researcher", json.dumps(payload))
+            self.assertTrue(out["ok"], out)
+            self.assertEqual(out["hypothesis"], "h001")
+            record = bridge.graph.hypotheses.get("h001")
+            self.assertEqual(record.status, "proposed")
+            self.assertEqual(record.basis, ["f001"])
+            self.assertEqual(record.consumer, "browser bot")
+
+            dup = bridge.handle_hypothesis("executor", payload)
+            self.assertFalse(dup["ok"])
+            self.assertIn("已有同题猜想", dup["error"])
+
+            update = bridge.handle_hypothesis("researcher", {
+                "hypothesis_id": "h001", "status": "confirmed",
+                "evidence": ["f001"], "note": "callback observed",
+            })
+            self.assertTrue(update["ok"], update)
+            self.assertEqual(bridge.graph.hypotheses.get("h001").status, "confirmed")
+            self.assertIn("h001", (root / "hypotheses.jsonl").read_text(encoding="utf-8"))
+
+    def test_incomplete_or_plain_string_hypothesis_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = HypothesisBridge(Path(tmp))
+            bad = bridge.handle_decision_hypothesis("researcher", "maybe the form is xss")
+            self.assertFalse(bad["ok"])
+            self.assertIn("结构化 JSON", bad["error"])
+            partial = bridge.handle_hypothesis("researcher", {"claim": "only a claim"})
+            self.assertFalse(partial["ok"])
+            self.assertEqual(bridge.graph.hypotheses.all(), [])
+
+    def test_finding_fact_write_and_existing_key_dedupe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bridge = HypothesisBridge(root)
+            created = bridge.handle(Finding(kind="fact", key="new-fact", value={
+                "kind": "note", "content": "hello from core", "status": "candidate",
+            }), worker="researcher", task_id="t009")
+            self.assertTrue(created["ok"], created)
+            self.assertEqual(created["fact"], "f001")
+            fact = bridge.graph.board.get("f001")
+            self.assertEqual(fact.content, "hello from core")
+            self.assertEqual(fact.produced_by, "t009")
+
+            existing = bridge.handle(Finding(kind="fact", key="f001", value={
+                "kind": "note", "content": "must not duplicate",
+            }), worker="researcher")
+            self.assertTrue(existing["ok"])
+            self.assertTrue(existing.get("existing"))
+            self.assertEqual(len(bridge.graph.board.all()), 1)
+
+    def test_finding_hypothesis_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bridge = HypothesisBridge(Path(tmp), target="192.0.2.10")
+            bridge.graph.board.add("vuln", "candidate issue", source="test")
+            payload = {
+                "claim": "candidate issue can be triggered",
+                "class": "other", "basis": ["f001"], "consumer": "app",
+                "test_plan": "send probe", "expected_channel": "http response",
+                "expected_match": "marker", "success_criteria": "marker appears",
+                "kill_criteria": "no marker",
+            }
+            result = bridge.handle(Finding(kind="hypothesis", key="task-x", value=payload),
+                                   worker="executor", task_id="t002")
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(result["hypothesis"], "h001")
 
 
 if __name__ == "__main__":

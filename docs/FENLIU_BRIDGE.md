@@ -18,9 +18,15 @@
 | `snapshot.py` | `CapricornEnvironment.snapshot()`：把 run 目录转成通用 `Snapshot(state, evidence)` |
 | `goals.py` | `CapricornGoalEvaluator`：独立只读校验，检查 flag 格式、target 级别、证据事实；user flag 不能通过 root 目标 |
 | `tools.py` | 把现有的 `board_registry` 工具适配成通用 `Tool` 协议；researcher/executor/verifier 三类角色权限 |
+| `findings.py` | `FindingBridge` / `HypothesisBridge`：把通用 Finding / Decision.hypothesis 映射成 Board 事实与完整 hNNN 猜想 |
 | `export.py` | 把通用 `RunResult` 导出到 Capricorn 的 `core_*` 文件 |
 
 ## 当前能力
+
+- 通用 Finding(hypothesis) 或结构化 JSON 会走 `ReasoningGraph` 的完整校验：basis 事实、consumer、test_plan、expected、success/kill、去重；
+- 支持猜想 `proposed → confirmed/rejected/...` 更新；
+- 通用 Finding(fact/evidence) 可写入 `board.jsonl`，并保留 fact id / produced_by / refs；
+- `note` 工具产生的已有 fact finding 会按 fNNN 去重，不会重复记；
 
 - 通用 `AgentRuntime` 可以用真实的 Capricorn 工作目录作为 `environment`；
 - 真实工具（read_file / write_file / note 等）通过通用 `ToolRegistry` 执行；
@@ -35,14 +41,16 @@ cd /mnt/e/dsh_workspace/agentlab
 /root/.venv_as/bin/python -m unittest tests.test_fenliu_bridge -v
 ```
 
-Phase A 的 11 项测试覆盖：
+Phase A 的 15 项测试覆盖：
 
 - snapshot 读取 / 空目录安全；
 - user fallback、root 目标被 user flag 挡住；
 - agent 证据事实校验 / 缺证据 / 错误证据；
 - 工具角色权限、note 的 Fact finding；
 - RunResult 独立导出；
-- 一个真实 AgentRuntime 闭环：工具写 `goal.json` → 环境重新快照 → GoalEvaluator 通过。
+- 一个真实 AgentRuntime 闭环：工具写 `goal.json` → 环境重新快照 → GoalEvaluator 通过；
+- 完整猜想的 propose/去重/更新/证据，以及不完整字符串猜想的拒绝；
+- Finding fact 写入与已有 fact key 去重。
 
 ## 下一步（按顺序）
 
@@ -58,5 +66,6 @@ Phase A 的 11 项测试覆盖：
 - 当前还不是可直接替换的主 runner；
 - 工具调用产生的 `produced_by` 旧意图关系、Graph 工具和动态任务分支还没完全接；
 - 目标验收中沿用旧 runner 的 `system_fallback` 兼容路径；agent 声明仍严格走证据校验；
+- FindingBridge 已能处理 Finding 和 Decision.hypothesis，但还没有自动挂到 Model 适配器；当前仍需 Model 层显式调用；
 - 真实工具执行目前在本地工作目录测试，未开始五靶实验；
 - 接入事件若要写到已有 `result.json`，需要等事件映射完成后再切换，避免覆盖旧数据。
