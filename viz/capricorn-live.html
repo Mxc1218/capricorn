@@ -932,7 +932,7 @@ function detailBody(uid){
   const refs=(f.refs||[]).map(function(x){return factBtn(x,T);}).join(' ')||'—';
   const used=(T.hypotheses||[]).filter(function(hh){return (hh.basis||[]).some(function(x){return upId(x)===uid;})||(hh.evidence||[]).some(function(x){return upId(x)===uid;});}).map(function(hh){return hypBtn(hh.id,T);}).join(' ')||'—';
   const a=authorOfFact(f,tm), ms=milestoneOf(f.content||'', f.kind||'');
-  return '<div class="row">'+typeTag('fact')+'<code>'+escS(uid)+'</code><span class="pill"><i class="dot"></i>'+escS(f.evidence_status||'')+'</span>'+(ms?'<span class="pill green"><i class="dot"></i>'+escS(ms)+'</span>':'')+'</div><h2>'+escS(f.kind||'事实')+'</h2><div class="row">'+person(a)+'<small>记录于 '+escS(fmtHM(f.ts))+'</small></div><dl class="detail">'+field('全文',escS(f.content||''))+field('证据状态',escS(f.evidence_status||'—'))+field(/^h\d+/i.test(String(f.produced_by||''))?'产出猜想':'产出意图',escS(f.produced_by||'—')+(t?(' · '+escS(t.title||'')+' · '+escS(t.worker||'')):''))+'<dt>引用的事实（点击看事实）</dt><dd>'+refs+'</dd><dt>被哪些猜想引用（点击跳转）</dt><dd>'+used+'</dd>'+field('时间',escS(fmtFull(f.ts)))+field('记录人',escS(people[a]||''))+'</dl>';
+  return '<div class="row">'+typeTag('fact')+'<code>'+escS(uid)+'</code><span class="pill"><i class="dot"></i>'+escS(f.evidence_status||'')+'</span>'+(ms?'<span class="pill green"><i class="dot"></i>'+escS(ms)+'</span>':'')+'</div><h2>'+escS(f.kind||'事实')+'</h2><div class="row">'+person(a)+'<small>记录于 '+escS(fmtHM(f.ts))+'</small></div><dl class="detail">'+field('全文',escS(f.content||''))+field('证据状态',escS(f.evidence_status||'—'))+field('产出意图',escS(f.produced_by||'—')+(t?(' · '+escS(t.title||'')+' · '+escS(t.worker||'')):''))+'<dt>引用的事实（点击看事实）</dt><dd>'+refs+'</dd><dt>被哪些猜想引用（点击跳转）</dt><dd>'+used+'</dd>'+field('时间',escS(fmtFull(f.ts)))+field('记录人',escS(people[a]||''))+'</dl>';
 }
 function showNodeDetail(uid){
   const key=upId(uid), n=nodes.get(key); if(!n) return;
@@ -1029,8 +1029,7 @@ function buildLive(api, facts, hyps, tasks){
   }
   function pushHyp(hh, parentUid){
     const uid=upId(hh.id), kill=Array.isArray(hh.kill_criteria)?hh.kill_criteria.join('；'):(hh.kill_criteria||'');
-    const staleRunning=hh.status==='running' && !(run&&run.active);
-    built.push([uid, parentUid, escS(clipTxt(hh.claim,50)), authorOfHyp(hh,tm), escS(staleRunning?'未收尾（已结束）':(STATUS_CN[hh.status]||hh.status||'待验证')), String(hh.claim||''), String(hh.success_criteria||''), String(kill), String(hh.result||''), 'hyp', (hh.updated||hh.created||0), escS(hh.proposed_by||''), escS(takerOfHyp(hh,tm))]);
+    built.push([uid, parentUid, escS(clipTxt(hh.claim,50)), authorOfHyp(hh,tm), escS(STATUS_CN[hh.status]||hh.status||'待验证'), String(hh.claim||''), String(hh.success_criteria||''), String(kill), String(hh.result||''), 'hyp', (hh.updated||hh.created||0), escS(hh.proposed_by||''), escS(takerOfHyp(hh,tm))]);
     times.push(fmtHM(hh.updated||hh.created));
     if(!LIVE.showFacts)(hh.tasks||[]).forEach(function(tid){ const k=String(tid).toLowerCase(); const t=tm[k]; if(t && taskOwner[k]===uid) pushTask(t, uid, true); });
   }
@@ -1061,7 +1060,7 @@ function buildLive(api, facts, hyps, tasks){
       const ffs=(t.from_facts||[]).map(upId).filter(function(id){ return idSet[id] && fmap[id]; });
       if(ffs.length) parentMap[uid]=ffs[ffs.length-1];
     });
-    facts.forEach(function(f){ const k=String(f.produced_by||'').toLowerCase(); if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id); else if(k && hmap[upId(f.produced_by)]) parentMap[upId(f.id)]=upId(hmap[upId(f.produced_by)].id); });
+    facts.forEach(function(f){ const k=String(f.produced_by||'').toLowerCase(); if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id); });
     hyps.forEach(function(hh){ const b=(hh.basis||[]).map(upId).find(function(x){ return fmap[x]; }); if(b) parentMap[upId(hh.id)]=b; });
     // 断环：沿 parentMap 发现环就把环上的入口节点挂回源头
     allIds.forEach(function(start){
@@ -1180,7 +1179,7 @@ function calcSig(api){
   const fpart=facts.length+':'+(facts.length?(facts[facts.length-1].id+':'+facts[facts.length-1].ts):'');
   const hpart=(api.hypotheses||[]).map(function(hh){return hh.id+':'+hh.status+':'+(hh.owner||'')+':'+(hh.evidence||[]).length+':'+(hh.tasks||[]).length+':'+String(hh.result||'').length+':'+(hh.updated||'');}).join(',');
   const tpart=(api.tasks||[]).map(function(t){return t.id+':'+t.status;}).join(',');
-  return fpart+'|'+hpart+'|'+tpart+'|run:'+(api.run&&api.run.active?1:0)+':'+(api.run&&api.run.ended_at?1:0);
+  return fpart+'|'+hpart+'|'+tpart;
 }
 function applyLive(api){
   const res=buildLive(api,api.facts||[],api.hypotheses||[],api.tasks||[]);
