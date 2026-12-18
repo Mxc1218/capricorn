@@ -9,7 +9,7 @@
 - **对比**：intents 347 vs 63、hyps 63 vs 17、facts 56 vs 126、calls 1280 vs 1341、input 8.7M vs 34.0M；新 runtime 任务/猜想更多、token 输入更少，但大量猜想未验证，收敛不足。
 - **过程**：真实跑期间修复了工具多余参数 TypeError、提示词不写 note/不提猜想、token_overrun、模型 invalid_arguments 四个接入问题；每个修复均已记录并提交。
 - **附**：EventMapper 增加从 fact/evidence 事件回填 Task.produced；新增测试。
-- **提交**：待提交
+- **提交**：4837112
 
 ## 2026-12-19 模型工具参数预校验与五靶 20261219-5
 
