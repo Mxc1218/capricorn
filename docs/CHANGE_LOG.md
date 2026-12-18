@@ -3,6 +3,20 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 修复新 runtime 推理图挤成一列
+
+- **问题**：新 runtime 的树看起来只有一层、全部挤成一列。根因是 legacy viewer 只读 `board.jsonl / tasks.jsonl`：
+  - 新 runtime 的事实链接在 `core_events.jsonl` 里（fact/evidence 事件带 task），旧兼容文件里新事实的 `produced_by` 为空、task 的 `produced` 为空；
+  - 所有 task 只能挂到 5 条 preflight 事实下，95 个 task 在同一层；
+  - 前端对 100+ 节点仍默认展开全部事实，fit 后缩到约 4%，视觉上变成一根竖线。
+- **方案**：
+  - `tree_data` 从 `core_events.jsonl` 回填 fact.produced_by / task.produced；
+  - 解析“验证 hNNN”任务标题与事件，把验证任务挂回对应猜想；
+  - 前端对节点总数 >80 的新 runtime 项目默认用分组视图（不一次性展开全部事实）；可点“事实”/“全部展开”查看完整图；
+  - 重启 8770 可视化服务。
+- **结果**：Jetty 树 API 200；默认分组视图可读（约 62% 缩放），未关联任务从 95 降到 78；已验证 Nyx/Jetty 新项目可打开。
+- **提交**：待提交
+
 ## 2026-12-19 Fenliu 五靶 20261219-5 完成
 
 - **结果**：Nyx 95.5s 拿到 user flag；Jetty/Moonraker/Insanity/DB9 均 2400s 超时未拿到目标。新 runner 目标成功与旧 runner 按正确级别统计一致（都只有 Nyx），没有复现旧 Jetty 的 user→root 误判。

@@ -1384,7 +1384,8 @@ async function bootLive(){
     const p=LIVE.projects.find(function(x){return x.id===pid;});
     LIVE.name=(p&&p.title)?p.title:(api.project||pid);
     LIVE.api=api;
-    LIVE.showFacts=true;
+    const totalNodes=(api.facts||[]).length+(api.hypotheses||[]).length+(api.tasks||[]).length;
+    LIVE.showFacts=totalNodes<=80;
     mode='tree';
     document.body.classList.add('live-full');
     applyLive(api);

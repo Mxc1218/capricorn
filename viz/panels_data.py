@@ -103,6 +103,41 @@ def _trace_proposers(work: Path) -> dict:
     return st["map"]
 
 
+
+
+def _core_event_links(work):
+    """Resolve fact producers/task produced/hypothesis links from the runtime journal.
+
+    The new runtime's tools publish fact findings with tasks in the event stream;
+    older compatibility files can lack produced_by, so prefer the journal for the
+    view while leaving the append-only source files untouched.
+    """
+    fact_producer = {}
+    task_produced = {}
+    task_hyp = {}
+    for event in _read_jsonl(Path(work) / "core_events.jsonl"):
+        kind = event.get("kind")
+        task = str(event.get("task") or "")
+        key = str(event.get("key") or "")
+        if kind in ("fact", "evidence") and task and key:
+            fact_producer[key] = task
+            vals = task_produced.setdefault(task, [])
+            if key not in vals:
+                vals.append(key)
+        if kind == "hypothesis" and task:
+            value = event.get("value")
+            if isinstance(value, str):
+                try:
+                    value = json.loads(value)
+                except Exception:
+                    value = {}
+            if isinstance(value, dict):
+                hid = str(value.get("hypothesis_id") or value.get("id") or "")
+                if hid:
+                    task_hyp[task] = hid
+    return fact_producer, task_produced, task_hyp
+
+
 def tree_data(work, project_id):
     """猜想树页：全部事实 + 全部猜想（含已结/放弃的，全部保留）+ 相关意图摘要。"""
     work = Path(work)
@@ -111,13 +146,14 @@ def tree_data(work, project_id):
     goal_state = (_read_json(work / "goal.json", {}) or _read_json(work / "goal_declared.json", {}) or {})
     tasks = _fold_tasks(_read_jsonl(work / "tasks.jsonl"))
     hyps = _fold_tasks(_read_jsonl(work / "hypotheses.jsonl"))
+    event_fact_producer, event_task_produced, event_task_hyp = _core_event_links(work)
     facts = []
     for f in _read_jsonl(work / "board.jsonl"):
         facts.append({
             "id": f.get("id"), "kind": f.get("kind") or "note",
             "content": str(f.get("content") or ""),
             "refs": f.get("refs") or [],
-            "produced_by": f.get("produced_by") or "",
+            "produced_by": f.get("produced_by") or event_fact_producer.get(str(f.get("id") or ""), ""),
             "evidence_status": f.get("evidence_status") or "unverified",
             "ts": f.get("ts") or 0,
         })
@@ -156,9 +192,23 @@ def tree_data(work, project_id):
                           "status": t.get("status") or "", "worker": t.get("worker") or "",
                           "result": str(t.get("result") or ""),
                           "from_facts": t.get("from_facts") or [],
-                          "produced": t.get("produced") or [],
+                          "produced": list(dict.fromkeys((t.get("produced") or [])
+                                                        + event_task_produced.get(str(t.get("id") or ""), []))),
                           "created": t.get("created") or 0,
                           "updated": t.get("updated") or 0})
+        by_hyp = {}
+    for row in hyp_rows:
+        by_hyp[str(row.get("id") or "")] = row
+    for row in task_rows:
+        hid = event_task_hyp.get(str(row.get("id") or ""), "")
+        if not hid:
+            mm = re.match(r"^验证\s+(h\d+)", str(row.get("title") or ""))
+            if mm:
+                hid = mm.group(1)
+        if hid and hid in by_hyp:
+            arr = by_hyp[hid].setdefault("tasks", [])
+            if row["id"] not in arr:
+                arr.append(row["id"])
     return {
         "project": project_id,
         "work": str(work),
