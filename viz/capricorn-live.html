@@ -1060,7 +1060,7 @@ function buildLive(api, facts, hyps, tasks){
       const ffs=(t.from_facts||[]).map(upId).filter(function(id){ return idSet[id] && fmap[id]; });
       if(ffs.length) parentMap[uid]=ffs[ffs.length-1];
     });
-    facts.forEach(function(f){ const k=String(f.produced_by||'').toLowerCase(); if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id); else if(k && hmap[k]) parentMap[upId(f.id)]=upId(hmap[k].id); });
+    facts.forEach(function(f){ const k=String(f.produced_by||'').toLowerCase(); if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id); else if(k && hmap[upId(f.produced_by)]) parentMap[upId(f.id)]=upId(hmap[upId(f.produced_by)].id); });
     hyps.forEach(function(hh){ const b=(hh.basis||[]).map(upId).find(function(x){ return fmap[x]; }); if(b) parentMap[upId(hh.id)]=b; });
     // 断环：沿 parentMap 发现环就把环上的入口节点挂回源头
     allIds.forEach(function(start){
