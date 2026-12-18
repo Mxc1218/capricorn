@@ -95,6 +95,13 @@
 - **结果**：`reasoning_agents.py` py_compile 通过；既有目标校验测试 5/5、hypothesis 测试 10/10 通过；已同步到 `/opt/capricorn`；**尚未跑动态唤醒实验**（Moonraker 3000 仍 closed，需先恢复 VM）。
 - **提交**：8425a31
 
+## 2026-12-18 修复前端加载真实数据失败（goalStateInfo is not defined）
+
+- **问题**：前端更新 goal_state 逻辑后，`classifyGoal` 缺少结束大括号，`goalStateInfo` 被嵌进了 `classifyGoal` 内部；没有 goal_state 的旧 run 走 classifyGoal 正常，但新 run 结束写入 `goal.json` 后（如 Nyx/DB9 wake）走 goal_state 分支就抛 `goalStateInfo is not defined`，页面显示“加载真实数据失败”。
+- **方案**：补上 `classifyGoal` 的闭合括号，把 `goalStateInfo` 恢复为全局函数。
+- **结果**：headless DOM 核对：默认页、Nyx wake、Moonraker wake、归档 Moonraker r2 都没有错误提示且节点正常渲染（分别 5 / 5 / 24 / 67 个节点）。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |
