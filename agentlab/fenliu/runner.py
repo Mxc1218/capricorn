@@ -154,24 +154,35 @@ async def run(args, llm=None) -> int:
                 return
 
     async def produce():
+        # Do not invent work just because one worker is idle.  Only a fully
+        # idle fleet that stays idle for --idle-continue-seconds can get one
+        # fallback task; 0 disables this safety net entirely.
+        keep = float(getattr(args, "idle_continue_seconds", 60.0) or 0.0)
+        if keep <= 0:
+            return
         last_submit = 0.0
+        idle_since = None
         saw_active = False
         while True:
             reports = runtime.workers()
             if reports:
                 active = any(w.current_task for w in reports)
                 saw_active = saw_active or active
-                idle = any(
-                    w.current_task is None and w.status in ("ready", "waiting")
-                    for w in reports)
-                if saw_active and idle and time.monotonic() - last_submit > 12.0:
-                    if queue.closed:
-                        return
-                    try:
-                        queue.submit(source.idle_task())
-                        last_submit = time.monotonic()
-                    except Exception:
-                        pass
+                all_idle = not active and all(
+                    w.status in ("ready", "waiting") for w in reports)
+                now = time.monotonic()
+                if saw_active and all_idle:
+                    idle_since = idle_since or now
+                    if now - idle_since >= keep and now - last_submit >= keep:
+                        if queue.closed:
+                            return
+                        try:
+                            queue.submit(source.idle_task())
+                            last_submit = now
+                        except Exception:
+                            pass
+                else:
+                    idle_since = None
             await asyncio.sleep(2.0)
 
     initial_run = _json(work / "goal.json", {})
@@ -271,6 +282,8 @@ def main(argv=None) -> int:
     ap.add_argument("--total-steps", type=int, default=1200)
     ap.add_argument("--worker-steps", type=int, default=400)
     ap.add_argument("--max-tokens", type=int, default=100_000)
+    ap.add_argument("--idle-continue-seconds", type=float, default=60.0,
+                    help="所有 worker 持续空闲多少秒后补一条续接任务；0=禁用")
     # accepted for old launchers; this runtime is one continuous worker budget.
     ap.add_argument("--session-seconds", type=float, default=600.0)
     args = ap.parse_args(argv)

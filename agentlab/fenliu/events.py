@@ -60,6 +60,8 @@ class EventMapper:
                 task.result = task.result or self._last_answer.get(task.id, "")
                 task.produced = list(dict.fromkeys(
                     self._produced(task.id) + self._produced_by_event.get(task.id, [])))
+                if not task.produced and not task.result:
+                    task.result = "步骤结束，但无事实产出（仅观察/读取）"
                 self.store.update(task)
             return
         if kind in ("fact", "evidence"):

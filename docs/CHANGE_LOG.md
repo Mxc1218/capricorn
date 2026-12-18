@@ -3,6 +3,16 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 修正自动续接触发条件
+
+- **问题**：旧 producer 在“任意 worker 空闲 >12s”时提交自动续接任务，导致 Jetty 77 条、Insanity/DB9 各 76 条无方向续接任务，表现为大量完成但无事实产出的意图。
+- **方案**：
+  - producer 改为只在所有 worker 同时空闲、连续空闲达 `--idle-continue-seconds`（默认 60s）后补一条；`0` 禁用；
+  - EventMapper 在任务无 produced 且无 result 时写入“步骤结束，但无事实产出（仅观察/读取）”；
+  - 仍保留 TaskSource 基于真实 fact/hypothesis finding 生成分支任务的逻辑。
+- **结果**：87 项测试通过；后续需要重跑实验验证空任务比例。
+- **提交**：待提交
+
 ## 2026-12-19 修复新 runtime 推理图挤成一列
 
 - **问题**：新 runtime 的树看起来只有一层、全部挤成一列。根因是 legacy viewer 只读 `board.jsonl / tasks.jsonl`：

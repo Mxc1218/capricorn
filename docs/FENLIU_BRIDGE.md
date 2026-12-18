@@ -106,3 +106,9 @@ Phase A/B 的 85 项测试覆盖：
 合计：intents 347、hyps 63、facts 56、calls 1,280、input 8,706,687、output 1,474,149。
 
 对比 20261219-branch 旧 runner：正确目标成功都只有 Nyx（旧 Jetty 是 user flag 被 system_fallback 当成 root，不能算 root 成功）；新 runner 多出 4x intents、3.7x hyps，但 agent facts 从 97 降到 27（总数 126→56，preflight 都是 29 条），大量猜想停在 proposed，说明接入后的任务拆分和猜想生成还偏多、收敛/验证不足。token input 明显降低（约 -74%），输出和 reasoning 更高，Nyx 用时从 36s 变为 95.5s。
+
+### 自动续接触发条件（已修正）
+
+- 旧逻辑：任意一个 worker 空闲超过 12 秒就提交一条“继续调查（自动续接）”，导致 Jetty 77 条空任务；
+- 新逻辑：仅在**所有 worker 都空闲**、且持续空闲 `--idle-continue-seconds`（默认 60 秒）后，最多补一条；`0` 可完全关闭；
+- 释放任务时如果没有产出事实，`EventMapper` 会标记“步骤结束，但无事实产出（仅观察/读取）”，不再伪装成有产出的完成。
