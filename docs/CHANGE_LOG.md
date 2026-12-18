@@ -3,6 +3,20 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 Fenliu 接入 Phase A3：Model 适配
+
+- **问题**：core 需要外部模型实现 `Model.decide(context)`；猜想要从模型真正落到 hNNN。
+- **方案**：新增 `agentlab/fenliu/model.py` 的 `CapricornModel`：
+  - 把 Context 转成 Capricorn 风格的 system/user prompt，包含 task、goal、facts、shared、history、visible tools、token_limit；
+  - 调用现有 `LLM.chat`，解析单步 JSON：`call` / `done`；
+  - 使用 `Decision.tokens` 回传 usage.total；
+  - 模型 JSON 中的 `hypothesis` 自动走 `FindingBridge.handle_decision_hypothesis`，写完整 hNNN；
+  - 校验失败不落 h，错误进入下一轮 prompt；支持可选 `findings`；
+  - 保留兼容回退：OpenAI tool_calls 取第一个；纯文本按 done 处理。
+- **结果**：bridge 测试 19 项通过；覆盖模型 tool JSON、token usage、plain fallback、结构化猜想落盘、非法猜想反馈。
+- **未做**：真实 LLM 端点试验、工具 prompt 调优、动态 TaskSource、完整事件映射。
+- **提交**：待提交
+
 ## 2026-12-19 Fenliu 接入 Phase A2：猜想/发现桥
 
 - **问题**：通用 runtime 只有 Finding(hypothesis) 和 Decision.hypothesis 字符串，没有摩羯的 hNNN、basis、consumer、test_plan、success/kill、状态流转和证据校验；直接接会丢推理树语义。

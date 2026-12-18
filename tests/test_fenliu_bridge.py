@@ -10,6 +10,8 @@ from agentlab.fenliu import (
     build_capricorn_goal,
     build_capricorn_snapshot,
     build_capricorn_tools,
+    CapricornEnvironment,
+    CapricornModel,
     export_run_result,
     FindingBridge,
     HypothesisBridge,
@@ -18,6 +20,8 @@ from engine.runtime import (
     AgentRuntime, AgentSpec, Decision, Finding, Limits, ReadOnlySnapshot, Snapshot, Task, ToolCall,
 )
 from engine.runtime.goals import _freeze
+
+from agentlab.board import Board
 from engine.runtime.tools import ToolRegistry
 
 USER_FLAG = "0123456789abcdef0123456789abcdef"
@@ -338,6 +342,99 @@ class BridgeHypothesisTests(unittest.TestCase):
                                    worker="executor", task_id="t002")
             self.assertTrue(result["ok"], result)
             self.assertEqual(result["hypothesis"], "h001")
+
+
+class BridgeModelTests(unittest.IsolatedAsyncioTestCase):
+    async def test_decision_call_uses_tool_and_token_usage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="user_txt", goal_state={})
+            llm = FakeLLM([json.dumps({"call": {"name": "read_file", "arguments": {"path": "x"}}})])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            ctx = make_context(root)
+            decision = await model.decide(ctx)
+            self.assertEqual(decision.call.name, "read_file")
+            self.assertEqual(decision.call.arguments, {"path": "x"})
+            self.assertEqual(decision.tokens, 17)
+            self.assertIn("read_file", llm.messages[-1][1]["content"])
+
+    async def test_decision_plain_text_falls_back_to_done(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="user_txt", goal_state={})
+            llm = FakeLLM(["I am stuck."])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            decision = await model.decide(make_context(root))
+            self.assertTrue(decision.done)
+            self.assertIsNone(decision.call)
+
+    async def test_structured_hypothesis_is_written_to_real_store(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="user_txt", goal_state={})
+            Board(root / "board.jsonl").add("host", "target host", source="test")
+            payload = {
+                "call": {"name": "read_file", "arguments": {"path": "x"}},
+                "hypothesis": {
+                    "claim": "the form is consumed by a browser",
+                    "class": "consumer_verification",
+                    "basis": ["f001"], "consumer": "browser bot",
+                    "test_plan": "submit marker and wait for callback",
+                    "expected_channel": "http callback", "expected_match": "marker",
+                    "success_criteria": "callback observed", "kill_criteria": "no callback",
+                },
+            }
+            llm = FakeLLM([json.dumps(payload)])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            decision = await model.decide(make_context(root))
+            self.assertEqual(decision.call.name, "read_file")
+            self.assertIsNotNone(decision.hypothesis)
+            self.assertIn("h001", (root / "hypotheses.jsonl").read_text(encoding="utf-8"))
+            self.assertIn("browser bot", (root / "hypotheses.jsonl").read_text(encoding="utf-8"))
+
+    async def test_invalid_hypothesis_is_rejected_and_fed_back(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="user_txt", goal_state={})
+            llm = FakeLLM([json.dumps({"done": True, "answer": "x", "hypothesis": "plain text"}),
+                           json.dumps({"done": True, "answer": "x"})])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            first = await model.decide(make_context(root))
+            self.assertIsNone(first.hypothesis)
+            self.assertEqual(len(model.findings.graph.hypotheses.all()), 1)
+            self.assertNotIn("plain text", (root / "hypotheses.jsonl").read_text(encoding="utf-8"))
+            await model.decide(make_context(root))
+            self.assertIn("结构化 JSON", llm.messages[-1][1]["content"])
+
+
+class FakeLLM:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.messages = []
+
+    def chat(self, messages, **kwargs):
+        self.messages.append(messages)
+        content = self.replies.pop(0) if self.replies else "{}"
+        return SimpleNamespace(
+            message={"role": "assistant", "content": content},
+            usage=SimpleNamespace(total=17),
+            reasoning="",
+        )
+
+
+def make_context(root):
+    env = CapricornEnvironment(root)
+    snap = env.snapshot()
+    return SimpleNamespace(
+        worker="w1", role="researcher",
+        task=Task(id="t1", roles=frozenset({"researcher"})),
+        goal=SimpleNamespace(description="user flag"),
+        snapshot=snap,
+        tools=[SimpleNamespace(name="read_file", risk="read", parameters={"type": "object"},
+                               allowed_roles=frozenset({"researcher"}),
+                               capability="investigate")],
+        history=[], shared=[], token_limit=100,
+    )
 
 
 if __name__ == "__main__":

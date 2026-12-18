@@ -1,0 +1,235 @@
+"""Capricorn LLM adapter for the generic Fenliu runtime.
+
+The generic core asks one Model.decide(context) per worker step.  This adapter
+turns that call into a normal Capricorn agent prompt and returns one tool call
+or a done decision.  Hypotheses are accepted as structured JSON and fed into
+FindingBridge, so they land in the real hNNN store.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from collections.abc import Mapping
+from typing import Any
+
+from .core import ensure_core
+
+ensure_core()
+
+from engine.runtime import Decision, ToolCall  # noqa: E402
+
+from .findings import FindingBridge  # noqa: E402
+from .snapshot import build_capricorn_snapshot  # noqa: E402
+
+
+SYSTEM = """你是 Capricorn 的自主执行 agent，运行在一个通用多 Agent runtime 中。
+每次只做一个决定：调用一个工具，或者结束当前任务。不要编造工具输出。
+
+只返回一个 JSON 对象，不要用 Markdown 代码块，不要输出额外解释。
+
+工具调用：
+{"call": {"name": "工具名", "arguments": { ... }}}
+
+结束当前任务：
+{"done": true, "answer": "完成/失败原因"}
+
+如果本次要提出或更新一条猜想，可在同一 JSON 中加 "hypothesis" 字段：
+- 提出完整猜想（必须齐全）：
+  {"claim": "可证伪的断言", "class": "分类", "basis": ["f001"], "consumer": "谁/什么观察",
+   "test_plan": "有界验证动作", "expected_channel": "预期观察渠道",
+   "expected_match": "预期命中特征", "window_s": 0, "confidence": 0.5,
+   "success_criteria": "成功判据", "kill_criteria": "否证/停止条件"}
+- 更新已有猜想：
+  {"hypothesis_id": "h001", "status": "confirmed|rejected|inconclusive|running|dropped",
+   "evidence": ["f001"], "note": "依据或结论"}
+  猜想必须带 basis 事实；纯文本猜想会被拒绝。提出新猜想不要重复已有开放猜想。
+
+可选 "findings": [{"kind":"fact","key":"...","value":{...}}] 记录结构化发现。
+工具调用、done、hypothesis 三者可以同时出现；但只能有一个工具调用。
+"""
+
+
+def _extract_json(text: str) -> Any:
+    text = (text or "").strip()
+    if not text:
+        return None
+    text = re.sub(r"^\x60\x60\x60(?:json)?\s*", "", text, flags=re.I)
+    text = re.sub(r"\s*\x60\x60\x60$", "", text)
+    try:
+        return json.loads(text)
+    except Exception:
+        pass
+    start = text.find("{")
+    if start < 0:
+        return None
+    try:
+        value, _ = json.JSONDecoder().raw_decode(text[start:])
+        return value
+    except Exception:
+        return None
+
+
+def _tokens(reply: Any) -> int:
+    usage = getattr(reply, "usage", None)
+    if usage is None:
+        return 0
+    total = getattr(usage, "total", None)
+    if total is not None:
+        try:
+            return max(0, int(total))
+        except Exception:
+            pass
+    return max(0, int(getattr(usage, "prompt_tokens", 0) or 0)
+               + int(getattr(usage, "completion_tokens", 0) or 0))
+
+
+def _short(value: Any, limit: int = 1800) -> str:
+    if not isinstance(value, str):
+        try:
+            value = json.dumps(value, ensure_ascii=False)
+        except Exception:
+            value = str(value)
+    return value if len(value) <= limit else value[:limit] + "…"
+
+
+class CapricornModel:
+    """Generic runtime Model backed by Capricorn's OpenAI-compatible LLM."""
+
+    def __init__(self, llm, workdir, *, target: str = "", goal: str = "",
+                 tool_descriptions: Mapping[str, str] | None = None,
+                 max_observation_chars: int = 1800):
+        self.llm = llm
+        self.workdir = workdir
+        self.tool_descriptions = dict(tool_descriptions or {})
+        self.max_observation_chars = max_observation_chars
+        self.findings = FindingBridge(workdir, target=target, goal=goal)
+        self._feedback: dict[str, list[str]] = {}
+
+    def prompt(self, ctx) -> list[dict[str, str]]:
+        data = build_capricorn_snapshot(self.workdir)
+        state = data["state"]
+        evidence = data["evidence"]
+        facts = evidence.get("facts") or []
+        facts_text = "\n".join(
+            "- %s [%s] %s" % (f.get("id", "?"), f.get("kind", "?"), _short(f.get("content", ""), 320))
+            for f in facts[-80:]
+        ) or "(无事实)"
+        tools_text = []
+        for tool in getattr(ctx, "tools", []) or []:
+            desc = self.tool_descriptions.get(tool.name, "")
+            tools_text.append("- %s [%s] %s\n  parameters=%s" % (
+                tool.name, tool.risk, _short(desc, 300),
+                _short(getattr(tool, "parameters", {}), 500)))
+        shared_text = "\n".join(
+            "- %s %s: %s" % (getattr(f, "kind", "?"), getattr(f, "key", "?"),
+                              _short(getattr(f, "value", ""), 500))
+            for f in (getattr(ctx, "shared", []) or [])[-25:]
+        ) or "(无)"
+        history_text = "\n".join(
+            "- call=%s(%s) -> %s" % (
+                e.call.name, _short(e.call.arguments, 300),
+                _short(e.observation.value, self.max_observation_chars))
+            for e in (getattr(ctx, "history", []) or [])[-10:]
+        ) or "(无)"
+        errors = self._feedback.get(ctx.worker, [])
+        error_text = ("\n最近猜想/发现校验错误：\n- " + "\n- ".join(errors[-3:])) if errors else ""
+        context_text = f"""# 当前运行
+worker: {ctx.worker}    role: {ctx.role}
+task: {ctx.task.id}
+goal: {ctx.goal.description}
+token_limit: {ctx.token_limit}
+
+# 环境摘要
+target: {state.get('target', '')}
+goal: {state.get('goal', '')}
+finished: {state.get('finished')}
+goal_state: {_short(state.get('goal_state', {}), 1200)}
+
+# 共享事实（可用 id 做 basis/evidence）
+{facts_text}
+
+# 其他 worker 的发现
+{shared_text}
+
+# 本任务最近动作
+{history_text}
+
+# 可用工具
+{chr(10).join(tools_text) or '(无)'}
+
+{error_text}
+"""
+        return [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": context_text},
+        ]
+
+    async def decide(self, ctx) -> Decision:
+        messages = self.prompt(ctx)
+        reply = await asyncio.to_thread(self.llm.chat, messages)
+        tokens = _tokens(reply)
+        message = getattr(reply, "message", None) or {}
+        content = message.get("content") or ""
+
+        # The LLM client normally returns plain text here; if a compatible
+        # endpoint still emits tool_calls, accept the first one.
+        tool_calls = message.get("tool_calls") or []
+        if tool_calls:
+            fn = tool_calls[0].get("function") or {}
+            try:
+                args = json.loads(fn.get("arguments") or "{}")
+            except Exception:
+                args = {}
+            if not isinstance(args, dict):
+                args = {}
+            return Decision(tokens=tokens, call=ToolCall(name=str(fn.get("name") or ""), arguments=args))
+
+        data = _extract_json(str(content))
+        if not isinstance(data, dict):
+            # Same fallback as the old ReAct loop: a plain final answer ends
+            # this task; the worker can still pick another one.
+            return Decision(tokens=tokens, done=True)
+
+        hypothesis_text = self._prepare_hypothesis(ctx, data)
+        self._prepare_findings(ctx, data)
+
+        call = data.get("call") or data.get("tool") or data.get("tool_call")
+        if isinstance(call, dict):
+            name = str(call.get("name") or call.get("tool") or "")
+            args = call.get("arguments") or call.get("args") or data.get("arguments") or {}
+            if not isinstance(args, dict):
+                args = {}
+            if name:
+                return Decision(tokens=tokens,
+                                call=ToolCall(name=name, arguments=args),
+                                hypothesis=hypothesis_text)
+
+        answer = str(data.get("answer") or "")
+        if data.get("done") or answer:
+            return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
+        return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
+
+    def _prepare_hypothesis(self, ctx, data: dict[str, Any]) -> str | None:
+        raw = data.get("hypothesis")
+        if raw is None:
+            return None
+        text = raw if isinstance(raw, str) else json.dumps(raw, ensure_ascii=False)
+        result = self.findings.handle_decision_hypothesis(ctx.worker, raw)
+        if result.get("ok"):
+            self._feedback.pop(ctx.worker, None)
+            return text
+        self._remember_error(ctx.worker, str(result.get("error") or "猜想校验失败"))
+        return None
+
+    def _prepare_findings(self, ctx, data: dict[str, Any]) -> None:
+        findings = data.get("findings")
+        if not findings:
+            return
+        for result in self.findings.handle_many(findings, worker=ctx.worker, task_id=ctx.task.id):
+            if not result.get("ok"):
+                self._remember_error(ctx.worker, str(result.get("error") or "发现写入失败"))
+
+    def _remember_error(self, worker: str, error: str) -> None:
+        self._feedback.setdefault(worker, []).append(error)
+        self._feedback[worker] = self._feedback[worker][-5:]

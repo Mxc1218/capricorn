@@ -18,10 +18,15 @@
 | `snapshot.py` | `CapricornEnvironment.snapshot()`：把 run 目录转成通用 `Snapshot(state, evidence)` |
 | `goals.py` | `CapricornGoalEvaluator`：独立只读校验，检查 flag 格式、target 级别、证据事实；user flag 不能通过 root 目标 |
 | `tools.py` | 把现有的 `board_registry` 工具适配成通用 `Tool` 协议；researcher/executor/verifier 三类角色权限 |
+| `model.py` | `CapricornModel`：把我们的 LLM 包装成通用 `Model.decide(context)`；输出单步 JSON 决策，结构化猜想自动进 `FindingBridge` |
 | `findings.py` | `FindingBridge` / `HypothesisBridge`：把通用 Finding / Decision.hypothesis 映射成 Board 事实与完整 hNNN 猜想 |
 | `export.py` | 把通用 `RunResult` 导出到 Capricorn 的 `core_*` 文件 |
 
 ## 当前能力
+
+- `CapricornModel.decide(context)` 已能调用 Capricorn 的 LLM，生成单步工具调用 / done，并把 usage token 返回给 core；
+- 模型可以在同一 JSON 中附带完整结构化 `hypothesis`，自动写入 hNNN；不合法的猜想会被拒绝并让下一轮 prompt 带上错误反馈；
+- 支持 OpenAI 兼容端点的 tool_calls 回退；没有工具调用时按旧 ReAct 习惯视为结束当前 task；
 
 - 通用 Finding(hypothesis) 或结构化 JSON 会走 `ReasoningGraph` 的完整校验：basis 事实、consumer、test_plan、expected、success/kill、去重；
 - 支持猜想 `proposed → confirmed/rejected/...` 更新；
@@ -41,7 +46,7 @@ cd /mnt/e/dsh_workspace/agentlab
 /root/.venv_as/bin/python -m unittest tests.test_fenliu_bridge -v
 ```
 
-Phase A 的 15 项测试覆盖：
+Phase A 的 19 项测试覆盖：
 
 - snapshot 读取 / 空目录安全；
 - user fallback、root 目标被 user flag 挡住；
@@ -50,11 +55,12 @@ Phase A 的 15 项测试覆盖：
 - RunResult 独立导出；
 - 一个真实 AgentRuntime 闭环：工具写 `goal.json` → 环境重新快照 → GoalEvaluator 通过；
 - 完整猜想的 propose/去重/更新/证据，以及不完整字符串猜想的拒绝；
-- Finding fact 写入与已有 fact key 去重。
+- Finding fact 写入与已有 fact key 去重；
+- Model adapter 的 tool JSON、token usage、纯文本 fallback、自动猜想写入、非法猜想反馈。
 
 ## 下一步（按顺序）
 
-1. **Model 适配**：把 Capricorn 的 LLM/提示/单步决策包装成 core 的 `Model.decide(context)`；
+1. **Model 适配**：已做基础版（`CapricornModel`），后续补工具描述/提示词调优与真实端点测试；
 2. **动态任务源**：用 `TaskSource.discover(parent, findings)` 把新发现/猜想转成后续 Task；
 3. **完整事件映射**：把 core 事件与 `board/tasks/hypotheses/assets` 的双向写入补齐，保留事实 id / 意图 id / 猜想 id；
 4. **旧工具/图工具桥接**：包括 note、资产、意图认领、猜想、goal_declare_goal、preflight；
