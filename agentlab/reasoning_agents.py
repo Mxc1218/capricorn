@@ -603,6 +603,8 @@ def main(argv=None) -> int:
                     help="前次运行线索；每段 brief 里作为提示展示，并写入 hint.txt/run.json/result.json")
     ap.add_argument("--conjecture-burst", action="store_true",
                     help="猜想模式：每段会话每个 Agent 至少新提 2 条不同猜想（不设上限），鼓励从事实/证据继续衍生")
+    ap.add_argument("--wake-on-hypothesis", action="store_true",
+                    help="平等动态唤醒：开始时只启动 agent A；每出现一条新的未结猜想，就唤醒一个空闲的同侪 agent（B/C…，最多 --agents 个）。所有 agent 身份/prompt/权限相同、不绑定指定猜想；默认不启用")
     ap.add_argument("--work", required=True)
     ap.add_argument("--agents", type=int, default=3)
     ap.add_argument("--minutes", type=float, default=30.0)
@@ -641,7 +643,9 @@ def main(argv=None) -> int:
     reserve = max(0.0, min(a.reserve_seconds, a.minutes * 30.0))
     (work / "run.json").write_text(json.dumps({
         "started_at": t0, "status": "running", "mode": "reasoning-graph",
-        "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "agents": names,
+        "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst),
+        "agents": (["A"] if a.wake_on_hypothesis else names),
+        "max_agents": len(names),
         "budget": {"total_minutes": a.minutes, "session_seconds": a.session_seconds,
                    "stagger_seconds": a.stagger_seconds, "lease_ttl": a.lease_ttl,
                    "reserve_seconds": reserve},
@@ -658,15 +662,26 @@ def main(argv=None) -> int:
     pre_existing_traces = {p.name for p in (work / "traces").glob("*.jsonl")}
 
     threads = []
-    for idx, n in enumerate(names):
+    active_names = ["A"] if a.wake_on_hypothesis else list(names)
+    idle_names = list(names[1:]) if a.wake_on_hypothesis else []
+    known_hyp_ids = {h.id for h in graph.hypotheses.all()} if a.wake_on_hypothesis else set()
+
+    def launch(n, delay=0.0):
         th = threading.Thread(
             target=_peer_loop, name="peer-" + n, daemon=True,
             args=(n, names, graph, llm, work, a.target, a.goal, deadline, stop_event,
                   a.session_seconds, a.max_steps, stats, errors, lock,
-                  idx * a.stagger_seconds, reserve, a.hint, a.conjecture_burst,
+                  delay, reserve, a.hint, a.conjecture_burst,
                   spec, goal_state, goal_lock))
         th.start()
         threads.append(th)
+        return th
+
+    if a.wake_on_hypothesis:
+        launch("A", 0.0)
+    else:
+        for idx, n in enumerate(names):
+            launch(n, idx * a.stagger_seconds)
 
     flag = ""
     timed_out = False
@@ -681,6 +696,29 @@ def main(argv=None) -> int:
         if flag:
             stop_event.set()
             break
+        if a.wake_on_hypothesis:
+            # 每条新出现的未结猜想像一个分叉信号：唤醒一个空闲的同侪 agent（身份/权限完全相同，不绑定猜想）。
+            new_open = []
+            for hh in graph.hypotheses.all():
+                if hh.id in known_hyp_ids:
+                    continue
+                known_hyp_ids.add(hh.id)
+                if hh.status in ("proposed", "running", "inconclusive"):
+                    new_open.append(hh)
+            for hh in new_open:
+                if not idle_names:
+                    break
+                n = idle_names.pop(0)
+                launch(n, 0.0)
+                active_names.append(n)
+                try:
+                    with (work / "agent_wakeups.jsonl").open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps({"ts": time.time(), "agent": n,
+                                             "trigger_hypothesis": hh.id,
+                                             "proposed_by": getattr(hh, "proposed_by", ""),
+                                             "claim": _one_line(hh.claim, 160)}, ensure_ascii=False) + "\n")
+                except OSError:
+                    pass
         if not any(th.is_alive() for th in threads):
             break
         time.sleep(2)
@@ -737,7 +775,9 @@ def main(argv=None) -> int:
     _write_json(work / "run.json", {
         "started_at": t0, "ended_at": ended, "elapsed_s": elapsed,
         "finished": bool(flag), "reason": ("flag captured" if flag else "budget exhausted"),
-        "mode": "reasoning-graph", "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "agents": names,
+        "mode": "reasoning-graph", "agent_mode": ("wake-on-hypothesis" if a.wake_on_hypothesis else "fixed"),
+        "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst),
+        "agents": active_names, "max_agents": len(names),
         "facts": counts["facts"], "tasks": counts["intents"],
         "hypotheses": counts.get("hypotheses", 0),
         "open_hypotheses": counts.get("open_hypotheses", 0),
@@ -748,7 +788,9 @@ def main(argv=None) -> int:
     })
     result = {
         "architecture": "independent-reasoning-graph-agents",
-        "agents": names, "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "flag": flag,
+        "agents": active_names, "agent_mode": ("wake-on-hypothesis" if a.wake_on_hypothesis else "fixed"),
+        "max_agents": len(names), "agent_wakeups": str(work / "agent_wakeups.jsonl"),
+        "target": a.target, "goal": a.goal, "hint": a.hint, "conjecture_burst": bool(a.conjecture_burst), "flag": flag,
         "flag_kind": flag_kind, "decided_by": decided_by, "evidence_fact": evidence_fact,
         "goal_state": goal_record,
         "minutes": a.minutes, "elapsed_s": elapsed, "timed_out": timed_out,

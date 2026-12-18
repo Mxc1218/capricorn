@@ -88,6 +88,13 @@
 - **结果**：新测试 5/5 通过；旧 hypothesis 测试 10/10 通过；runner 已同步到 `/opt/capricorn`；当前运行中的 Moonraker r2 是旧 runner，不受新代码影响；下次新 run 会使用 agent 声明。服务端已重启，旧项目 API 的 goal_state 为空并继续走 fallback。
 - **提交**：0d0e013
 
+## 2026-12-18 平等动态唤醒：由新猜想唤醒同侪 agent（--wake-on-hypothesis）
+
+- **问题**：固定 3 个 agent 同时从空图出发，Jetty 出现明显重复探索（端口、首页、sshpass、SSH 登录各自重复）。用户希望一开始只跑一个 agent，由“出现新猜想=路径分叉”来唤醒更多 agent，但**三个 agent 必须完全平等**，不要 lead/helper 角色区分，也不要固定绑定猜想。
+- **方案**：runner 新增 `--wake-on-hypothesis`：只启动 agent A；主循环扫描新的未结猜想，每条新猜想唤醒一个空闲的 B/C…（不超过 `--agents`）；所有 agent 使用同一 prompt/工具/权限，不绑定猜想、不设 lead/helper；新 agent 自己读图并自主认领；记录 `agent_wakeups.jsonl`；result/run 写入 `agent_mode` / 实际 `agents` / `max_agents`；新增 `bench/run_moonraker_wake.sh`。默认模式保持固定 3 agent 作为对照。
+- **结果**：`reasoning_agents.py` py_compile 通过；既有目标校验测试 5/5、hypothesis 测试 10/10 通过；已同步到 `/opt/capricorn`；**尚未跑动态唤醒实验**（Moonraker 3000 仍 closed，需先恢复 VM）。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |

@@ -116,9 +116,9 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 **暂缓**：检索算法（现在是标签 + 二元组）、policy 误判、是否注入规划者，都等这条走通再说。
 
 
-## P7. 由猜想数量触发 helper 唤醒（已定方向，待实现，2026-12-18）
+## P7. 由猜想数量触发 agent 唤醒（平等版，已实现，待实验验证，2026-12-18）
 
-**背景**：Jetty 三 agent 重复探索；用户提出：一开始只跑 1 个 agent，当它提出猜想意味着路径出现分支，按“一次完整 session 里提出的猜想数量”决定是否唤醒 helper。
+**背景**：Jetty 三 agent 重复探索；用户提出：一开始只跑 1 个 agent，当它提出猜想意味着路径出现分支，按“一次完整 session 里提出的猜想数量”决定是否唤醒新 agent。**所有 agent 必须完全平等**：没有 lead/helper 之分，系统不给某 agent 绑定专属猜想。
 
 **统计**（traces 里的 `graph_propose_hypothesis`，reasoning-*-20261218）：
 
@@ -130,14 +130,15 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 | Insanity | 1（h004） | 3（h001,h002,h003） | 0 | C-s02 1（h005）；B-s03 1（h006） |
 | DB9 | 0 | 1（h001） | 0 | — |
 
-- 共 30 个 agent-session；10 个 session 提过猜想，共 14 条；只有 3 个 session 单次提出 ≥2 条（Jetty A-s01=2、Moonraker A-s01=2、Insanity B-s01=3）。
-- 用户定义：当前意图是主干，**提出 ≥1 条新猜想就有分叉**，所以阈值是 ≥1，不是 ≥2。
+- 共 30 个 agent-session；10 个 session 提过猜想，共 14 条；用户定义 **≥1 条新猜想即分叉**，所以阈值是 ≥1。
 
-**拟定规则**
+**实现（平等版，2026-12-18）**
 
-- lead 先跑；每个 session 新增 k 条未结猜想（k ≥ 1）就为每条猜想各唤醒 1 个 helper，lead 继续当前主干；并发上限 3，超出的排队；猜想结案/helper 收尾后释放槽位。
-- helper 绑定具体 `hNNN` 与 basis、scope、停止条件；不得重做基线侦察；helper 自己提出新猜想时按同一规则递归申请。
-- 若 lead 自己转去验证其中一条，则只需 k-1 个 helper（与上面 k 个方案的取舍待定；倾向 lead 留主干、k 个 helper）。
-- 时机：现有猜想多在 session 末尾才批量写入（Jetty A 约 653s、Moonraker A 约 707s），等 session 结束再唤醒会太晚；需 prompt 要求一出现分支立即 propose，或最迟在 session 边界唤醒 helper 跟进。
-
-**状态**：已定方向，未实现；待对比实验（Jetty/Moonraker 40m；指标：重复事实率、首 flag 时间、token、agent 数、root/user flag）。
+- `agentlab/reasoning_agents.py` 新增 `--wake-on-hypothesis`（默认关闭，固定 3 agent 作为对照）：
+  - 开始时只启动 A；主循环每 2s 检查新出现的未结猜想（proposed/running/inconclusive）；每出现一条新猜想就唤醒一个空闲的 B/C…，最多 `--agents` 个（默认 3）；
+  - 被唤醒的 agent 与 A 使用**完全相同**的 prompt、工具、权限和身份（都叫 agent A/B/C），**不绑定指定猜想、不设 lead/helper**；
+  - 新 agent 自己读共享图并自主认领未结/未认领的猜想或意图；去重仍依赖 `graph_claim_intent` 的认领/租约/一 agent 一 running 意图；
+  - 只有当空闲名额存在时才唤醒；名额用完（达到上限）后不再唤醒；新猜想来源可以是任意 agent；
+  - 记录 `agent_wakeups.jsonl`；result/run 写入 `agent_mode`、实际 `agents`、`max_agents`、`agent_wakeups`；启动脚本 `bench/run_moonraker_wake.sh`。
+- 状态：代码已完成，py_compile + 既有测试通过；**尚未跑对照实验**（Moonraker 3000 服务在上一轮 RCE 后仍 closed，需要先重启/还原 VM）。
+- 仍需验证：动态唤醒时机是否够早（现有猜想多在本轮末尾才 propose）；平等 agent 自主选题是否足够减少重复（需对照 Jetty/Moonraker 的重复事实率/时间/token）。
