@@ -13,8 +13,9 @@
   - 新增 `runner.py`：预跑、3 worker（当前 role=executor 对等）、动态队列、TaskSource、producer 空转续接、stream_events 观察、结果双写（旧 `run/result` + `core_*`）；
   - 新增 `tests/test_fenliu_runtime.py` 4 项：TaskSource、EventMapper、GoalTool、完整 fake-LLM 跑通 note → goal tool → success。
 - **结果**：全量测试 85 项通过；fake-LLM 完整闭环成功，生成 goal.json/result.json/core_run.json，旧任务台账含 t001。
-- **未做**：真实 LLM 烟测、五靶实测、researcher/verifier 角色默认运行、完整事实 produced_by 关联。
-- **提交**：待提交
+- **未做**：五靶实测、researcher/verifier 角色默认运行、完整事实 produced_by 关联。
+- **真实烟测（记录）**：在 Jetty 上用真实 LLM 启动新 runner，preflight 与真实工具调用/自动续接均已跑起来；但 45s nmap 超时后走 socket-fallback（34 端口），且整次尝试被外层 120s 时限截断，未完成，不纳入实验结论。
+- **提交**：837a533
 
 ## 2026-12-19 Fenliu 接入 Phase A3：Model 适配
 
