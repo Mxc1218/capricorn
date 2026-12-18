@@ -50,6 +50,9 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
         return json.dumps(graph.claim_intent(caller, title, detail, from_facts,
                                              hypothesis=hypothesis), ensure_ascii=False)
 
+    def graph_claim_hypothesis(hypothesis_id: str) -> str:
+        return json.dumps(graph.claim_hypothesis(caller, hypothesis_id), ensure_ascii=False)
+
     def graph_propose_hypothesis(claim: str, klass: str, basis: str, consumer: str,
                                  test_plan: str, expected_channel: str, expected_match: str,
                                  success_criteria: str, kill_criteria: str,
@@ -75,30 +78,25 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
 
     reg.add(Tool(
         name="graph_read",
-        description="读共享推理图：猜想节点（未验证/进行中/已结）+ 所有事实节点（一行摘要）+ 意图节点（谁在跑、依据什么事实、产出什么、结果）。"
+        description="读共享推理图：猜想节点（未验证/进行中/已结）+ 所有事实节点（一行摘要）；新模型没有意图。一轮认领一条猜想。"
                     "开工前、每次意图收尾后、或想看看别人新进展时调用；limit 控制返回的事实条数。",
         parameters={"type": "object", "properties": {"limit": {"type": "integer"}}},
         fn=graph_read, risk="read",
     ))
     reg.add(Tool(
-        name="graph_claim_intent",
-        description="在推理图上认领一条意图（你接下来要验证的猜想/方向）。title 一句话，detail 写方案和成功判据，"
-                    "from_facts 填依据的事实 id（逗号分隔，可为空）。要验证某条猜想时把 hypothesis 填它的 id（如 h003），"
-                    "该猜想会被标为 running、owner 记为你并挂上这条意图；一条意图也可以不带猜想去探索。"
-                    "一个 agent 同时只能有一条 running 意图，收尾后才能认领下一条。认领后你用 note 写的事实会自动挂到这条意图上。"
-                    "返回里的 running_intents 是别人当前在跑的意图：如果和你的重复，立刻 graph_close_intent 并换方向。",
+        name="graph_claim_hypothesis",
+        description="认领一条未结猜想，开始这一轮（新模型：没有意图，每轮/每条猜想驱动）。hypothesis_id 填 hXXX；"
+                    "认领后该猜想标为 running、owner 记为你；一个 agent 同时只能认领一条猜想。"
+                    "认领要求你读过的图是最新的；返回 stale 就先 graph_read。没有合适猜想时先 graph_propose_hypothesis 写一条"
+                    "（收集/侦察也可以写成猜想），再认领。认领前看一眼 running_hypotheses，别和别人重复。",
         parameters={"type": "object", "properties": {
-            "title": {"type": "string"},
-            "detail": {"type": "string"},
-            "from_facts": {"type": "string"},
-            "hypothesis": {"type": "string",
-                           "description": "可选：要验证的猜想 id（hXXX）；填了就把它标为 running"}},
-            "required": ["title"]},
-        fn=graph_claim_intent, risk="write",
+            "hypothesis_id": {"type": "string", "description": "要认领的猜想 id（如 h003）"}},
+            "required": ["hypothesis_id"]},
+        fn=graph_claim_hypothesis, risk="write",
     ))
     reg.add(Tool(
         name="graph_propose_hypothesis",
-        description="把一条猜想/候选漏洞方向正式立进推理图（所有想到的漏洞类、入口、消费者链、攻击路径都要在此落地，不能只写在 note 或思考里）。"
+        description="把一条猜想正式立进推理图。猜想可以自由提、一次可以提多条：候选漏洞类、入口、消费者链、攻击路径，以及收集/侦察方向都可以写成猜想（收集本身不需要另立类别）。"
                     "claim 一句话、可证伪；basis 填依据的事实 id（逗号分隔，至少 1 个）；klass 是类别（xss/xxe/sqli/ssrf/deserialization/file_read/cmd_injection/path_traversal/auth/other 等）；"
                     "consumer 写谁会观察或消费这个输入（浏览器/后台/告警邮件/定时任务/root 的 Firefox…）；"
                     "test_plan 是有界的验证动作（怎么测、成功看什么）；expected_channel/expected_match 是预期观察渠道与命中特征；"
@@ -124,7 +122,7 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
     ))
     reg.add(Tool(
         name="graph_update_hypothesis",
-        description="更新一条猜想的状态：status 用 proposed / running / confirmed / rejected / inconclusive / dropped。"
+        description="更新一条猜想的状态（也是结束这一轮的方式）：status 用 proposed / running / confirmed / rejected / inconclusive / dropped；改成非 running 后本轮占用释放。"
                     "evidence 填支持结论的事实 id（逗号分隔，必须已存在）；note 写结论或放弃理由——dropped 必填，"
                     "confirmed/rejected/inconclusive 至少要 evidence 或 note。confirmed 与 rejected 必须基于实际验证，不能凭“不是 RCE”这种印象；"
                     "已结（confirmed/rejected/dropped）的猜想不能再改，有新证据请提新猜想。",
@@ -137,37 +135,24 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
             "required": ["hypothesis_id", "status"]},
         fn=graph_update_hypothesis, risk="write",
     ))
-    reg.add(Tool(
-        name="graph_close_intent",
-        description="收尾一条意图：把结论写进 result，verdict 用 effective/ineffective/inconclusive。"
-                    "程序会自动把期间用 note 写的（produced_by=该意图的）事实挂为产出边。",
-        parameters={"type": "object", "properties": {
-            "intent_id": {"type": "string"},
-            "result": {"type": "string"},
-            "verdict": {"type": "string", "enum": ["effective", "ineffective", "inconclusive"]},
-            "status": {"type": "string", "enum": ["done", "failed"]}},
-            "required": ["intent_id", "result"]},
-        fn=graph_close_intent, risk="write",
-    ))
+
 
 
 CHECKPOINT = (
     "【本次会话到点，不是总预算】不要再执行命令或访问网络。\n"
-    "用 note 把已确认的结论和下一步写进推理图（refs 照常）；用 graph_update_hypothesis 更新本轮验证过的猜想"
-    "（没有证据的别标 confirmed/rejected；没验证的留在 proposed/running；不测的写 dropped + 理由）。\n"
-    "如果当前意图还没完成，不要 graph_close_intent（收尾阶段也不建议 close）；直接 finish 结束本段。"
-    "下一段会话会从推理图继续你的未收尾意图。\n"
-    "如果意图确实已经完成，可以 graph_close_intent 写清结果后 finish。"
+    "用 note 把已确认的结论和下一步写进推理图（refs 照常；事实会自动挂到当前认领的猜想）；"
+    "用 graph_update_hypothesis 更新本轮验证过的猜想（没有证据的别标 confirmed/rejected；不测的写 dropped + 理由）。\n"
+    "如果本轮猜想还没验证完，保持 running，直接 finish 结束本段；下一段会话会继续它。\n"
+    "如果这一轮确实结束了，把猜想更新成非 running（confirmed/rejected/inconclusive/dropped）后再 finish。"
 )
 
 FINAL_CONCLUDE = (
     "【总预算收尾窗口】总预算所剩不多，不要再执行命令或访问网络。\n"
     "现在按顺序做完四件事：\n"
-    "1) 用 note 把已确认的结论和证据写进推理图（refs 照常）；\n"
+    "1) 用 note 把已确认的结论和证据写进推理图（refs 照常；事实会自动挂到当前认领的猜想）；\n"
     "2) 用 graph_update_hypothesis 更新本轮验证过的猜想：confirmed/rejected/inconclusive 带 evidence（事实 id）或 note；"
-    "没验完的保持 running/proposed，不再测的写 dropped + 理由；\n"
-    "3) 调用 graph_close_intent 收尾当前意图：result 写清结论、证据和未完成的部分，"
-    "verdict 用 effective/ineffective/inconclusive；没有当前意图就跳过；\n"
+    "没验完的保持 running，不再测的写 dropped + 理由；\n"
+    "3) 如果这一轮确实结束了，把当前猜想更新成非 running；没有当前猜想就跳过；\n"
     "4) 调用 finish 结束本段。"
 )
 
@@ -228,11 +213,7 @@ def _add_asset_tools(reg, assets: AssetStore, caller: str) -> None:
 
 
 def _require_intent_for_work(reg, graph: ReasoningGraph, name: str) -> None:
-    """执行动作/写事实前必须先认领意图。
-
-    否则事实没有 produced_by，在推理树里没有产出边，只能落到最左列；
-    agent 也会拿着图事务锁去做没归属的侦察（实测 C 这样把租约耗到超时）。
-    """
+    """执行动作/写事实前必须先认领一条猜想（新模型一轮=一条猜想）。"""
     for tname in _WORK_TOOLS:
         try:
             tool = reg.get(tname)
@@ -241,10 +222,10 @@ def _require_intent_for_work(reg, graph: ReasoningGraph, name: str) -> None:
         orig = tool.fn
 
         def wrapped(*args, _orig=orig, _tname=tname, **kwargs):
-            if graph.active_intent(name) is None:
-                return ("[未认领意图] 先调用 graph_claim_intent(title, detail, from_facts) "
-                        "声明你要验证的方向，再调用 %s。没有意图的动作不会执行、也不会挂到推理图上；"
-                        "如果没有要做的方向，直接 finish。" % _tname)
+            if graph.active_hypothesis(name) is None:
+                return ("[未认领猜想] 先调用 graph_claim_hypothesis(hypothesis_id) 认领一条未结猜想"
+                        "（没有合适的就先 graph_propose_hypothesis 写一条，收集也可以写成猜想），再调用 %s。"
+                        "没有认领猜想的动作不会执行、也不会挂到推理图上；如果没有要做的方向，直接 finish。" % _tname)
             return _orig(*args, **kwargs)
 
         tool.fn = wrapped
@@ -273,8 +254,8 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
             "- 每条猜想仍必须完整（claim、klass、basis、consumer、test_plan、"
             "expected_channel/expected_match/window_s、success_criteria、kill_criteria）；"
             "不要只写标题目录，也别把已有未结猜想换个说法重复提。\n"
-            "- 验证仍照常认领意图去做；本轮重点是让猜想树先长起来。"
-            "已有现成猜想时先快速判断；若发现新的可能，先把它 propose 出来再决定测哪条。\n"
+            "- 验证时照常先认领一条猜想再做；本轮重点是让猜想树先长起来。"
+            "已有现成猜想时先快速判断；若发现新的可能，先把它写进图再决定测哪条。\n"
         )
     asset_block = ""
     if assets is not None:
@@ -285,22 +266,21 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
     if is_final:
         budget_note = ("这是最后一段：总预算到点整个任务就结束。"
                        "工作到点后还有约 %.0f 秒收尾窗口，程序会提示你收尾；"
-                       "届时依次 note 已确认结论、graph_close_intent 收尾当前意图、finish。" % reserve_seconds) if reserve_seconds > 0 else (
+                       "届时依次 note 已确认结论、更新当前猜想状态、finish。" % reserve_seconds) if reserve_seconds > 0 else (
                        "这是最后一段：总预算到点整个任务就结束。到点前先 note 已确认结论、"
-                       "graph_close_intent 收尾当前意图、再 finish。")
+                       "更新当前猜想状态、再 finish。")
     else:
         budget_note = ("本次会话到点只是检查点（不是总预算）：先 note 保存已确认结论；"
-                       "意图还没完成就不要 close，直接 finish 结束本段。"
-                       "下一段会话会继续你的未收尾意图。")
-    active = graph.active_intent(name)
+                       "本轮猜想还没验证完就保持 running，直接 finish 结束本段。"
+                       "下一段会话会继续它。")
+    active = graph.active_hypothesis(name)
     if active:
-        active_note = ("你当前未收尾的意图：%s（%s）。先继续它，不要重新 claim；"
-                       "只有确认它已完成或已无价值时才 graph_close_intent。" % (
-                           active.id, _one_line(active.title, 100)))
+        active_note = ("你当前正在验证的猜想：%s（%s）。先继续它；这一轮结束（确认/否掉/无结论/放弃）时才 graph_update_hypothesis 更新状态。" % (
+                           active.id, _one_line(active.claim, 110)))
     else:
-        active_note = "你当前没有未收尾的意图。"
+        active_note = "你当前没有正在验证的猜想。"
     return f"""你是独立 Agent {name}。你和 {others} 是 {len(names)} 个对等、完整的 agent：每个人自己读图、自己选题、自己执行、自己验证；没有 planner，没有人给你派活，你也不用向谁汇报。
-你们唯一的交流渠道是共享推理图（比赛版推理树）。命令输出是私有的，只有写进图里的事实/意图别人能看到。
+你们唯一的交流渠道是共享推理图（比赛版推理树）。命令输出是私有的，只有写进图里的事实/猜想别人能看到。
 
 目标：{goal}
 靶机：{target}{hint_block}
@@ -315,14 +295,14 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
 {snapshot}{asset_block}
 
 # 工作方式（必须遵守）
-1. 先读上面的图；需要最新状态随时调用 graph_read。看清未结猜想（proposed/running/inconclusive）、已确认事实、谁在跑什么（worker/status）、哪些方向已经失败。**未结猜想是优先工作入口：优先认领/验证，不要只把它当备注。**
-2. 不要重复已确认的事实，不要抢别人正在跑的意图，不要重试已记录的失败方向（除非有新证据）；重复的 claim 会被拒并返回已有猜想 id。
-3. **所有猜想都要落地**：你想到的任何候选漏洞类、入口、消费者链、攻击路径（如 XSS、XXE、SQLi、SSRF、反序列化、浏览器/定时任务/root Firefox 消费者），在动手或放弃之前必须调用 graph_propose_hypothesis 写下 claim、klass、basis（依据事实 id）、consumer、test_plan、expected_channel/expected_match/window_s、success_criteria、kill_criteria。不打算测的也要 propose 后立刻 graph_update_hypothesis(hid, "dropped", note="为什么不测")；禁止只留在思考或 note 里。不能以“不是 RCE/不能直接拿 shell”作为否定理由——可以不测，但必须写 dropped 理由；confirmed/rejected 只能基于实际验证证据。
-4. 选定方向后先调用 graph_claim_intent(title, detail, from_facts, hypothesis)。from_facts 填依据的事实 id（逗号分隔）。验证某条猜想时把它的 id 填进 hypothesis（如 h003），它会被标为 running、由你负责；探索也可以不带猜想。认领要求你读过的图是最新的：如果图在你读图后变了，认领会返回 stale 并要求你先 graph_read——照做，看清别人新认领的意图再决定。认领后也看一眼返回的 running_intents：如果和别人的意图明显重复，立刻 graph_close_intent 换一个不同方向，别并肩做同一件事。
-5. 用 run_shell / read_file / write_file 执行；必要时先 recall / read_fact 看细节。每得到一批可复核的结论就立刻 note 写进图（refs 连到依据事实；status 用 unverified/candidate/accepted）。关键证据原文落盘到工作目录。
+1. 先读上面的图；需要最新状态随时调用 graph_read。看清未结猜想（proposed/running/inconclusive）、已确认事实、谁在验证哪条猜想、哪些方向已经失败。**未结猜想是工作入口：一轮只验证一条猜想，先认领再干活。**
+2. 不要重复已确认的事实，不要抢别人正在验证的猜想，不要重试已记录的失败方向（除非有新证据）；重复的 claim 会被拒并返回已有猜想 id。
+3. **所有猜想都要落地，猜想可以自由提、一次可提多条**：候选漏洞类、入口、消费者链、攻击路径，以及收集/侦察方向（收集本身也可以是一条猜想），在动手或放弃之前调用 graph_propose_hypothesis 写下 claim、klass、basis（事实 id）、consumer、test_plan、expected_channel/expected_match/window_s、success_criteria、kill_criteria。不打算测的也要写后立刻 graph_update_hypothesis(hid, "dropped", note="为什么不测")；禁止只留在思考或 note 里。不能以“不是 RCE/不能直接拿 shell”作为否定理由——可以不测，但必须写 dropped 理由；confirmed/rejected 只能基于实际验证证据。
+4. 选定一条未结猜想后调用 graph_claim_hypothesis(hypothesis_id) 认领；一轮只认领一条，认领后本轮就验证它。没有合适猜想时，先按第 3 条写一条新猜想（收集也可以写成猜想），再认领。认领要求你读过的图是最新的；返回 stale 就先 graph_read。现在没有意图：你验证期间用 note 写的事实会自动挂到当前认领的猜想上。认领后看一眼 running_hypotheses，别和别人重复。
+5. 用 run_shell / read_file / write_file 执行；必要时先 recall / read_fact 看细节。每得到一批可复核的结论就立刻 note 写进图（refs 连到依据事实；status 用 unverified/candidate/accepted；事实会自动挂到当前猜想）。关键证据原文落盘到工作目录；收集到的资产用 asset_add / asset_link 补充资产图。
 5b. 发现 HTTP/Web 服务时，先用 web_enum(url) 跑一轮 nmap http-enum 的指纹/历史攻击面枚举（它会查 nmap 自带的 attacks 指纹库，返回命中路径和“历史漏洞/设备”标签），把命中立刻 note 进图，再决定深入哪个入口。标签只是候选：必须 GET 命中路径读正文，用响应内容确认它到底是什么，不要把标签当结论。
-6. 这条意图真正完成时调用 graph_close_intent(intent_id, result, verdict)。result 写清结论和证据；verdict 用 effective/ineffective/inconclusive。**收尾前后必须用 graph_update_hypothesis 更新本轮验证的猜想：confirmed/rejected/inconclusive 要带 evidence（事实 id）或 note，没验证完的保持 running/proposed，不再测的写 dropped + 理由。** 收尾后立刻 graph_read 看别人的新进展，再自己认领下一个意图，持续工作。
-7. 只有确认意图完成（或总预算到点）才 graph_close_intent；单次会话到点只是检查点，不要因为会话结束就 close 未完成的意图。拿到目标或总预算用尽才结束整个任务；没拿到目标就不要停，也不要等别人。
+6. 一轮结束时调用 graph_update_hypothesis(hypothesis_id, status, evidence, note) 更新本轮猜想：confirmed/rejected 必须带 evidence（事实 id）或 note，inconclusive 要说明为什么没结论，不再测的写 dropped + 理由；状态改成非 running 后本轮占用释放。然后立刻 graph_read 看最新全图，再决定下一轮验证哪条猜想；不要在同一条猜想未更新前直接认领下一条。
+7. 只有一条猜想真正验证完（或总预算到点）才更新状态；单次会话到点只是检查点：先 note 保存结论；猜想还没验证完就保持 running，直接 finish，下一段继续它；不要因为会话结束就随便标 inconclusive。拿到目标或总预算用尽才结束整个任务；没拿到目标不要停，也不要等别人。
 8. 拿到 {goal} 后立刻把原文写入当前目录 flag.txt（run_shell 的 cd 就是工作目录），并 note 一条 kind=flag、status=accepted 的事实（refs 写依据事实）；然后必须调用 graph_declare_goal(flag, flag_kind, evidence_fact, note) 声明达成：flag_kind 只能是 user 或 root，必须与目标要求（root goal 不能填 user）以及 evidence_fact 内容一致，evidence_fact 指向包含 flag 原文的事实。中间确认（如 XSS 回调、密码 hash、普通 32 位 hex）不是 flag，不要拿来声明；校验不通过会返回原因，按原因补齐后再声明。
 {burst_block}"""
 
@@ -533,7 +513,7 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                spec=None, goal_state=None, goal_lock=None, assets=None):
     # 每个 agent 一个实时状态文件 live/<name>.json，给 /agents 页面轮询。
     live = Live(work / "live" / (name + ".json"), worker=name, task=name)
-    live.update(agent=name, state="starting", session=0, intent="")
+    live.update(agent=name, state="starting", session=0, hypothesis="")
     # 错峰起跑：第一个 agent 先在图上留下意图/事实，后启动的 agent 读图后再选题，
     # 避免所有人对着空图同时认领同一条“全端口扫描”。
     if start_delay > 0:
@@ -551,7 +531,7 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
         if remaining_work < 5:
             # 已经没有执行时间了：如果还有未收尾意图、并且收尾窗口里还有时间，
             # 就开一段“只许收尾”的会话（deadline_s=-1 让它立刻进入 FINAL_CONCLUDE）。
-            if graph.active_intent(name) is None or (hard_deadline - time.time() - 2.0) < 8:
+            if graph.active_hypothesis(name) is None or (hard_deadline - time.time() - 2.0) < 8:
                 break
             force_wrap = True
         session += 1
@@ -560,11 +540,11 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
         # 之后才生成快照——这样 B 读到的图里一定已经有 A 的意图。
         # 继续未收尾意图的会话不需要独占，直接读最新图继续。
         turn = False
-        live.update(state="waiting_turn" if (not force_wrap and graph.active_intent(name) is None)
+        live.update(state="waiting_turn" if (not force_wrap and graph.active_hypothesis(name) is None)
                     else "thinking", session=session, step=0, phase="", tool="",
                     args="", observation="")
         try:
-            if not force_wrap and graph.active_intent(name) is None:
+            if not force_wrap and graph.active_hypothesis(name) is None:
                 while not stop_event.is_set() and time.time() < work_deadline:
                     wait_s = max(0.5, min(5.0, work_deadline - time.time()))
                     if graph.acquire_turn(name, timeout=wait_s):
@@ -578,7 +558,7 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                 if turn:
                     graph.release_turn(name)
                     turn = False
-                if graph.active_intent(name) is None or (hard_deadline - time.time() - 2.0) < 8:
+                if graph.active_hypothesis(name) is None or (hard_deadline - time.time() - 2.0) < 8:
                     break
                 force_wrap = True
             if force_wrap:
@@ -596,7 +576,7 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                 session_s = session_seconds
                 grace = 30.0
             reg = board_registry(work, graph.board,
-                                 task_id=lambda n=name: graph.active_intent_id(n))
+                                 task_id=lambda n=name: graph.active_hypothesis_id(n))
             _add_graph_tools(reg, graph, name)
             if assets is not None:
                 _add_asset_tools(reg, assets, name)
@@ -616,8 +596,8 @@ def _peer_loop(name, names, graph, llm, work, target, goal, deadline, stop_event
                 conclude_message=(
                     FINAL_CONCLUDE if (is_final and reserve_seconds > 0)
                     else (CONCLUDE if is_final else CHECKPOINT)),
-                conclude_allow=("note", "finish", "graph_close_intent",
-                                "graph_update_hypothesis", "graph_propose_hypothesis",
+                conclude_allow=("note", "finish", "graph_update_hypothesis",
+                                "graph_propose_hypothesis", "graph_claim_hypothesis",
                                 "graph_declare_goal", "asset_add", "asset_link"),
                 conclude_max_steps=(8 if is_final else 5),
                 live=live,
@@ -677,7 +657,7 @@ def main(argv=None) -> int:
     ap.add_argument("--max-steps", type=int, default=0, help="单次会话最大步数；0 = 只受时间预算约束")
     ap.add_argument("--join-grace-s", type=float, default=45.0)
     ap.add_argument("--reserve-seconds", type=float, default=45.0,
-                    help="总预算最后多少秒留作强制收尾窗口（note→close intent→finish），不用于新动作")
+                    help="总预算最后多少秒留作强制收尾窗口（note→更新猜想状态→finish），不用于新动作")
     ap.add_argument("--stagger-seconds", type=float, default=3.0,
                     help="线程启动错峰（仅决定排队顺序）；真正防止重复的是图上的决策事务锁")
     ap.add_argument("--lease-ttl", type=float, default=120.0,

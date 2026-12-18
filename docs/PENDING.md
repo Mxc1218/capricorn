@@ -161,7 +161,7 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 - 另外：Nyx/DB9 的 flag 仍是 `system_fallback` 检测（没有走 `graph_declare_goal` agent 声明）；动态唤醒本身按预期工作。
 
 
-## P8. 系统预跑基础收集 + 资产图（第一阶段已实现，意图暂留，2026-12-18）
+## P8. 系统预跑基础收集 + 资产图 + 去意图（已实现两阶段，2026-12-18）
 
 **用户决定**：系统先跑一轮基础信息收集，生成资产图，然后交给 agent；agent 也可以继续收集。资产图单独一个页签。收集本身可以是一条普通猜想，不另立“收集类”。
 
@@ -173,4 +173,10 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 - 前端：新增独立页签/页面 `/assetgraph`（`viz/capricorn-assets.html`）；推理图导航加“资产图”；API `/api/assets?project=...`；显示主机→服务→入口层级、其它资产、关系和预跑状态。
 - 测试：`tests/test_assets.py`（3 项，资产去重/关系/快照/nmap 解析）通过；既有目标校验 5/5、hypothesis 10/10 通过；预跑实测 DB9：14.6s，3 端口/1 Web，5 资产/4 关系，5 事实；资产页 headless 渲染正常。
 
-**尚未做（第二阶段）**：去掉意图，改成每轮一条猜想驱动（事实改挂猜想/轮次；无独立“收集类”）；待第一阶段验证后再做。
+**第二阶段（2026-12-18 已实现）：去掉意图，改成每轮一条猜想驱动**
+
+- agent 端不再有意图：去掉 `graph_claim_intent` / `graph_close_intent` 工具；新增 `graph_claim_hypothesis(hid)`，一轮认领一条未结猜想（标 running、owner=agent）；改状态为非 running 即释放本轮。
+- 事实的 `produced_by` 改为当前认领的猜想 id（hNNN），前端直接挂到猜想下；新 run 的 tasks 为空，不再画意图节点；旧 run 有 tasks 仍兼容展示。
+- 猜想可以自由提、一次提多条；收集/侦察也写成普通猜想，不单独立类；提示词、CHECKPOINT/FINAL_CONCLUDE 全部改为猜想轮次表述。
+- 工作工具门禁从“必须有未收尾意图”改为“必须认领了猜想”；预算最终仍保留 running 的猜想，不自动改写结论。
+- 验证：新增 `tests/test_hypothesis_rounds.py` 2 项通过；total asset 3 + goal 5 + hypothesis 10 + round 2 = 20 项通过。短测 Nyx：46s 拿 user flag，5 facts/3 hyps/0 tasks，唤醒 B/C，事实 f005 produced_by=h002；树页 10 节点/0 意图节点，资产图页正常。

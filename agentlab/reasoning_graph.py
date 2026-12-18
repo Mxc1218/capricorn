@@ -131,11 +131,10 @@ class ReasoningGraph:
         lines.append("## 事实节点（共 %d 条）" % len(facts))
         lines.append(self.board.render(limit=fact_limit) if facts else "(空)")
         tasks = self.store.all()
-        lines.append("")
-        lines.append("## 意图节点（共 %d 条；worker 表示谁在跑）" % len(tasks))
-        if not tasks:
-            lines.append("(空)")
-        else:
+        # 2026-12-18：新 run 已去掉意图；旧 run/归档仍有 tasks，兼容展示。
+        if tasks:
+            lines.append("")
+            lines.append("## 意图节点（旧数据，共 %d 条；worker 表示谁在跑）" % len(tasks))
             for t in tasks[-task_limit:]:
                 src = (" ←" + ",".join(t.from_facts)) if t.from_facts else ""
                 out = (" →" + ",".join(t.produced)) if t.produced else ""
@@ -144,6 +143,67 @@ class ReasoningGraph:
                     t.id, t.status, t.worker or "-", src, out,
                     _one_line(t.title, 100), res))
         return "\n".join(lines)
+
+    def active_hypothesis(self, agent: str):
+        """当前 agent 正在验证的猜想（本轮）。新模型一轮只认领一条猜想。"""
+        for h in self.hypotheses.all():
+            if h.status == "running" and h.owner == agent:
+                return h
+        return None
+
+    def active_hypothesis_id(self, agent: str) -> str:
+        h = self.active_hypothesis(agent)
+        return h.id if h else ""
+
+    def claim_hypothesis(self, agent: str, hypothesis_id: str) -> dict:
+        """认领一条未结猜想，开始本轮；该猜想标 running、owner=agent。"""
+        hid = str(hypothesis_id or "").strip()
+        if not hid:
+            return {"ok": False, "error": "hypothesis_id 不能为空"}
+        with self._lock:
+            h = self.hypotheses.get(hid)
+            if not h:
+                return {"ok": False, "error": "没有这条猜想: " + hid,
+                        "known": [x.id for x in self.hypotheses.all()][-10:]}
+            if h.status in ("confirmed", "rejected", "dropped"):
+                return {"ok": False,
+                        "error": "猜想 %s 已是 %s（已结），不再认领；有新方向请写新猜想。" % (
+                            h.id, h.status),
+                        "hypothesis": h.id, "status": h.status}
+            active = self.active_hypothesis(agent)
+            if active and active.id != h.id:
+                return {"ok": False,
+                        "error": "你还有正在验证的猜想 %s；先把它更新为 confirmed/rejected/inconclusive/dropped 再开始下一轮"
+                                 % active.id,
+                        "active_hypothesis": active.id}
+            if h.status == "running" and h.owner and h.owner != agent:
+                return {"ok": False,
+                        "error": "猜想 %s 正由 %s 验证，不要重复认领。" % (h.id, h.owner),
+                        "hypothesis": h.id, "owner": h.owner}
+            current = self.revision()
+            if self._seen.get(agent) != current:
+                return {"ok": False, "stale": True,
+                        "error": "推理图在你上次读图之后有更新。先 graph_read 看最新图，确认不和别人重复再认领。",
+                        "running_hypotheses": [{"id": x.id, "owner": x.owner,
+                                                "claim": _one_line(x.claim, 80)}
+                                               for x in self.hypotheses.all()
+                                               if x.status == "running"]}
+            h.status = "running"
+            h.owner = agent
+            h.updated = time.time()
+            try:
+                self.hypotheses.update(h)
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+            # 认领写进图 = 决策完成，放行下一个等锁的 agent。
+            self.release_turn(agent)
+            self._seen[agent] = self.revision()
+            return {"ok": True, "hypothesis": h.id, "status": h.status,
+                    "claim": _one_line(h.claim, 160),
+                    "running_hypotheses": [{"id": x.id, "owner": x.owner,
+                                            "claim": _one_line(x.claim, 80)}
+                                           for x in self.hypotheses.all()
+                                           if x.status == "running" and x.owner != agent]}
 
     def active_intent(self, agent: str):
         for t in self.store.all():
