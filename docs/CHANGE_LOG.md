@@ -172,7 +172,7 @@
 - **问题**：用户希望把五台机器（Nyx / Jetty / Moonraker / Insanity / DB9）按照最新推理树画成古墓地图，用于直观看到入口、机关门、钥匙、待查分支和主墓室。
 - **方案**：新增 `viz/capricorn-tombs.html`，五个 tab；数据人工归纳自 `reasoning-*-20261219-branch` 的 facts / intents / hypotheses / result（房间上保留事实 id、意图 id、猜想 id）；图中实线=已确认通道、虚线=待查猜想、锁=需要钥匙、❌=死路、绿色=已进入、蓝色=目标；点击房间显示详情和依据。后端只加 `/tombs` 路由；推理图导航加“墓室地图”入口。
 - **结果**：headless 核对五个地图正常渲染：Nyx 5 个房间、Jetty 8、Moonraker 8、Insanity 10、DB9 8；页面无 JS/加载错误；推理图导航出现入口；打开 `/tombs`。
-- **提交**：待提交
+- **提交**：ded8124
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
