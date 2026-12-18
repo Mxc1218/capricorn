@@ -44,16 +44,11 @@ class ReasoningHypothesisTest(unittest.TestCase):
         self.assertIn("f999", r2["error"])
         self.assertEqual(self.graph.hypotheses.all(), [])
 
-    def test_propose_allows_light_branch_without_plan(self):
-        # 猜想 = 暂时没精力验证的分支；只写 claim+basis 也能留下。
-        self.graph.read_snapshot("A")
-        r = self.graph.propose_hypothesis("A", "可能存在未发现的隐藏入口", basis=self.f1.id)
-        self.assertTrue(r["ok"], r)
-        h = self.graph.hypotheses.get(r["hypothesis"])
-        self.assertTrue(h.draft)
-        self.assertEqual(h.status, "proposed")
-        self.assertEqual(h.basis, [self.f1.id])
-        self.assertEqual(self.graph.hypotheses.all(), [h])
+    def test_propose_requires_fields(self):
+        r = self.propose(consumer="")
+        self.assertFalse(r["ok"])
+        self.assertIn("consumer", r["error"])
+        self.assertEqual(self.graph.hypotheses.all(), [])
 
     def test_propose_records_and_shows_in_snapshot(self):
         r = self.propose()

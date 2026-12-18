@@ -67,8 +67,6 @@ class Hypothesis:
     result: str = ""
     created: float = 0.0
     updated: float = 0.0
-    # 2026-12-19：轻量分支——想到但暂时没精力验证时，可以只填 claim/basis；待细化计划以后再补。
-    draft: bool = False
 
     def validate(self) -> list[str]:
         errors: list[str] = []
@@ -80,10 +78,6 @@ class Hypothesis:
             errors.append("class is required")
         if not self.claim:
             errors.append("claim is required")
-        if self.status not in VALID_STATUS:
-            errors.append("bad status: %s" % self.status)
-        if self.draft:
-            return errors
         if not self.action:
             errors.append("action is required")
         if not self.consumer:
@@ -93,6 +87,8 @@ class Hypothesis:
             errors.append("success_criteria is required")
         if not self.kill_criteria:
             errors.append("kill_criteria is required")
+        if self.status not in VALID_STATUS:
+            errors.append("bad status: %s" % self.status)
         return errors
 
     def score(self, covered_consumers: set[str] | None = None,
