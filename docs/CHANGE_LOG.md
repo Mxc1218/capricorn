@@ -13,7 +13,7 @@
   - `export.py`：RunResult 导出到独立 `core_*` 文件。
 - **结果**：新增 11 项 bridge 测试全部通过；包括工具权限、note finding、GoalEvaluator，以及一个真实 AgentRuntime 闭环（write_file 写 goal.json → 重新快照 → 目标通过）。旧 runner 和旧 result 文件未被改动。
 - **未做**：Model/LLM 适配、动态 TaskSource、完整事件映射、Graph/资产/goal 工具桥接、运行器开关、五靶实验；详见 `docs/FENLIU_BRIDGE.md`。
-- **提交**：待提交
+- **提交**：765a86c
 
 ## 2026-12-18 本次 Capricorn 改动（详细补记，提交 b5c64fc）
 
