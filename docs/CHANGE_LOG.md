@@ -11,7 +11,7 @@
   - EventMapper 在任务无 produced 且无 result 时写入“步骤结束，但无事实产出（仅观察/读取）”；
   - 仍保留 TaskSource 基于真实 fact/hypothesis finding 生成分支任务的逻辑。
 - **结果**：87 项测试通过；后续需要重跑实验验证空任务比例。
-- **提交**：待提交
+- **提交**：a3b4282
 
 ## 2026-12-19 修复新 runtime 推理图挤成一列
 
