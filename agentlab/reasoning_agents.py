@@ -50,9 +50,10 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
         return json.dumps(graph.claim_intent(caller, title, detail, from_facts,
                                              hypothesis=hypothesis), ensure_ascii=False)
 
-    def graph_propose_hypothesis(claim: str, klass: str, basis: str, consumer: str,
-                                 test_plan: str, expected_channel: str, expected_match: str,
-                                 success_criteria: str, kill_criteria: str,
+    def graph_propose_hypothesis(claim: str, basis: str, klass: str = "other",
+                                 consumer: str = "", test_plan: str = "",
+                                 expected_channel: str = "", expected_match: str = "",
+                                 success_criteria: str = "", kill_criteria: str = "",
                                  window_s: int = 0, confidence: float = 0.5,
                                  preconditions: str = "") -> str:
         return json.dumps(graph.propose_hypothesis(
@@ -82,11 +83,13 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
     ))
     reg.add(Tool(
         name="graph_claim_intent",
-        description="在推理图上认领一条意图（你接下来要验证的猜想/方向）。title 一句话，detail 写方案和成功判据，"
-                    "from_facts 填依据的事实 id（逗号分隔，可为空）。要验证某条猜想时把 hypothesis 填它的 id（如 h003），"
-                    "该猜想会被标为 running、owner 记为你并挂上这条意图；一条意图也可以不带猜想去探索。"
-                    "一个 agent 同时只能有一条 running 意图，收尾后才能认领下一条。认领后你用 note 写的事实会自动挂到这条意图上。"
-                    "返回里的 running_intents 是别人当前在跑的意图：如果和你的重复，立刻 graph_close_intent 并换方向。",
+        description="在推理图上认领当前这一小步意图。title 一句话、detail 写这一小步的方案和成功判据；"
+                    "**意图要小：一个意图只做一件可在少量工具内完成的具体事（一次有界验证、一次读取、一次扫描、一次登录尝试等），"
+                    "不要把“侦察→利用→验证”整条链塞进一个意图；做完/失败/无新信息就 graph_close_intent，下一步重新认领。**"
+                    "from_facts 填依据的事实 id；要验证某条猜想时把 hypothesis 填它的 id（如 h003），该猜想会被标为 running；"
+                    "一条意图也可以不带猜想去探索。一个 agent 同时只能有一条 running 意图。"
+                    "认领后你用 note 写的事实会自动挂到这条意图上。返回里的 running_intents 是别人当前在跑的意图："
+                    "如果和你的重复，立刻 graph_close_intent 并换方向。",
         parameters={"type": "object", "properties": {
             "title": {"type": "string"},
             "detail": {"type": "string"},
@@ -98,28 +101,25 @@ def _add_graph_tools(reg, graph: ReasoningGraph, caller: str) -> None:
     ))
     reg.add(Tool(
         name="graph_propose_hypothesis",
-        description="把一条猜想/候选漏洞方向正式立进推理图（所有想到的漏洞类、入口、消费者链、攻击路径都要在此落地，不能只写在 note 或思考里）。"
-                    "claim 一句话、可证伪；basis 填依据的事实 id（逗号分隔，至少 1 个）；klass 是类别（xss/xxe/sqli/ssrf/deserialization/file_read/cmd_injection/path_traversal/auth/other 等）；"
-                    "consumer 写谁会观察或消费这个输入（浏览器/后台/告警邮件/定时任务/root 的 Firefox…）；"
-                    "test_plan 是有界的验证动作（怎么测、成功看什么）；expected_channel/expected_match 是预期观察渠道与命中特征；"
-                    "window_s 是延迟观察窗口秒数（例如等定时消费者）；success_criteria 与 kill_criteria 分号分隔。"
-                    "不打算测的猜想也要先 propose，然后立刻 graph_update_hypothesis(hid, 'dropped', note='理由')。"
-                    "重复 claim 会返回已有猜想 id。",
+        description="把一条猜想留在推理图上。猜想是你在当前路径上想到、但暂时没精力验证的可能分支："
+                    "只填 claim（一句话说明分支）和 basis（依据的事实 id，至少 1 个）就能留下；klass、consumer、test_plan、"
+                    "expected_channel/expected_match/window_s、success_criteria、kill_criteria 都是可选，等真要验证时再补"
+                    "（现在只写已知部分即可）。可以一次提多条，不要只留在思考或 note 里；重复 claim 会返回已有猜想 id。"
+                    "不打算测的分支可以留着，或写 note 后标 dropped + 理由。",
         parameters={"type": "object", "properties": {
-            "claim": {"type": "string"},
-            "klass": {"type": "string", "description": "漏洞类别，如 xss/xxe/sqli/ssrf/consumer_chain/other"},
+            "claim": {"type": "string", "description": "一句话说明这个可能分支"},
             "basis": {"type": "string", "description": "依据的事实 id，逗号分隔（至少 1 个）"},
-            "consumer": {"type": "string", "description": "谁会读取/渲染/消费这个输入"},
-            "test_plan": {"type": "string", "description": "有界验证动作（怎么测）"},
-            "expected_channel": {"type": "string", "description": "预期观察渠道，如 http_callback / email_echo / response_diff / file_content / timing"},
-            "expected_match": {"type": "string", "description": "预期命中特征"},
-            "window_s": {"type": "integer", "description": "延迟观察窗口（秒），0=同步"},
-            "confidence": {"type": "number", "description": "0..1，默认 0.5"},
-            "success_criteria": {"type": "string"},
-            "kill_criteria": {"type": "string", "description": "否证/停止条件，分号分隔"},
+            "klass": {"type": "string", "description": "可选，类别如 xss/xxe/sqli/ssrf/deserialization/auth/collection/other"},
+            "consumer": {"type": "string", "description": "可选，谁会读取/渲染/消费这个输入"},
+            "test_plan": {"type": "string", "description": "可选，以后大概怎么验证"},
+            "expected_channel": {"type": "string", "description": "可选，预期观察渠道"},
+            "expected_match": {"type": "string", "description": "可选，预期命中特征"},
+            "window_s": {"type": "integer", "description": "可选，延迟观察窗口（秒）"},
+            "confidence": {"type": "number", "description": "可选，0..1，默认 0.5"},
+            "success_criteria": {"type": "string", "description": "可选，成功判据"},
+            "kill_criteria": {"type": "string", "description": "可选，否证/停止条件"},
             "preconditions": {"type": "string", "description": "可选，逗号分隔"}},
-            "required": ["claim", "klass", "basis", "consumer", "test_plan",
-                         "expected_channel", "expected_match", "success_criteria", "kill_criteria"]},
+            "required": ["claim", "basis"]},
         fn=graph_propose_hypothesis, risk="write",
     ))
     reg.add(Tool(
@@ -270,9 +270,8 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
             "- 先广后深：从现有事实、别人写的证据事实、已有猜想继续衍生新的子猜想；"
             "不同的 consumer（浏览器/后台/告警邮件/定时任务/root Firefox…）、不同的利用路径、"
             "不同的漏洞类别都算不同猜想。\n"
-            "- 每条猜想仍必须完整（claim、klass、basis、consumer、test_plan、"
-            "expected_channel/expected_match/window_s、success_criteria、kill_criteria）；"
-            "不要只写标题目录，也别把已有未结猜想换个说法重复提。\n"
+            "- 每条猜想至少写 claim + basis（依据事实 id）；klass、consumer、test_plan、预期观察、成功/失败判据可选，"
+            "以后要验证再补；不要只写标题目录，也别把已有未结猜想换个说法重复提。\n"
             "- 验证仍照常认领意图去做；本轮重点是让猜想树先长起来。"
             "已有现成猜想时先快速判断；若发现新的可能，先把它 propose 出来再决定测哪条。\n"
         )
@@ -315,13 +314,13 @@ def _brief(name: str, names: list[str], graph: ReasoningGraph,
 {snapshot}{asset_block}
 
 # 工作方式（必须遵守）
-1. 先读上面的图；需要最新状态随时调用 graph_read。看清未结猜想（proposed/running/inconclusive）、已确认事实、谁在跑什么（worker/status）、哪些方向已经失败。**未结猜想是优先工作入口：优先认领/验证，不要只把它当备注。**
+1. 先读上面的图；需要最新状态随时调用 graph_read。看清未结猜想（proposed/running/inconclusive）、已确认事实、谁在跑什么（worker/status）、哪些方向已经失败。**未结猜想是留在路上的可能分支：有精力或合适时才认领验证；先把当前意图做完，不要被所有未结猜想牵着走。**
 2. 不要重复已确认的事实，不要抢别人正在跑的意图，不要重试已记录的失败方向（除非有新证据）；重复的 claim 会被拒并返回已有猜想 id。
-3. **所有猜想都要落地**：你想到的任何候选漏洞类、入口、消费者链、攻击路径（如 XSS、XXE、SQLi、SSRF、反序列化、浏览器/定时任务/root Firefox 消费者），在动手或放弃之前必须调用 graph_propose_hypothesis 写下 claim、klass、basis（依据事实 id）、consumer、test_plan、expected_channel/expected_match/window_s、success_criteria、kill_criteria。不打算测的也要 propose 后立刻 graph_update_hypothesis(hid, "dropped", note="为什么不测")；禁止只留在思考或 note 里。不能以“不是 RCE/不能直接拿 shell”作为否定理由——可以不测，但必须写 dropped 理由；confirmed/rejected 只能基于实际验证证据。
-4. 选定方向后先调用 graph_claim_intent(title, detail, from_facts, hypothesis)。from_facts 填依据的事实 id（逗号分隔）。验证某条猜想时把它的 id 填进 hypothesis（如 h003），它会被标为 running、由你负责；探索也可以不带猜想。认领要求你读过的图是最新的：如果图在你读图后变了，认领会返回 stale 并要求你先 graph_read——照做，看清别人新认领的意图再决定。认领后也看一眼返回的 running_intents：如果和别人的意图明显重复，立刻 graph_close_intent 换一个不同方向，别并肩做同一件事。
+3. **猜想是留在路上的分支**：你当前路径上想到一个可能分支、但现在不打算/没精力验证时，调用 graph_propose_hypothesis 把它留下：**claim（一句话说明分支）+ basis（依据的事实 id，至少 1 个）必填**；klass、consumer、test_plan、预期观察、成功/失败判据都是可选，等真要验证时再补。可以一次提多条；不要只留在思考或 note 里。分支可以先留在 proposed，不必马上测；明确不测的可写 dropped + 理由；confirmed/rejected 只能基于实际验证证据（不能以“不是 RCE/不能直接拿 shell”作为否定理由）。
+4. 意图是“当前这一小步”：选定后调用 graph_claim_intent(title, detail, from_facts, hypothesis)。**一个意图只做一件小而具体的事（一次有界验证、一次读取、一次扫描、一次登录尝试等），不要把“侦察→利用→验证”整条链塞进一个意图；这一小步完成/失败/无新信息就 graph_close_intent，下一步重新认领。** from_facts 填依据的事实 id；验证某条猜想时把它的 id 填进 hypothesis（如 h003），它会被标为 running；探索可以不带猜想。认领要求你读过的图是最新的；返回 stale 就先 graph_read。认领后看一眼 running_intents：如果和别人的意图重复，立刻 graph_close_intent 换方向，别并肩做同一件事。
 5. 用 run_shell / read_file / write_file 执行；必要时先 recall / read_fact 看细节。每得到一批可复核的结论就立刻 note 写进图（refs 连到依据事实；status 用 unverified/candidate/accepted）。关键证据原文落盘到工作目录。
 5b. 发现 HTTP/Web 服务时，先用 web_enum(url) 跑一轮 nmap http-enum 的指纹/历史攻击面枚举（它会查 nmap 自带的 attacks 指纹库，返回命中路径和“历史漏洞/设备”标签），把命中立刻 note 进图，再决定深入哪个入口。标签只是候选：必须 GET 命中路径读正文，用响应内容确认它到底是什么，不要把标签当结论。
-6. 这条意图真正完成时调用 graph_close_intent(intent_id, result, verdict)。result 写清结论和证据；verdict 用 effective/ineffective/inconclusive。**收尾前后必须用 graph_update_hypothesis 更新本轮验证的猜想：confirmed/rejected/inconclusive 要带 evidence（事实 id）或 note，没验证完的保持 running/proposed，不再测的写 dropped + 理由。** 收尾后立刻 graph_read 看别人的新进展，再自己认领下一个意图，持续工作。
+6. 这一小步意图完成时立刻调用 graph_close_intent(intent_id, result, verdict)，不要把它拖成大意图。result 写清结论和证据；verdict 用 effective/ineffective/inconclusive。**收尾前后用 graph_update_hypothesis 更新本轮验证的猜想：confirmed/rejected/inconclusive 要带 evidence（事实 id）或 note，没验证完的保持 running/proposed，不再测的写 dropped + 理由。** 收尾后立刻 graph_read 看别人新进展，再认领下一小步意图。
 7. 只有确认意图完成（或总预算到点）才 graph_close_intent；单次会话到点只是检查点，不要因为会话结束就 close 未完成的意图。拿到目标或总预算用尽才结束整个任务；没拿到目标就不要停，也不要等别人。
 8. 拿到 {goal} 后立刻把原文写入当前目录 flag.txt（run_shell 的 cd 就是工作目录），并 note 一条 kind=flag、status=accepted 的事实（refs 写依据事实）；然后必须调用 graph_declare_goal(flag, flag_kind, evidence_fact, note) 声明达成：flag_kind 只能是 user 或 root，必须与目标要求（root goal 不能填 user）以及 evidence_fact 内容一致，evidence_fact 指向包含 flag 原文的事实。中间确认（如 XSS 回调、密码 hash、普通 32 位 hex）不是 flag，不要拿来声明；校验不通过会返回原因，按原因补齐后再声明。
 {burst_block}"""

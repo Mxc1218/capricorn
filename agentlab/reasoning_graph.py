@@ -197,21 +197,6 @@ class ReasoningGraph:
         expected_channel = str(expected_channel or "").strip()
         expected_match = str(expected_match or "").strip()
         success_criteria = str(success_criteria or "").strip()
-        missing = []
-        if not consumer:
-            missing.append("consumer（谁/什么会观察这个输入）")
-        if not test_plan:
-            missing.append("test_plan（有界的验证动作）")
-        if not expected_channel:
-            missing.append("expected_channel（预期观察渠道）")
-        if not expected_match:
-            missing.append("expected_match（预期命中特征）")
-        if not success_criteria:
-            missing.append("success_criteria（成功判据）")
-        if not kill_criteria:
-            missing.append("kill_criteria（否证/停止条件）")
-        if missing:
-            return {"ok": False, "error": "猜想不完整，缺: " + "；".join(missing)}
         with self._lock:
             known = {f.id for f in self.board.all()}
             bad = [x for x in basis if x not in known]
@@ -227,6 +212,7 @@ class ReasoningGraph:
                             "error": "已有同题猜想 %s（%s）。不要重复 propose；直接认领/更新它，或换一个不同 claim。"
                                      % (h.id, h.status),
                             "existing": h.id, "existing_status": h.status}
+            draft = bool(not (consumer and test_plan and expected_channel and expected_match and success_criteria and kill_criteria))
             h = Hypothesis(
                 id=self.hypotheses.next_id(),
                 target=str(target or self.target or ""),
@@ -248,6 +234,7 @@ class ReasoningGraph:
                 owner="",
                 tasks=[],
                 result="",
+                draft=draft,
             )
             errors = h.validate()
             if errors:
