@@ -17,12 +17,20 @@
 | `core.py` | 从 vendor wheel 加载 core，固定 0.4.0 |
 | `snapshot.py` | `CapricornEnvironment.snapshot()`：把 run 目录转成通用 `Snapshot(state, evidence)` |
 | `goals.py` | `CapricornGoalEvaluator`：独立只读校验，检查 flag 格式、target 级别、证据事实；user flag 不能通过 root 目标 |
-| `tools.py` | 把现有的 `board_registry` 工具适配成通用 `Tool` 协议；researcher/executor/verifier 三类角色权限 |
+| `tools.py` | 把现有的 `board_registry` 工具适配成通用 `Tool` 协议；researcher/executor/verifier 三类角色权限；新增 `graph_declare_goal` 桥接工具 |
+| `tasks.py` | `CapricornTaskSource`：把新发现/猜想映射成动态 Task，保留旧 `tNNN` 台账；必要时生成续接任务 |
+| `events.py` | `EventMapper`：把核心事件投影回旧 `tasks.jsonl` 的时间/worker/status/result |
+| `runner.py` | 新 `python -m agentlab.fenliu.runner`：预跑 + 3 worker + 动态任务 + goal tool + 兼容结果输出 |
 | `model.py` | `CapricornModel`：把我们的 LLM 包装成通用 `Model.decide(context)`；输出单步 JSON 决策，结构化猜想自动进 `FindingBridge` |
 | `findings.py` | `FindingBridge` / `HypothesisBridge`：把通用 Finding / Decision.hypothesis 映射成 Board 事实与完整 hNNN 猜想 |
 | `export.py` | 把通用 `RunResult` 导出到 Capricorn 的 `core_*` 文件 |
 
 ## 当前能力
+
+- 新 runner 已能使用真实 LLM、真实工具、预跑、动态任务队列和动态 TaskSource；
+- `graph_declare_goal` 把 flag 级别/证据校验封装成工具，通过后写 `goal.json`；
+- `EventMapper` 把 core 的 claim/release/action/failure 事件映射回旧任务台账；
+- 运行结束写旧 `run.json/result.json` 与 `core_run.json/core_events.jsonl`；
 
 - `CapricornModel.decide(context)` 已能调用 Capricorn 的 LLM，生成单步工具调用 / done，并把 usage token 返回给 core；
 - 模型可以在同一 JSON 中附带完整结构化 `hypothesis`，自动写入 hNNN；不合法的猜想会被拒绝并让下一轮 prompt 带上错误反馈；
@@ -46,7 +54,7 @@ cd /mnt/e/dsh_workspace/agentlab
 /root/.venv_as/bin/python -m unittest tests.test_fenliu_bridge -v
 ```
 
-Phase A 的 19 项测试覆盖：
+Phase A/B 的 85 项测试覆盖：
 
 - snapshot 读取 / 空目录安全；
 - user fallback、root 目标被 user flag 挡住；
@@ -60,12 +68,11 @@ Phase A 的 19 项测试覆盖：
 
 ## 下一步（按顺序）
 
-1. **Model 适配**：已做基础版（`CapricornModel`），后续补工具描述/提示词调优与真实端点测试；
-2. **动态任务源**：用 `TaskSource.discover(parent, findings)` 把新发现/猜想转成后续 Task；
-3. **完整事件映射**：把 core 事件与 `board/tasks/hypotheses/assets` 的双向写入补齐，保留事实 id / 意图 id / 猜想 id；
-4. **旧工具/图工具桥接**：包括 note、资产、意图认领、猜想、goal_declare_goal、preflight；
-5. **运行器开关**：保留旧 runner，增加选择新 runtime 的入口；先 Nyx 小烟测，再五靶；
-6. **实时前端**：接入 `stream_events`，保持现有推理图/墓室地图数据格式。
+1. **真实 LLM / Nyx 烟测**：用新 runner 在 Nyx 上短跑，检查模型是否按 JSON 协议调用真实工具和 goal tool；
+2. **五靶兼容性**：看现有推理图/墓室地图是否直接读取新数据；
+3. **事件映射补全**：facts 的 produced_by 关联、hypothesis 状态更新、assets finding、time 口径；
+4. **角色专业化**：目前 runner 用 3 个 executor 对等 worker；researcher/verifier 策略已有，但还没接入默认运行；
+5. **旧 runner 保留**：等新 runner 稳定后，再加 `--engine` 开关或统一 launcher。
 
 ## 未做 / 风险
 

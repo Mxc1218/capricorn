@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import threading
 from collections.abc import Mapping
 from typing import Any
 
@@ -47,6 +48,10 @@ SYSTEM = """你是 Capricorn 的自主执行 agent，运行在一个通用多 Ag
 
 可选 "findings": [{"kind":"fact","key":"...","value":{...}}] 记录结构化发现。
 工具调用、done、hypothesis 三者可以同时出现；但只能有一个工具调用。
+
+拿到目标 flag 后：把原文写入 flag.txt，用 note 记一条 kind=flag、status=accepted 的事实，
+然后调用 graph_declare_goal(flag, flag_kind, evidence_fact, note, declared_by=worker)。
+root 目标绝不能用 user flag 声明；没有 flag 时不要调用。
 """
 
 
@@ -105,6 +110,10 @@ class CapricornModel:
         self.max_observation_chars = max_observation_chars
         self.findings = FindingBridge(workdir, target=target, goal=goal)
         self._feedback: dict[str, list[str]] = {}
+        self._usage_lock = threading.Lock()
+        self.usage = {"calls": 0, "input": 0, "output": 0,
+                      "cached_input": 0, "reasoning_output": 0,
+                      "max_input_per_call": 0}
 
     def prompt(self, ctx) -> list[dict[str, str]]:
         data = build_capricorn_snapshot(self.workdir)
@@ -134,9 +143,13 @@ class CapricornModel:
         ) or "(无)"
         errors = self._feedback.get(ctx.worker, [])
         error_text = ("\n最近猜想/发现校验错误：\n- " + "\n- ".join(errors[-3:])) if errors else ""
+        task_payload = getattr(ctx.task, "payload", {}) or {}
         context_text = f"""# 当前运行
 worker: {ctx.worker}    role: {ctx.role}
-task: {ctx.task.id}
+task: {ctx.task.id}  {task_payload.get('title', '')}
+task_detail: {_short(task_payload.get('detail', ''), 1200)}
+task_from_facts: {_short(task_payload.get('from_facts', []), 400)}
+task_hypothesis: {task_payload.get('hypothesis', '')}
 goal: {ctx.goal.description}
 token_limit: {ctx.token_limit}
 
@@ -169,6 +182,7 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         messages = self.prompt(ctx)
         reply = await asyncio.to_thread(self.llm.chat, messages)
         tokens = _tokens(reply)
+        self._record_usage(reply)
         message = getattr(reply, "message", None) or {}
         content = message.get("content") or ""
 
@@ -218,9 +232,27 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         result = self.findings.handle_decision_hypothesis(ctx.worker, raw)
         if result.get("ok"):
             self._feedback.pop(ctx.worker, None)
+            if isinstance(raw, dict) and result.get("hypothesis"):
+                enriched = dict(raw)
+                enriched["hypothesis_id"] = result["hypothesis"]
+                return json.dumps(enriched, ensure_ascii=False)
             return text
         self._remember_error(ctx.worker, str(result.get("error") or "猜想校验失败"))
         return None
+
+    def _record_usage(self, reply) -> None:
+        usage = getattr(reply, "usage", None)
+        if usage is None:
+            return
+        with self._usage_lock:
+            self.usage["calls"] += 1
+            self.usage["input"] += int(getattr(usage, "prompt_tokens", 0) or 0)
+            self.usage["output"] += int(getattr(usage, "completion_tokens", 0) or 0)
+            self.usage["cached_input"] += int(getattr(usage, "cached_tokens", 0) or 0)
+            self.usage["reasoning_output"] += int(getattr(usage, "reasoning_tokens", 0) or 0)
+            self.usage["max_input_per_call"] = max(
+                self.usage["max_input_per_call"],
+                int(getattr(usage, "prompt_tokens", 0) or 0))
 
     def _prepare_findings(self, ctx, data: dict[str, Any]) -> None:
         findings = data.get("findings")

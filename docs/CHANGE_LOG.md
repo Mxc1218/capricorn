@@ -3,6 +3,19 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 Fenliu 接入 Phase B：动态任务、事件映射、goal tool、runner
+
+- **问题**：需要从“桥接组件”走到“能跑完整 run”，包括动态分支、旧数据兼容、目标声明工具和新运行器。
+- **方案**：
+  - 新增 `tasks.py`：`CapricornTaskSource` 用旧 `TaskStore` 生成 tNNN，把 hypothesis finding 映射成验证任务，把 fact finding 映射成续接任务；
+  - 新增 `events.py`：`EventMapper` 将 claim/release/action/failure 事件投影回旧 tasks 时间/状态/result；
+  - `tools.py` 新增 `graph_declare_goal` 桥接工具，直接复用 `_validate_goal_claim` 并写 `goal.json`；
+  - 新增 `runner.py`：预跑、3 worker（当前 role=executor 对等）、动态队列、TaskSource、producer 空转续接、stream_events 观察、结果双写（旧 `run/result` + `core_*`）；
+  - 新增 `tests/test_fenliu_runtime.py` 4 项：TaskSource、EventMapper、GoalTool、完整 fake-LLM 跑通 note → goal tool → success。
+- **结果**：全量测试 85 项通过；fake-LLM 完整闭环成功，生成 goal.json/result.json/core_run.json，旧任务台账含 t001。
+- **未做**：真实 LLM 烟测、五靶实测、researcher/verifier 角色默认运行、完整事实 produced_by 关联。
+- **提交**：待提交
+
 ## 2026-12-19 Fenliu 接入 Phase A3：Model 适配
 
 - **问题**：core 需要外部模型实现 `Model.decide(context)`；猜想要从模型真正落到 hNNN。

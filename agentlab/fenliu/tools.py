@@ -6,7 +6,9 @@ Capricorn tools are expected to be replaced/extended as the bridge grows.
 from __future__ import annotations
 
 import asyncio
+import json
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +56,99 @@ class CapricornToolAdapter:
         return Observation(value=value, findings=findings)
 
 
+class CapricornFunctionTool:
+    """Small adapter for bridge tools with arguments but no worker object."""
+
+    def __init__(self, name: str, description: str, parameters: dict, fn, *, risk: str = "write"):
+        self.name = name
+        self.description = description
+        self.parameters = parameters
+        self.risk = risk
+        self.allowed_roles = frozenset(ROLES)
+        self.capability = (Capability.INVESTIGATE.value if risk == "read"
+                           else Capability.EXECUTE.value)
+        self._fn = fn
+
+    async def execute(self, arguments: dict[str, Any]) -> Observation:
+        value = await asyncio.to_thread(self._fn, dict(arguments))
+        return Observation(value=value)
+
+
+def _goal_tool(workdir: Path):
+    def declare(arguments: dict[str, Any]) -> str:
+        from agentlab.goal import GoalSpec
+        from agentlab.reasoning_graph import ReasoningGraph
+        from agentlab.reasoning_agents import _validate_goal_claim
+
+        flag = str(arguments.get("flag") or "").strip()
+        flag_kind = str(arguments.get("flag_kind") or "").strip().lower()
+        evidence_fact = str(arguments.get("evidence_fact") or "").strip()
+        note = str(arguments.get("note") or "")
+        declared_by = str(arguments.get("declared_by") or "agent")
+        spec = GoalSpec.load(workdir)
+        goal_text = spec.text
+        try:
+            run = json.loads((workdir / "run.json").read_text(encoding="utf-8"))
+            if isinstance(run.get("goal"), str):
+                goal_text = str(run.get("goal"))
+        except Exception:
+            pass
+        graph = ReasoningGraph(workdir)
+        ok, reason, info = _validate_goal_claim(spec, goal_text, graph, flag,
+                                                flag_kind, evidence_fact)
+        now = time.time()
+        rec = {"ok": bool(ok), "reason": reason, "flag": flag,
+               "flag_kind": flag_kind, "evidence_fact": evidence_fact,
+               "declared_by": declared_by, "note": note, "ts": now}
+        try:
+            with (workdir / "goal_claims.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+        if ok:
+            goal_path = workdir / "goal.json"
+            current = {}
+            try:
+                current = json.loads(goal_path.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+            if current.get("achieved"):
+                return json.dumps({"ok": False, "reason": "已有其他 agent 完成目标声明"},
+                                  ensure_ascii=False)
+            record = {
+                "achieved": True, "flag": info.get("flag", flag),
+                "flag_kind": info.get("flag_kind", flag_kind),
+                "goal_kind": spec.kind,
+                "expected_flag_kind": info.get("expected_flag_kind", ""),
+                "evidence_fact": info.get("evidence_fact", evidence_fact),
+                "decided_by": "agent", "declared_by": declared_by,
+                "note": note, "ts": now,
+            }
+            goal_path.write_text(json.dumps(record, ensure_ascii=False, indent=2),
+                                 encoding="utf-8")
+            (workdir / "goal_declared.json").write_text(
+                json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+            return json.dumps({"ok": True, **record}, ensure_ascii=False)
+        return json.dumps(rec, ensure_ascii=False)
+
+    return CapricornFunctionTool(
+        "graph_declare_goal",
+        "声明目标已达成。flag 填原文；flag_kind 只能是 user 或 root，必须与目标要求和 "
+        "evidence_fact 内容一致；evidence_fact 填包含该 flag 原文的事实 id。"
+        "拿到 flag 后：先把原文写入 flag.txt，note 一条 kind=flag、status=accepted 的事实，"
+        "再调用本工具（declared_by 填自己的 worker 名）。格式/级别/证据不通过会被拒绝并返回原因。",
+        {"type": "object", "properties": {
+            "flag": {"type": "string"},
+            "flag_kind": {"type": "string", "enum": ["user", "root"]},
+            "evidence_fact": {"type": "string", "description": "包含 flag 原文的事实 id，如 f022"},
+            "note": {"type": "string"},
+            "declared_by": {"type": "string", "description": "声明者 worker 名，如 A"},
+        }, "required": ["flag", "flag_kind", "evidence_fact"]},
+        declare,
+        risk="write",
+    )
+
+
 def build_capricorn_tools(workdir: Path | str):
     """Return (tools, policies) for the generic AgentRuntime."""
     workdir = Path(workdir)
@@ -65,6 +160,7 @@ def build_capricorn_tools(workdir: Path | str):
             continue
         risk = "read" if item.risk == "read" else "write"
         tools.append(CapricornToolAdapter(item, risk))
+    tools.append(_goal_tool(workdir))
 
     read_names = frozenset(t.name for t in tools if t.risk == "read")
     all_names = frozenset(t.name for t in tools)
