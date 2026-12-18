@@ -114,6 +114,15 @@ class EventMapperTests(unittest.TestCase):
             self.assertEqual(failed.status, "failed")
             self.assertIn("tool failed", failed.result)
 
+            task3 = store.add("produce", "detail")
+            mapper.feed(SimpleNamespace(kind="claim", worker="C", task=task3.id,
+                                        seconds=7.0, key=task3.id, value=True))
+            mapper.feed(SimpleNamespace(kind="fact", worker="C", task=task3.id,
+                                        seconds=7.5, key="f009", value={"kind": "note"}))
+            mapper.feed(SimpleNamespace(kind="release", worker="C", task=task3.id,
+                                        seconds=8.0, key=task3.id, value=False))
+            self.assertEqual(store.get(task3.id).produced, ["f009"])
+
 
 class GoalToolTests(unittest.IsolatedAsyncioTestCase):
     async def test_declare_goal_writes_goal_state_only_with_valid_evidence(self):

@@ -91,3 +91,18 @@ Phase A/B 的 85 项测试覆盖：
 - 首次真实试跑暴露了 Jetty t001 的 `adapter_error`（工具收到 schema 之外的参数，底层函数 TypeError）；已修复：工具适配器按 schema 的 properties 过滤多余参数，并把完整异常写入私有 `bridge_errors.log`（通用 core 仍只记录异常类型）；
 - runner 改为每个 worker 一个初始任务，producer 在任意 worker 空闲时续接，避免只有一个 worker 在跑；
 - 其余四靶仍在 40 分钟实验中；完整结果待结束后记录。
+
+
+## 20261219-5 五靶结果（40 分钟）
+
+| 靶机 | 结果 | 时间 | facts | intents | hyps | calls | input tokens |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Nyx | user flag 达成（agent 声明） | 95.5s | 6 | 10 | 4 | 36 | 158,906 |
+| Jetty | 超时，无 flag | 2400s | 9 | 95 | 9 | 355 | 2,149,508 |
+| Moonraker | 超时，无 flag | 2400s | 17 | 35 | 13 | 152 | 1,026,646 |
+| Insanity | 超时，无 flag | 2400s | 12 | 107 | 23 | 419 | 3,143,634 |
+| DB9 | 超时，无 flag | 2400s | 12 | 100 | 14 | 318 | 2,227,993 |
+
+合计：intents 347、hyps 63、facts 56、calls 1,280、input 8,706,687、output 1,474,149。
+
+对比 20261219-branch 旧 runner：正确目标成功都只有 Nyx（旧 Jetty 是 user flag 被 system_fallback 当成 root，不能算 root 成功）；新 runner 多出 4x intents、3.7x hyps，但 agent facts 从 97 降到 27（总数 126→56，preflight 都是 29 条），大量猜想停在 proposed，说明接入后的任务拆分和猜想生成还偏多、收敛/验证不足。token input 明显降低（约 -74%），输出和 reasoning 更高，Nyx 用时从 36s 变为 95.5s。

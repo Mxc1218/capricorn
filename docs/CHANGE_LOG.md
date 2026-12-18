@@ -3,6 +3,14 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 Fenliu 五靶 20261219-5 完成
+
+- **结果**：Nyx 95.5s 拿到 user flag；Jetty/Moonraker/Insanity/DB9 均 2400s 超时未拿到目标。新 runner 目标成功与旧 runner 按正确级别统计一致（都只有 Nyx），没有复现旧 Jetty 的 user→root 误判。
+- **对比**：intents 347 vs 63、hyps 63 vs 17、facts 56 vs 126、calls 1280 vs 1341、input 8.7M vs 34.0M；新 runtime 任务/猜想更多、token 输入更少，但大量猜想未验证，收敛不足。
+- **过程**：真实跑期间修复了工具多余参数 TypeError、提示词不写 note/不提猜想、token_overrun、模型 invalid_arguments 四个接入问题；每个修复均已记录并提交。
+- **附**：EventMapper 增加从 fact/evidence 事件回填 Task.produced；新增测试。
+- **提交**：待提交
+
 ## 2026-12-19 模型工具参数预校验与五靶 20261219-5
 
 - **问题**：20261219-4 中 DB9 因 `invalid_arguments` 提前结束；core 在工具 schema 校验失败时会直接让 worker 失败（不返回可修正的观察），三个 worker 最终都失败后整轮结束。

@@ -24,6 +24,7 @@ class EventMapper:
         self._current: dict[str, str] = {}
         self._last_answer: dict[str, str] = {}
         self._failed: set[str] = set()
+        self._produced_by_event: dict[str, list[str]] = {}
 
     def _abs(self, seconds: float) -> float:
         return self.started_at + max(0.0, float(seconds or 0.0))
@@ -57,8 +58,16 @@ class EventMapper:
                 if task.id not in self._failed:
                     task.status = "done"
                 task.result = task.result or self._last_answer.get(task.id, "")
-                task.produced = self._produced(task.id)
+                task.produced = list(dict.fromkeys(
+                    self._produced(task.id) + self._produced_by_event.get(task.id, [])))
                 self.store.update(task)
+            return
+        if kind in ("fact", "evidence"):
+            key = str(getattr(event, "key", "") or "")
+            if task_id and key.startswith("f"):
+                produced = self._produced_by_event.setdefault(task_id, [])
+                if key not in produced:
+                    produced.append(key)
             return
         if kind == "action":
             value = getattr(event, "value", None)
@@ -84,7 +93,8 @@ class EventMapper:
                     task.result = str(value.get("reason") or value.get("type") or task.result or "")
                 else:
                     task.result = str(value or task.result or "")
-                task.produced = self._produced(task.id)
+                task.produced = list(dict.fromkeys(
+                    self._produced(task.id) + self._produced_by_event.get(task.id, [])))
                 self.store.update(task)
             return
         if kind == "observation":
@@ -115,7 +125,8 @@ class EventMapper:
             task.ended_at = end
             task.status = "done" if reason == "passed" else "failed"
             task.result = task.result or ("结束：" + (reason or "no_work"))
-            task.produced = self._produced(task.id)
+            task.produced = list(dict.fromkeys(
+                self._produced(task.id) + self._produced_by_event.get(task.id, [])))
             self.store.update(task)
 
     def summary(self) -> dict[str, Any]:
