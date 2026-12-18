@@ -187,3 +187,6 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 - 实测 `--no-preflight` 在没有任何事实时会死锁：猜想必须有 basis 事实，但 0 条事实 → 写不了猜想 → 无法认领 → run_shell 被拦；Nyx 172s 只 A、0 facts/0 hyps、无 flag。
 - 修复：`--no-preflight` 时只写一条 `[seed]` 种子事实（目标/任务/授权范围，produced_by=seed），不做任何扫描；agent 用它作为 basis 写第一条收集类猜想。写 `preflight.json` 标记 source=seed-only/skipped=true。
 - 复测 Nyx（无预跑+种子）：46s 拿 user flag，3 facts / 3 hyps / 0 tasks，B/C 由 h001/h002 唤醒；种子后事实 produced_by=h001。对比有预跑：预跑 9.55s + 46s，5 facts / 3 hyps，约 202k input；无预跑+种子约 196k input。
+
+
+**回退（2026-12-19）**：用户决定回退到 `79582ed` 的“意图+猜想”版本；去意图/每轮猜想驱动、无预跑种子事实、前端未收尾状态等实验性改动撤回；`tests/test_hypothesis_rounds.py` 删除；系统预跑 + 资产图（第一阶段）保留。
