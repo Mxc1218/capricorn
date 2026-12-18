@@ -121,7 +121,7 @@
 - **问题**：意图允许一个“信息收集/扫描”意图一路做到验证，且收尾后 prompt 还让 agent 自己领下一个意图；用户希望去掉意图，每轮由一条猜想驱动，事实改挂猜想/轮次；猜想自由提、可提多条，收集本身就是普通猜想，不另立类别。
 - **方案**：`ReasoningGraph` 新增 `active_hypothesis / active_hypothesis_id / claim_hypothesis`；runner 去掉 `graph_claim_intent`/`graph_close_intent` 工具注册，新增 `graph_claim_hypothesis`；工作门禁改为“必须认领猜想”；事实 `produced_by` 直接写当前猜想 id；重写 prompt / CHECKPOINT / FINAL_CONCLUDE（没有意图、一轮一条猜想、改非 running 释放、结束后重新读全图；猜想自由提多条；收集=猜想）；预跑/资产图保留；前端在完整树中把 produced_by 为 hNNN 的事实直接挂到猜想节点，旧 run 的 tasks 仍兼容显示；新增 `tests/test_hypothesis_rounds.py`。
 - **结果**：资产图 3/3、目标校验 5/5、hypothesis 10/10、轮次 2/2 共 20 项通过；短测 Nyx 46s 拿 user flag：5 facts/3 hyps/**0 tasks**，A 提出 h001 唤醒 B、B 提出 h002 唤醒 C；f005 事实 produced_by=h002；树页 10 节点、0 个意图节点，目标显示正常；资产图页正常。旧 run 仍可看。
-- **提交**：待提交
+- **提交**：a9dfba0
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
