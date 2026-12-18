@@ -176,7 +176,8 @@ class BridgeToolTests(unittest.IsolatedAsyncioTestCase):
             registry = ToolRegistry(tools, policies)
 
             read = await registry.execute(
-                "researcher", ToolCall(name="read_file", arguments={"path": "hello.txt"}))
+                "researcher", ToolCall(name="read_file",
+                                       arguments={"path": "hello.txt", "timeout": 5}))
             self.assertIn("hello bridge", str(read.value))
 
             with self.assertRaises(PermissionError):

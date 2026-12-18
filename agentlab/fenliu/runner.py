@@ -127,7 +127,8 @@ async def run(args, llm=None) -> int:
     model.tool_descriptions = {t.name: getattr(t, "description", "") for t in tools}
 
     source = CapricornTaskSource(work, roles={"executor"})
-    initial = source.initial_task(args.target, args.goal)
+    initial = [source.initial_task(args.target, args.goal, label="%d/%d" % (i + 1, len(names)))
+               for i in range(len(names))]
     queue = TaskQueue()
     runtime = AgentRuntime(
         environment=CapricornEnvironment(work),
@@ -160,8 +161,9 @@ async def run(args, llm=None) -> int:
             if reports:
                 active = any(w.current_task for w in reports)
                 saw_active = saw_active or active
-                idle = not active and all(
-                    w.status in ("ready", "waiting") for w in reports)
+                idle = any(
+                    w.current_task is None and w.status in ("ready", "waiting")
+                    for w in reports)
                 if saw_active and idle and time.monotonic() - last_submit > 12.0:
                     if queue.closed:
                         return
@@ -191,7 +193,7 @@ async def run(args, llm=None) -> int:
         async with asyncio.TaskGroup() as group:
             producer = group.create_task(produce())
             group.create_task(observe())
-            result = await runtime.run(workers, [initial])
+            result = await runtime.run(workers, initial)
             producer.cancel()
     finally:
         try:

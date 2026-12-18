@@ -82,3 +82,12 @@ Phase A/B 的 85 项测试覆盖：
 - FindingBridge 已能处理 Finding 和 Decision.hypothesis，但还没有自动挂到 Model 适配器；当前仍需 Model 层显式调用；
 - 真实工具执行目前在本地工作目录测试，未开始五靶实验；
 - 接入事件若要写到已有 `result.json`，需要等事件映射完成后再切换，避免覆盖旧数据。
+
+## 真实五靶验证（20261219-2）
+
+- 启动方式：
+  `source /root/.dsh/opencode.env && PYTHONPATH=. /root/.venv_as/bin/python -m agentlab.fenliu.runner ...`
+- 20261219-2 第一轮已验证：Nyx 用新 runtime 在 **34.1s** 内拿到 user flag，goal tool 判定为 `decided_by=agent`、`evidence_fact=f005`，23 次 LLM 调用、约 102k input tokens；
+- 首次真实试跑暴露了 Jetty t001 的 `adapter_error`（工具收到 schema 之外的参数，底层函数 TypeError）；已修复：工具适配器按 schema 的 properties 过滤多余参数，并把完整异常写入私有 `bridge_errors.log`（通用 core 仍只记录异常类型）；
+- runner 改为每个 worker 一个初始任务，producer 在任意 worker 空闲时续接，避免只有一个 worker 在跑；
+- 其余四靶仍在 40 分钟实验中；完整结果待结束后记录。

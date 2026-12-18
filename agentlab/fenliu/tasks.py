@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .core import ensure_core
+from .core import ensure_core, log_bridge_error
 
 ensure_core()
 
@@ -51,9 +51,9 @@ class CapricornTaskSource:
         return Task(id=old.id, payload=payload,
                     roles=frozenset(roles) if roles is not None else self.roles)
 
-    def initial_task(self, target: str, goal: str) -> Task:
+    def initial_task(self, target: str, goal: str, label: str = "") -> Task:
         facts = self._recent_fact_ids(5)
-        title = "开始探索 %s" % (target or "目标")
+        title = "开始探索 %s%s" % (target or "目标", (" " + label) if label else "")
         detail = (
             "先阅读共享事实与可用工具，围绕目标「%s」推进；"
             "得到可复核结论后写入事实；提出猜想必须完整并带 basis；"
@@ -72,6 +72,13 @@ class CapricornTaskSource:
 
     # -- generic runtime hook ------------------------------------------------
     async def discover(self, parent: Task, findings: tuple[Finding, ...]):
+        try:
+            return self._discover(parent, findings)
+        except Exception as exc:
+            log_bridge_error(self.workdir, "task_source", exc)
+            raise
+
+    def _discover(self, parent: Task, findings: tuple[Finding, ...]):
         made: list[Task] = []
         new_hypothesis_task = False
         fact_ids: list[str] = []

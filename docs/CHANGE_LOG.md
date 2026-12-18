@@ -3,6 +3,20 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 Fenliu 真实试跑修复与五靶 20261219-2
+
+- **问题**：
+  1. 首次真实 Jetty 试跑在 t001 报 `adapter_error` / `TypeError`，但 core 只记录异常类型；
+  2. 初始只给一个 Task，三个 worker 实际依次领取，未并行；
+  3. producer 只在全部 worker 空闲时续接，长时间只有一个 worker 工作。
+- **方案**：
+  - 工具适配器按 schema 的 `properties` 过滤多余参数，避免 `fn(**args)` 的 TypeError；
+  - 新增私有 `bridge_errors.log`，记录 adapter/model/task_source 的完整 traceback；core 日志仍不打印内容；
+  - runner 为每个 worker 创建一个初始 Task；
+  - producer 在任意 worker 空闲时提交续接任务。
+- **结果**：85 项测试通过。真实五靶 `20261219-2` 已启动；Nyx 新 runtime **34.1s** 成功拿到 user flag（goal tool：decided_by=agent、evidence_fact=f005，23 calls，input 102131）；Jetty 不再出现 t001 adapter_error，三 worker 并行运行中；其余结果待 40 分钟结束。
+- **提交**：待提交
+
 ## 2026-12-19 Fenliu 接入 Phase B：动态任务、事件映射、goal tool、runner
 
 - **问题**：需要从“桥接组件”走到“能跑完整 run”，包括动态分支、旧数据兼容、目标声明工具和新运行器。

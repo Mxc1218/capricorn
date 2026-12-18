@@ -6,6 +6,8 @@ makes the import reproducible in both the Windows workspace and WSL tests.
 from __future__ import annotations
 
 import sys
+import time
+import traceback
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -24,3 +26,15 @@ def ensure_core() -> None:
             "fenliu core is unavailable; keep the vendored wheel in vendor/ "
             "or install fenliu-agent-engine==0.4.0"
         ) from exc
+
+
+def log_bridge_error(workdir, where: str, exc: BaseException) -> None:
+    """Keep full adapter tracebacks private while the generic core only logs type."""
+    try:
+        path = Path(workdir) / "bridge_errors.log"
+        with path.open("a", encoding="utf-8") as fh:
+            fh.write("[%s] %s: %s\n%s\n" % (
+                time.strftime("%Y-%m-%d %H:%M:%S"), where, type(exc).__name__,
+                "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))))
+    except Exception:
+        pass

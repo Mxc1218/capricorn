@@ -14,7 +14,7 @@ import threading
 from collections.abc import Mapping
 from typing import Any
 
-from .core import ensure_core
+from .core import ensure_core, log_bridge_error
 
 ensure_core()
 
@@ -179,6 +179,13 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         ]
 
     async def decide(self, ctx) -> Decision:
+        try:
+            return await self._decide(ctx)
+        except Exception as exc:
+            log_bridge_error(self.workdir, "model:" + str(getattr(ctx, 'worker', '')), exc)
+            raise
+
+    async def _decide(self, ctx) -> Decision:
         messages = self.prompt(ctx)
         reply = await asyncio.to_thread(self.llm.chat, messages)
         tokens = _tokens(reply)

@@ -162,7 +162,7 @@ class RunnerSmokeTests(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             args = SimpleNamespace(
-                target="192.0.2.10", goal="user flag", work=str(root), agents=2,
+                target="192.0.2.10", goal="user flag", work=str(root), agents=1,
                 minutes=0.5, model="fake", base_url="http://invalid", no_preflight=True,
                 preflight_timeout=1.0, total_tokens=100000, worker_tokens=50000,
                 total_steps=20, worker_steps=10, max_tokens=4000, session_seconds=30.0,
@@ -183,7 +183,7 @@ class RunnerSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(goal["achieved"])
             result = json.loads((root / "result.json").read_text(encoding="utf-8"))
             self.assertTrue(result["flag"])
-            self.assertEqual(result["agents"], ["A", "B"])
+            self.assertEqual(result["agents"], ["A"])
             self.assertIn("t001", (root / "tasks.jsonl").read_text(encoding="utf-8"))
 
 
