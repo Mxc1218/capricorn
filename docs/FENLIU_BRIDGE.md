@@ -1,0 +1,62 @@
+# Fenliu 0.4.0 → Capricorn 接入（私有侧）
+
+> 状态：Phase A 已完成；只做接入层，不改 Codex 的 core。core wheel 固定在
+> `vendor/fenliu_agent_engine-0.4.0-py3-none-any.whl`。
+
+## 边界
+
+- core（`engine.runtime`）：通用调度、工具权限、动态任务、目标验收、事件流。
+- `agentlab/fenliu/`：Capricorn 私有适配层，Codex 不需要也不应该看到这里的真实数据。
+- 运行数据仍然落在原来的 run 目录：`board.jsonl / tasks.jsonl / hypotheses.jsonl / assets.jsonl / goal.json / result.json`。
+- 新的 bridge 结果先写独立文件：`core_run.json / core_events.jsonl / core_summary.json`，不覆盖旧的 `result.json`。
+
+## 已有模块
+
+| 文件 | 作用 |
+|---|---|
+| `core.py` | 从 vendor wheel 加载 core，固定 0.4.0 |
+| `snapshot.py` | `CapricornEnvironment.snapshot()`：把 run 目录转成通用 `Snapshot(state, evidence)` |
+| `goals.py` | `CapricornGoalEvaluator`：独立只读校验，检查 flag 格式、target 级别、证据事实；user flag 不能通过 root 目标 |
+| `tools.py` | 把现有的 `board_registry` 工具适配成通用 `Tool` 协议；researcher/executor/verifier 三类角色权限 |
+| `export.py` | 把通用 `RunResult` 导出到 Capricorn 的 `core_*` 文件 |
+
+## 当前能力
+
+- 通用 `AgentRuntime` 可以用真实的 Capricorn 工作目录作为 `environment`；
+- 真实工具（read_file / write_file / note 等）通过通用 `ToolRegistry` 执行；
+- researcher/verifier 的写工具被 core 强制拒绝，executor 可以写；
+- `write_file` 写入目标状态后，`GoalEvaluator` 能在下一步独立验收；
+- 旧 runner 的 result/board 文件没有被新 bridge 覆盖。
+
+## 验证
+
+```bash
+cd /mnt/e/dsh_workspace/agentlab
+/root/.venv_as/bin/python -m unittest tests.test_fenliu_bridge -v
+```
+
+Phase A 的 11 项测试覆盖：
+
+- snapshot 读取 / 空目录安全；
+- user fallback、root 目标被 user flag 挡住；
+- agent 证据事实校验 / 缺证据 / 错误证据；
+- 工具角色权限、note 的 Fact finding；
+- RunResult 独立导出；
+- 一个真实 AgentRuntime 闭环：工具写 `goal.json` → 环境重新快照 → GoalEvaluator 通过。
+
+## 下一步（按顺序）
+
+1. **Model 适配**：把 Capricorn 的 LLM/提示/单步决策包装成 core 的 `Model.decide(context)`；
+2. **动态任务源**：用 `TaskSource.discover(parent, findings)` 把新发现/猜想转成后续 Task；
+3. **完整事件映射**：把 core 事件与 `board/tasks/hypotheses/assets` 的双向写入补齐，保留事实 id / 意图 id / 猜想 id；
+4. **旧工具/图工具桥接**：包括 note、资产、意图认领、猜想、goal_declare_goal、preflight；
+5. **运行器开关**：保留旧 runner，增加选择新 runtime 的入口；先 Nyx 小烟测，再五靶；
+6. **实时前端**：接入 `stream_events`，保持现有推理图/墓室地图数据格式。
+
+## 未做 / 风险
+
+- 当前还不是可直接替换的主 runner；
+- 工具调用产生的 `produced_by` 旧意图关系、Graph 工具和动态任务分支还没完全接；
+- 目标验收中沿用旧 runner 的 `system_fallback` 兼容路径；agent 声明仍严格走证据校验；
+- 真实工具执行目前在本地工作目录测试，未开始五靶实验；
+- 接入事件若要写到已有 `result.json`，需要等事件映射完成后再切换，避免覆盖旧数据。

@@ -3,6 +3,18 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 Fenliu 0.4.0 接入 Phase A
+
+- **问题**：Codex 的 0.4.0 已提供通用 runtime、动态任务、工具权限和目标验收，但还没有 Capricorn 侧的私有适配层。
+- **方案**：vendor `fenliu_agent_engine-0.4.0` wheel；新增 `agentlab/fenliu/`：
+  - `snapshot.py`：把 run 目录转成 `Snapshot`，供通用 environment 使用；
+  - `goals.py`：独立 GoalEvaluator，校验 flag 格式/级别/证据，user flag 不能通过 root 目标；
+  - `tools.py`：把 `board_registry` 适配成通用 Tool，配 researcher/executor/verifier 三类角色权限；
+  - `export.py`：RunResult 导出到独立 `core_*` 文件。
+- **结果**：新增 11 项 bridge 测试全部通过；包括工具权限、note finding、GoalEvaluator，以及一个真实 AgentRuntime 闭环（write_file 写 goal.json → 重新快照 → 目标通过）。旧 runner 和旧 result 文件未被改动。
+- **未做**：Model/LLM 适配、动态 TaskSource、完整事件映射、Graph/资产/goal 工具桥接、运行器开关、五靶实验；详见 `docs/FENLIU_BRIDGE.md`。
+- **提交**：待提交
+
 ## 2026-12-18 本次 Capricorn 改动（详细补记，提交 b5c64fc）
 
 ### 1. 真实数据的树形推理图（capricorn-live）
