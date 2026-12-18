@@ -13,7 +13,7 @@
   - Finding(fact/evidence) 可写入 Board，支持 fact key 去重；
   - 新增 4 项测试：完整猜想 propose/去重/update、纯文本拒绝、fact 写入/去重、Finding hypothesis。
 - **结果**：bridge 测试 15 项通过；新桥尚未自动挂到 Model 适配器，当前需 Model 层调用 `handle_decision_hypothesis`。
-- **提交**：待提交
+- **提交**：87b8aaf
 
 ## 2026-12-19 Fenliu 0.4.0 接入 Phase A
 
