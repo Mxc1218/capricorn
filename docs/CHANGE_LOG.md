@@ -165,7 +165,7 @@
 - **问题**：用户决定不要“只写 claim+basis 的轻量猜想”，要求猜想恢复完整验证要素；同时保留上一轮对意图颗粒度的缩小。
 - **方案**：`agentlab/hypothesis.py`、`agentlab/reasoning_graph.py`、`tests/test_reasoning_hypothesis.py` 恢复到 `a04ca2a`（去掉 draft、恢复完整字段校验）；runner 的 `graph_propose_hypothesis` 工具参数/必填项/提示词 rule 1、rule 3、burst 说明恢复完整要求；保留 rule 4/6 和工具说明中的“意图只做一小步、完成就收尾”。
 - **结果**：猜想测试 10/10、旧模型 5/5、目标 5/5、资产 3/3 通过；代码已同步 `/opt/capricorn`。最新五靶 `20261219-branch` 的操作重复度审计：跨 agent 完全相同的 shell 命令 0 组、近似命令 12 对、共享 URL 46/245（18.8%）；意图 63 个、空事实意图 15 个；重复主要集中在 DB9 反复读同一批源码（8 对）以及 Moonraker/Insanity 反复验证同一批端点。
-- **提交**：待提交
+- **提交**：4181a44
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
