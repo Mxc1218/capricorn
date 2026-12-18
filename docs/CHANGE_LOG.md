@@ -15,7 +15,7 @@
   - 保留兼容回退：OpenAI tool_calls 取第一个；纯文本按 done 处理。
 - **结果**：bridge 测试 19 项通过；覆盖模型 tool JSON、token usage、plain fallback、结构化猜想落盘、非法猜想反馈。
 - **未做**：真实 LLM 端点试验、工具 prompt 调优、动态 TaskSource、完整事件映射。
-- **提交**：待提交
+- **提交**：4a505dd
 
 ## 2026-12-19 Fenliu 接入 Phase A2：猜想/发现桥
 
