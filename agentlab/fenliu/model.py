@@ -11,6 +11,7 @@ import asyncio
 import json
 import re
 import threading
+import time
 from collections.abc import Mapping
 from typing import Any
 
@@ -19,6 +20,7 @@ from .core import ensure_core, log_bridge_error
 ensure_core()
 
 from engine.runtime import Decision, ToolCall  # noqa: E402
+from jsonschema import Draft202012Validator  # noqa: E402
 
 from .findings import FindingBridge  # noqa: E402
 from .snapshot import build_capricorn_snapshot  # noqa: E402
@@ -102,6 +104,70 @@ def _short(value: Any, limit: int = 1800) -> str:
         except Exception:
             value = str(value)
     return value if len(value) <= limit else value[:limit] + "…"
+
+
+
+
+def _coerce(spec: dict, value: Any) -> Any:
+    typ = spec.get("type")
+    types = typ if isinstance(typ, list) else [typ]
+    if "string" in types and not isinstance(value, str):
+        if isinstance(value, (dict, list)):
+            return json.dumps(value, ensure_ascii=False)
+        return str(value)
+    if ("integer" in types or "number" in types) and isinstance(value, str):
+        text = value.strip()
+        if re.fullmatch(r"-?\d+", text) and "integer" in types:
+            return int(text)
+        try:
+            if "integer" in types and float(text).is_integer():
+                return int(float(text))
+            if "number" in types:
+                return float(text)
+        except Exception:
+            pass
+    if "boolean" in types and isinstance(value, str):
+        if value.lower() in ("true", "false"):
+            return value.lower() == "true"
+    if "array" in types and isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, list):
+                return parsed
+        except Exception:
+            pass
+    if "object" in types and isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            pass
+    return value
+
+
+def _normalize_call(tools, name: str, arguments: Any):
+    info = next((t for t in (tools or []) if getattr(t, "name", "") == name), None)
+    if info is None:
+        return None, "unknown tool: %s" % name
+    if not isinstance(arguments, dict):
+        return None, "arguments 必须是 JSON 对象"
+    params = getattr(info, "parameters", None) or {}
+    props = params.get("properties") or {}
+    clean = {k: v for k, v in arguments.items()
+             if not props or k in props}
+    for key, spec in props.items():
+        if key in clean and isinstance(spec, dict):
+            clean[key] = _coerce(spec, clean[key])
+    try:
+        errors = list(Draft202012Validator(params).iter_errors(clean))
+    except Exception as exc:
+        return None, "schema 校验失败: %s" % exc
+    if errors:
+        first = errors[0]
+        path = ".".join(str(x) for x in first.absolute_path)
+        return None, "参数无效 %s: %s" % (path, first.message)
+    return clean, None
 
 
 class CapricornModel:
@@ -210,7 +276,12 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
                 args = {}
             if not isinstance(args, dict):
                 args = {}
-            return Decision(tokens=tokens, call=ToolCall(name=str(fn.get("name") or ""), arguments=args))
+            name = str(fn.get("name") or "")
+            clean, err = _normalize_call(ctx.tools, name, args)
+            if err:
+                self._remember_invalid(ctx, name, args, err)
+                return Decision(tokens=tokens, done=True)
+            return Decision(tokens=tokens, call=ToolCall(name=name, arguments=clean))
 
         data = _extract_json(str(content))
         if not isinstance(data, dict):
@@ -228,14 +299,30 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
             if not isinstance(args, dict):
                 args = {}
             if name:
+                clean, err = _normalize_call(ctx.tools, name, args)
+                if err:
+                    self._remember_invalid(ctx, name, args, err)
+                    return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
                 return Decision(tokens=tokens,
-                                call=ToolCall(name=name, arguments=args),
+                                call=ToolCall(name=name, arguments=clean),
                                 hypothesis=hypothesis_text)
 
         answer = str(data.get("answer") or "")
         if data.get("done") or answer:
             return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
         return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
+
+    def _remember_invalid(self, ctx, name: str, args: Any, error: str) -> None:
+        self._remember_error(ctx.worker, error)
+        try:
+            path = self.workdir / "bridge_invalid_calls.jsonl"
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"ts": time.time(), "worker": getattr(ctx, "worker", ""),
+                                     "task": getattr(getattr(ctx, "task", None), "id", ""),
+                                     "tool": name, "arguments": args, "error": error},
+                                    ensure_ascii=False) + "\n")
+        except Exception:
+            pass
 
     def _prepare_hypothesis(self, ctx, data: dict[str, Any]) -> str | None:
         raw = data.get("hypothesis")

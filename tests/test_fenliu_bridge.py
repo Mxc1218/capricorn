@@ -438,5 +438,42 @@ def make_context(root):
     )
 
 
+class BridgeModelNormalizationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_extra_and_numeric_string_args_are_normalized(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="user_txt", goal_state={})
+            ctx = make_context(root)
+            ctx.tools = [SimpleNamespace(
+                name="read_file", risk="read",
+                parameters={"type": "object", "required": ["path"], "properties": {
+                    "path": {"type": "string"}, "timeout": {"type": "integer"}}},
+                allowed_roles=frozenset({"researcher"}), capability="investigate")]
+            llm = FakeLLM([json.dumps({"call": {"name": "read_file", "arguments": {
+                "path": "x", "timeout": "5", "extra": "ignored"}}})])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            decision = await model.decide(ctx)
+            self.assertEqual(decision.call.name, "read_file")
+            self.assertEqual(decision.call.arguments, {"path": "x", "timeout": 5})
+
+    async def test_invalid_arguments_end_task_instead_of_failing_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="user_txt", goal_state={})
+            ctx = make_context(root)
+            ctx.tools = [SimpleNamespace(
+                name="read_file", risk="read",
+                parameters={"type": "object", "required": ["path"],
+                            "properties": {"path": {"type": "string"}}},
+                allowed_roles=frozenset({"researcher"}), capability="investigate")]
+            llm = FakeLLM([json.dumps({"call": {"name": "read_file", "arguments": {}}})])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            decision = await model.decide(ctx)
+            self.assertTrue(decision.done)
+            self.assertIsNone(decision.call)
+            self.assertIn("bridge_invalid_calls.jsonl", [p.name for p in root.iterdir()])
+            self.assertIn("参数无效", "\n".join(model._feedback.get("w1", [])))
+
+
 if __name__ == "__main__":
     unittest.main()

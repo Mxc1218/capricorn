@@ -3,6 +3,18 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 模型工具参数预校验与五靶 20261219-5
+
+- **问题**：20261219-4 中 DB9 因 `invalid_arguments` 提前结束；core 在工具 schema 校验失败时会直接让 worker 失败（不返回可修正的观察），三个 worker 最终都失败后整轮结束。
+- **方案**：`CapricornModel` 在把工具调用交给 core 前做预校验：
+  - 按可见 ToolInfo 的 schema 过滤多余字段；
+  - 基础类型强制转换（整数/数字/布尔/数组/对象/字符串）；
+  - `jsonschema.Draft202012Validator` 校验；失败时不发无效调用，改为结束当前 Task 并把错误反馈到下一轮 prompt；
+  - 记录到私有 `bridge_invalid_calls.jsonl`；
+  - 新增 2 项测试，共 87 项通过。
+- **结果**：20261219-5 已启动（40 分钟五靶），使用真实 LLM、真实工具、每 worker 一个初始 Task、token 上限提高、工具参数预校验。
+- **提交**：待提交
+
 ## 2026-12-19 修复 token_overrun 并重跑五靶 20261219-4
 
 - **问题**：20261219-3 中 Jetty 在 449.6s 因 `token_overrun` 提前结束。core 会按单次 `AgentSpec.max_tokens` 预留，实际 `Decision.tokens`（含 reasoning）超过 16k 时整轮停掉。
