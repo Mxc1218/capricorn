@@ -15,7 +15,7 @@
   - runner 为每个 worker 创建一个初始 Task；
   - producer 在任意 worker 空闲时提交续接任务。
 - **结果**：85 项测试通过。真实五靶 `20261219-2` 已启动；Nyx 新 runtime **34.1s** 成功拿到 user flag（goal tool：decided_by=agent、evidence_fact=f005，23 calls，input 102131）；Jetty 不再出现 t001 adapter_error，三 worker 并行运行中；其余结果待 40 分钟结束。
-- **提交**：待提交
+- **提交**：6f30294
 
 ## 2026-12-19 Fenliu 接入 Phase B：动态任务、事件映射、goal tool、runner
 
