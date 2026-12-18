@@ -114,7 +114,7 @@
 - **问题**：三个 agent 重复做端口/Web 基础侦察；共享图只有事实/猜想/意图，没有一张“目标上有什么”的资产图；用户决定系统先预跑基础收集，再把资产图交给 agent，agent 可继续收集，资产图单独页签；收集本身可作为普通猜想，不单独立类。
 - **方案**：新增 `agentlab/assets.py`（assets.jsonl 资产节点/关系，去重、refs 关联事实）；`agentlab/preflight.py`（nmap 端口/服务 + HTTP 标题/Server/robots，写预跑事实和初始资产图，失败回退常见端口）；runner 默认预跑（`--no-preflight`/timeout）、agent 工具 asset_read/add/link、prompt 带资产图和继续收集说明、run/result 记录 preflight；API `/api/assets` 与独立页签 `/assetgraph`、推理图导航入口；新增 `tests/test_assets.py`。意图仍保留，等下一阶段改成每轮一条猜想。
 - **结果**：`test_assets` 3/3、目标校验 5/5、hypothesis 10/10 通过；DB9 预跑实测 14.6s，3 端口/1 Web，5 资产/4 关系/5 事实；资产页 headless 渲染通过，推理图导航有“资产图”；旧项目无资产显示空状态。尚未完整跑带预跑的 agent 轮次。
-- **提交**：待提交
+- **提交**：295f60e
 
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
