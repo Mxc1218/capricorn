@@ -690,6 +690,20 @@ def main(argv=None) -> int:
                           "web": len(preflight_summary.get("web") or []),
                           "duration_s": preflight_summary.get("duration_s"),
                           "scan_error": preflight_summary.get("scan_error") or ""}
+    else:
+        # 不做任何扫描，只写一条“目标/授权范围”种子事实，给第一条猜想提供 basis；
+        # 否则没有事实 -> 猜想无依据 -> 无法认领 -> run_shell 被拦，整个 run 死锁。
+        seed = graph.board.add(
+            "note",
+            "[seed] 目标：%s；任务：%s；授权范围：已授权的渗透测试；先写一条收集类猜想作为本轮，自己开始基础收集。" % (a.target, a.goal),
+            source="seed", produced_by="seed", evidence_status="accepted")
+        preflight_summary = {"ok": False, "skipped": True, "source": "seed-only",
+                             "target": a.target, "open_ports": [], "web": [],
+                             "duration_s": 0.0, "scan_error": "已跳过预跑（仅种子事实 %s）" % seed.id,
+                             "seed_fact": seed.id, "facts_added": 1}
+        (work / "preflight.json").write_text(json.dumps(preflight_summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        preflight_meta = {"ok": False, "source": "seed-only", "open_ports": 0, "web": 0,
+                          "duration_s": 0.0, "scan_error": "已跳过预跑（仅种子事实 %s）" % seed.id}
     names = ["A", "B", "C", "D", "E"][:max(2, min(a.agents, 5))]
     t0 = time.time()
     deadline = t0 + a.minutes * 60

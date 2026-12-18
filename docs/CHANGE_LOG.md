@@ -123,6 +123,13 @@
 - **结果**：资产图 3/3、目标校验 5/5、hypothesis 10/10、轮次 2/2 共 20 项通过；短测 Nyx 46s 拿 user flag：5 facts/3 hyps/**0 tasks**，A 提出 h001 唤醒 B、B 提出 h002 唤醒 C；f005 事实 produced_by=h002；树页 10 节点、0 个意图节点，目标显示正常；资产图页正常。旧 run 仍可看。
 - **提交**：a9dfba0
 
+## 2026-12-18 无预跑时加种子事实，避免 0 事实死锁
+
+- **问题**：`--no-preflight` 时先验证了一次：没有任何事实 → 猜想必须有 basis 事实 → 9 次写猜想全失败（unknown basis/不能为空）→ 无法认领猜想 → run_shell 被拦；Nyx 172.1s 只有 A、0 facts/0 hyps、无 flag。
+- **方案**：`--no-preflight` 时不做扫描，只写一条 `[seed]` note 事实（目标/任务/授权范围，produced_by=seed）；写 `preflight.json` 标记 source=seed-only、skipped=true、ok=false；agent 用种子事实作 basis 写第一条收集类猜想。默认预跑不变。
+- **结果**：复测 Nyx（无预跑+种子）46s 拿到 user flag：3 facts/3 hyps/**0 tasks**，B/C 被唤醒，f002/f003 的 produced_by=h001；预跑对照为预跑 9.55s+46s、5 facts/3 hyps/约 202k input，无预跑+种子约 196k input、无资产图。py_compile 通过；既有 20 项测试不受影响。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |

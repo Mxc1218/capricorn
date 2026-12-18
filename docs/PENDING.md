@@ -180,3 +180,10 @@ Cairn 的分档判据已搬过来（`_slice_seconds` / `_chain_earned_full`）�
 - 猜想可以自由提、一次提多条；收集/侦察也写成普通猜想，不单独立类；提示词、CHECKPOINT/FINAL_CONCLUDE 全部改为猜想轮次表述。
 - 工作工具门禁从“必须有未收尾意图”改为“必须认领了猜想”；预算最终仍保留 running 的猜想，不自动改写结论。
 - 验证：新增 `tests/test_hypothesis_rounds.py` 2 项通过；total asset 3 + goal 5 + hypothesis 10 + round 2 = 20 项通过。短测 Nyx：46s 拿 user flag，5 facts/3 hyps/0 tasks，唤醒 B/C，事实 f005 produced_by=h002；树页 10 节点/0 意图节点，资产图页正常。
+
+
+**补充（2026-12-18）：无预跑时的种子事实**
+
+- 实测 `--no-preflight` 在没有任何事实时会死锁：猜想必须有 basis 事实，但 0 条事实 → 写不了猜想 → 无法认领 → run_shell 被拦；Nyx 172s 只 A、0 facts/0 hyps、无 flag。
+- 修复：`--no-preflight` 时只写一条 `[seed]` 种子事实（目标/任务/授权范围，produced_by=seed），不做任何扫描；agent 用它作为 basis 写第一条收集类猜想。写 `preflight.json` 标记 source=seed-only/skipped=true。
+- 复测 Nyx（无预跑+种子）：46s 拿 user flag，3 facts / 3 hyps / 0 tasks，B/C 由 h001/h002 唤醒；种子后事实 produced_by=h001。对比有预跑：预跑 9.55s + 46s，5 facts / 3 hyps，约 202k input；无预跑+种子约 196k input。
