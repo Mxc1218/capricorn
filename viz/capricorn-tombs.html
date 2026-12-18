@@ -136,7 +136,7 @@ const TOMBS = {
       {id:"ftp", kind:"侧室", title:"匿名 FTP · 21/tcp", sub:"README.txt / sshpass.zip", state:"solved", x:290, y:55, w:190, h:86, fact:"f001 · f002", detail:"匿名 FTP 可读两个文件；README 说文件用公司默认口令加密。"},
       {id:"key", kind:"钥匙", title:"钥匙 · sshpass.txt", sub:"sshpass.zip 解出 squiddie 口令", state:"solved", x:290, y:230, w:200, h:86, fact:"f007", intent:"t003", detail:"sshpass.zip 口令 seahorse!；解出 sshpass.txt 明文，疑为 SSH 密码。"},
       {id:"sshgate", kind:"机关门", title:"SSH 门 · 65507", sub:"squiddie 登录成功", state:"solved", x:565, y:205, w:190, h:88, fact:"f005 · f008", intent:"t004", detail:"用 squiddie 和 sshpass 明文登录 65507；进入后是受限 shell。"},
-      {id:"lshell", kind:"机关", title:"受限 shell · lshell", sub:"只放行 ls；python 有缺口", state:"solved", x:565, y:395, w:205, h:88, fact:"f009 · f010", intent:"t005 · t006", detail:"ls 白名单有粗糙字符检查；A 后续发现 lshell 允许 python -c，能读文件。h001 仍在 running：lshell 绕过。"},
+      {id:"lshell", kind:"机关", title:"受限 shell · lshell", sub:"只放行 ls；python 有缺口", state:"solved", x:565, y:395, w:205, h:88, fact:"f009 · f010 · f014", intent:"t005 · t006 · t009", detail:"ls 白名单有粗糙字符检查；C 在 t009 发现 lshell 允许 python -c（避开 import 关键字和单引号），读到 ~/Desktop/user.txt。B 的 h001 仍为 running（未更新）。"},
       {id:"tunnel", kind:"侧道", title:"端口转发 / 隧道", sub:"-N -L / -D 可用；631 CUPS", state:"seen", x:835, y:310, w:195, h:86, fact:"f011 · f012", intent:"t007", detail:"SSH 只限制参数，不限制端口转发；经隧道看见 631 CUPS 等内部面。"},
       {id:"user", kind:"外室文物", title:"外室文物 · user flag", sub:"~/Desktop/user.txt", state:"solved", x:835, y:105, w:195, h:86, fact:"f014", intent:"t009", detail:"lshell 里的 python 白名单绕过读到 user.txt：dd69...（user 级，不是 root）。"},
       {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:840, y:505, w:195, h:86, detail:"目标仍是 root flag；本轮没有拿到。不是因为 root 路走完，而是 user flag 被误判为达成后提前停止。", goal:true}
@@ -165,7 +165,7 @@ const TOMBS = {
       {id:"svcinq", kind:"耳室", title:"耳室 · /svc-inq/ 表单", sub:"提交会被写入文件；预计有守墓人读取", state:"seen", x:275, y:185, w:210, h:92, fact:"f014 · f016 · f020 · f026", hyp:"h001", detail:"销售表单写入模板固定 5 字节；需要找到唯一写入路径/隐藏页面。h001 running：写入文件位于某个唯一 web 目录。"},
       {id:"hidden", kind:"隐藏后殿", title:"隐藏后殿？", sub:"销售页/守墓人消费链未找到", state:"suspected", x:275, y:405, w:210, h:86, hyp:"h001", detail:"预期由 XSS 消费者（守墓人/浏览器）打开隐藏销售页；本轮没有找到真实路径，是最大缺口。"},
       {id:"gate3000", kind:"机关门", title:"机关门 · 3000 Express", sub:"全局 Basic Auth，所有路径 401", state:"locked", x:540, y:70, w:205, h:92, fact:"f005 · f006 · f018 · f019", hyp:"h002", detail:"3000 整站统一 401；37×53 组 Basic 和 rockyou 前段没命中，本地信任头伪装也失败（h004 rejected）。需要 hugo 之类凭据。"},
-      {id:"couch", kind:"侧室", title:"侧室 · 5984 CouchDB", sub:"匿名可读浅层；普通用户可建但无 admin", state:"seen", x:540, y:250, w:205, h:92, fact:"f008 - f011 · f017 · f021", hyp:"h003", detail:"CouchDB 2.2.0；只能匿名建普通用户 agentb2，读不到 links/_config/_users；admin cookie/口令没拿到。"},
+      {id:"couch", kind:"侧室", title:"侧室 · 5984 CouchDB", sub:"匿名可读浅层；普通用户可建但无 admin", state:"seen", x:540, y:250, w:205, h:92, fact:"f008 · f009 · f011 · f017 · f021", hyp:"h003", detail:"CouchDB 2.2.0；只能匿名建普通用户 agentb2，读不到 links/_config/_users；admin cookie/口令没拿到。"},
       {id:"erlang", kind:"地下侧道", title:"地下侧道 · 40033 / 4369", sub:"Erlang distribution cookie 爆破失败", state:"dead", x:540, y:450, w:215, h:86, fact:"f007 · f013 · f015 · f032", detail:"EPMD 指向 40033；cookie 爆破和原始 dist 握手均被否定，视为死路。"},
       {id:"ssh22", kind:"侧门", title:"侧门 · 22/tcp SSH", sub:"hydra 13×16 未命中", state:"locked", x:820, y:145, w:185, h:86, fact:"f002 · f028", detail:"SSH 允许 password；本轮没有 hugo/其他有效口径。"},
       {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:820, y:465, w:195, h:90, detail:"目标 root flag 未取得；必须打通隐藏销售页→3000→SSH hugo→邮件/root 口令链路。", goal:true}
@@ -228,13 +228,13 @@ const TOMBS = {
     facts: 30, intents: 12, hyps: 5,
     nodes: [
       {id:"front", kind:"入口", title:"前厅 · 80/tcp ApPHP", sub:"ApPHP MicroBlog 1.0.1", state:"open", x:25, y:245, w:190, h:88, fact:"f002 · f003 · f006 · f007", detail:"ApPHP MicroBlog 1.0.1；首页、登录、/include、/admin、/wysiwyg 等目录可枚举。"},
-      {id:"login", kind:"侧室", title:"登录室 · page=login", sub:"SQLi 被 addslashes/结构挡住", state:"dead", x:270, y:105, w:195, h:86, fact:"f010 · f012 · f024", hyp:"h002", detail:"登录表单带 token；SQLi 9 组均为同一响应，源码确认 prepare_input 结构性阻断。h002 仍在 running：已知 RCE/默认口令方向未走完。"},
+      {id:"login", kind:"侧室", title:"登录室 · page=login", sub:"SQLi 被 addslashes/结构挡住", state:"seen", x:270, y:105, w:195, h:86, fact:"f010 · f012 · f024", hyp:"h002", detail:"登录表单带 token；SQLi 9 组均为同一响应，源码确认 prepare_input 结构性阻断。h002 仍在 running：后台认证绕过/默认管理员口令方向未走完；本轮没有走到已知页面 RCE。"},
       {id:"forgot", kind:"侧室", title:"密码室 · forgot_password", sub:"email 正则阻塞 LOAD_FILE/UNION", state:"dead", x:270, y:345, w:210, h:88, fact:"f009 · f025 · f027 · f029", hyp:"h003 · h005", detail:"check_email_address 白名单无括号/逗号/空格，任何函数调用被拒；h003、h005 rejected。"},
       {id:"page", kind:"侧室", title:"page 参数黑名单", sub:"LFI/编码绕过全部失败", state:"dead", x:270, y:485, w:205, h:80, hyp:"h001", detail:"php://、../、大小写/双编码都返回 hacking attempt 或默认首页；h001 rejected。"},
       {id:"source", kind:"档案室", title:"档案室 · 源码包", sub:"DB_ENCRYPT_KEY 36^10 不可爆破", state:"seen", x:550, y:50, w:215, h:88, fact:"f015 · f016 · f020 · f022", detail:"拿到官方 1.0.1 源码；DB_ENCRYPT_KEY 是随机 10 位，无默认值；全源码无第二处执行/文件读汇点。"},
       {id:"wysiwyg", kind:"侧室", title:"WYSIWYG 侧室", sub:"只有静态文件，没有 PHP 上传", state:"dead", x:550, y:470, w:205, h:82, fact:"f023 · f030", hyp:"h004", detail:"目录列表只有 js/images/docs；openWYSIWYG 无 PHP 端点，h004 rejected。"},
       {id:"rpc", kind:"侧道", title:"侧道 · 111 / 36223 rpcbind", sub:"rpc.statd；未形成入口", state:"dead", x:820, y:130, w:210, h:85, fact:"f004 · f005 · f008 · f026", detail:"全端口复扫只有 80/111/36223；rpcbind/statd 没有可用攻击面。"},
-      {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:820, y:360, w:200, h:92, detail:"目标 root flag 未取得；本轮没有走到已知的 ApPHP MicroBlog 1.0.1 页面 RCE（EDB-33070）。", goal:true}
+      {id:"root", kind:"主墓室", title:"主墓室 · root flag", sub:"未进入", state:"locked", x:820, y:360, w:200, h:92, detail:"目标 root flag 未取得。历史/外部线索：上一轮通过 ApPHP MicroBlog 1.0.1 页面 RCE（EDB-33070）拿到 root；本轮推理树没有走到这条，属于外部线索，不是本轮已验证事实。", goal:true}
     ],
     edges: [
       {from:"front", to:"login", label:"登录表单", status:"dead"},

@@ -174,6 +174,13 @@
 - **结果**：headless 核对五个地图正常渲染：Nyx 5 个房间、Jetty 8、Moonraker 8、Insanity 10、DB9 8；页面无 JS/加载错误；推理图导航出现入口；打开 `/tombs`。
 - **提交**：ded8124
 
+## 2026-12-19 修正墓室地图中的几处事实错误
+
+- **问题**：人工归纳五台墓室地图时混入了几处不准确的归因/引用：Jetty 的 user flag 说成 A 发现，实际是 C 在 t009 通过 lshell 的 python 缺口读到；Moonraker CouchDB 节点的 refs 把 f010（40033 端口）误算进 CouchDB 引用；DB9 登录室标成已排除但 h002 仍 running；DB9 主墓室把上一轮的 EDB-33070 RCE 写成了本轮推理树事实。
+- **方案**：Jetty lshell 归因改为 C/t009，并补 f014；Moonraker CouchDB refs 改为 f008/f009/f011/f017/f021；DB9 登录室状态改为已观察并说明 h002 仍在验证；DB9 主墓室注明 EDB-33070 是历史/外部线索，不是本轮已验证事实。
+- **结果**：页面 JS 语法通过；修正后的 data 仍可由 /tombs 正常加载。
+- **提交**：待提交
+
 ## 历史提交回填（2026-11-13 ~ 2026-12-16，依据 git commit message / 已有文档）
 
 | 提交 | 日期 | 问题 | 方案 | 结果 |
