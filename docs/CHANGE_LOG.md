@@ -8,7 +8,7 @@
 - **问题**：新 Fenliu runner 仍在启动时执行 preflight 并把端口/服务/HTTP 扫描结果预先写入黑板和资产图，等于给 agent 喂了初始信息。
 - **方案**：从 `agentlab/fenliu/runner.py` 删除 preflight 执行与参数，不再注入 preflight 事实/资产；初始 board 为空，目标由 agent 通过工具发现。旧 `reasoning_agents` 的 preflight 保留，但新 Fenliu 实验不使用。
 - **结果**：新 runner 测试通过；十靶无 preflight 实验 `20261219-10b` 08:12:54 启动，40 分钟预算。
-- **提交**：待提交
+- **提交**：e609451
 
 ## 2026-12-19 修正自动续接触发条件
 
