@@ -36,6 +36,7 @@ class CapricornTaskSource:
         self.roles = frozenset(roles or {"executor"})
         self.scheduled_hypotheses: set[str] = set()
         self._seen_findings: set[str] = set()
+        self._planned: set[str] = set()
 
     # -- task factories ------------------------------------------------------
     def new_task(self, title: str, detail: str, *, from_facts=None,
@@ -53,11 +54,11 @@ class CapricornTaskSource:
 
     def initial_task(self, target: str, goal: str, label: str = "") -> Task:
         facts = self._recent_fact_ids(5)
-        title = "开始探索 %s%s" % (target or "目标", (" " + label) if label else "")
+        title = "首轮信息收集 %s%s" % (target or "目标", (" " + label) if label else "")
         detail = (
-            "先阅读共享事实与可用工具，围绕目标「%s」推进；"
-            "得到可复核结论后写入事实；提出猜想必须完整并带 basis；"
-            "每次只做一小步。"
+            "首轮信息收集：先调用 plan_recon，把 TCP 全端口 / UDP top ports / 默认脚本-服务版本 "
+            "等拆成具体任务，再按自己的发现推进；不要自己反复做完全部初扫。"
+            "围绕目标「%s」；得到可复核结论后写入事实；提出猜想必须完整并带 basis。"
         ) % (goal or "")
         return self.new_task(title, detail, from_facts=facts, kind="initial")
 
@@ -85,6 +86,10 @@ class CapricornTaskSource:
         for finding in findings or []:
             value = _parse(getattr(finding, "value", None))
             kind = str(getattr(finding, "kind", ""))
+            if kind in ("fact", "evidence") and isinstance(value, dict) and (
+                    str(getattr(finding, "key", "")) == "plan_recon" or value.get("type") == "plan"):
+                made.extend(self._plan_tasks(value))
+                continue
             if kind == "hypothesis":
                 made_one = self._hypothesis_task(parent, value)
                 if made_one is not None:
@@ -116,6 +121,26 @@ class CapricornTaskSource:
         return made
 
     # -- helpers -------------------------------------------------------------
+    def _plan_tasks(self, value: dict) -> list[Task]:
+        made: list[Task] = []
+        for item in value.get("tasks") or []:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            detail = str(item.get("detail") or title).strip()
+            if not title:
+                continue
+            token = title + "|" + detail[:120]
+            if token in self._planned:
+                continue
+            self._planned.add(token)
+            made.append(self.new_task(
+                title, detail,
+                from_facts=item.get("from_facts") or [],
+                kind=str(item.get("kind") or "planned"),
+            ))
+        return made
+
     def _hypothesis_task(self, parent: Task, value: Any) -> Task | None:
         data = value if isinstance(value, dict) else {}
         hid = str(data.get("hypothesis_id") or data.get("id") or "")

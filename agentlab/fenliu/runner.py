@@ -116,8 +116,7 @@ async def run(args, llm=None) -> int:
     model.tool_descriptions = {t.name: getattr(t, "description", "") for t in tools}
 
     source = CapricornTaskSource(work, roles={"executor"})
-    initial = [source.initial_task(args.target, args.goal, label="%d/%d" % (i + 1, len(names)))
-               for i in range(len(names))]
+    initial = [source.initial_task(args.target, args.goal)]
     queue = TaskQueue()
     runtime = AgentRuntime(
         environment=CapricornEnvironment(work),

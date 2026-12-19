@@ -196,5 +196,33 @@ class RunnerSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("t001", (root / "tasks.jsonl").read_text(encoding="utf-8"))
 
 
+class PlanReconTests(unittest.IsolatedAsyncioTestCase):
+    async def test_plan_tool_returns_plan_finding_and_task_source_materializes_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            tools, policies = build_capricorn_tools(root)
+            registry = ToolRegistry(tools, policies)
+            plan = {"tasks": [
+                {"title": "TCP 全端口扫描", "detail": "nmap -Pn -p- TARGET",
+                 "kind": "tcp_scan"},
+                {"title": "UDP top ports 扫描", "detail": "nmap -sU --top-ports 100 TARGET",
+                 "kind": "udp_scan"},
+                {"title": "服务版本与默认脚本", "detail": "nmap -sV -sC -p open TARGET",
+                 "kind": "service_scripts"},
+            ]}
+            obs = await registry.execute("executor", ToolCall(name="plan_recon", arguments=plan))
+            self.assertEqual(obs.findings[0].kind, "evidence")
+            self.assertEqual(obs.findings[0].key, "plan_recon")
+            source = CapricornTaskSource(root, roles={"executor"})
+            parent = source.initial_task("192.0.2.10", "root flag")
+            made = await source.discover(parent, tuple(obs.findings))
+            self.assertEqual([t.payload["kind"] for t in made],
+                             ["tcp_scan", "udp_scan", "service_scripts"])
+            self.assertTrue(all(t.roles == frozenset({"executor"}) for t in made))
+            again = await source.discover(parent, tuple(obs.findings))
+            self.assertEqual(again, [])
+
+
 if __name__ == "__main__":
     unittest.main()

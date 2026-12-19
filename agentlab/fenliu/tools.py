@@ -75,7 +75,7 @@ class CapricornFunctionTool:
     """Small adapter for bridge tools with arguments but no worker object."""
 
     def __init__(self, name: str, description: str, parameters: dict, fn, *, risk: str = "write",
-                 workdir: Path | None = None):
+                 workdir: Path | None = None, finding_factory=None):
         self.name = name
         self.description = description
         self.parameters = parameters
@@ -85,15 +85,74 @@ class CapricornFunctionTool:
                            else Capability.EXECUTE.value)
         self._fn = fn
         self._workdir = workdir
+        self._finding_factory = finding_factory
 
     async def execute(self, arguments: dict[str, Any]) -> Observation:
+        clean = _clean_arguments(self.parameters, dict(arguments))
         try:
-            value = await asyncio.to_thread(
-                self._fn, _clean_arguments(self.parameters, dict(arguments)))
+            value = await asyncio.to_thread(self._fn, clean)
         except Exception as exc:
             log_bridge_error(self._workdir, "tool:" + self.name, exc)
             raise
-        return Observation(value=value)
+        findings = []
+        if self._finding_factory is not None:
+            try:
+                findings = list(self._finding_factory(clean, value) or [])
+            except Exception as exc:
+                log_bridge_error(self._workdir, "tool_findings:" + self.name, exc)
+        return Observation(value=value, findings=findings)
+
+
+def _plan_tool(workdir: Path):
+    def plan(arguments: dict[str, Any]) -> str:
+        out = []
+        for item in arguments.get("tasks") or []:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            detail = str(item.get("detail") or title).strip()
+            if not title:
+                continue
+            out.append({
+                "title": title[:160],
+                "detail": detail[:1200],
+                "kind": str(item.get("kind") or "planned"),
+                "from_facts": [str(x) for x in (item.get("from_facts") or []) if str(x).strip()],
+            })
+        return json.dumps({"ok": True, "count": len(out)}, ensure_ascii=False)
+
+    def findings(arguments, value):
+        return [Finding(
+            kind="evidence", key="plan_recon",
+            value={"type": "plan", "tasks": arguments.get("tasks") or []},
+        )]
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "tasks": {
+                "type": "array", "minItems": 1, "maxItems": 12,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string", "description": "具体任务名，如 TCP 全端口扫描"},
+                        "detail": {"type": "string", "description": "命令/目标/成功判据"},
+                        "kind": {"type": "string", "description": "如 tcp_scan/udp_scan/service_scripts/web_scan"},
+                        "from_facts": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["title", "detail"],
+                },
+            },
+        },
+        "required": ["tasks"],
+    }
+    return CapricornFunctionTool(
+        "plan_recon",
+        "把首轮信息收集拆成可并行的具体任务。必须给出至少 2 个 tasks，至少覆盖 TCP 全端口扫描、"
+        "UDP top ports、默认脚本/服务版本；Web/其他方向可作为后续任务。每个 task 必须有 title/detail；"
+        "该工具只提交任务，不会执行扫描。调用后空闲 worker 会领取这些任务。",
+        schema, plan, risk="write", workdir=workdir, finding_factory=findings,
+    )
 
 
 def _goal_tool(workdir: Path):
@@ -183,6 +242,7 @@ def build_capricorn_tools(workdir: Path | str):
             continue
         risk = "read" if item.risk == "read" else "write"
         tools.append(CapricornToolAdapter(item, risk, workdir=workdir))
+    tools.append(_plan_tool(workdir))
     tools.append(_goal_tool(workdir))
 
     read_names = frozenset(t.name for t in tools if t.risk == "read")

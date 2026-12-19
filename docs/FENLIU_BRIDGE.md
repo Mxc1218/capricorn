@@ -119,3 +119,11 @@ Phase A/B 的 85 项测试覆盖：
 - 运行开始时 board 为空，目标/环境信息完全由 agent 通过工具发现；
 - 旧 `agentlab.reasoning_agents` 的 preflight 仍保留（旧 runner 兼容），新 Fenliu 实验已不使用。
 - 20261219-10b 是首个无 preflight 的十靶实验（08:12:54 启动）。
+
+## 首轮侦察拆分（plan_recon）
+
+- runner 只给 A 一个初始“首轮信息收集”任务；B/C 预置等待；
+- A 先调用 `plan_recon`，提交 TCP 全端口 / UDP top ports / 默认脚本-服务版本等任务；
+- 工具把任务清单作为 evidence finding 返回，`CapricornTaskSource` 生成真正的 tNNN Task，B/C 空闲后领取；
+- 后续 Web/服务深入任务继续由端口/服务事实和猜想触发；
+- 这避免了 preflight 删除后三个 agent 重复做同样初扫。
