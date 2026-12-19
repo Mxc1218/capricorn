@@ -66,6 +66,9 @@ class CapricornToolAdapter:
         try:
             value = await asyncio.to_thread(
                 self._tool.call, _clean_arguments(self.parameters, dict(arguments)))
+        except FileNotFoundError as exc:
+            log_bridge_error(self._workdir, "tool:" + self.name, exc)
+            return Observation(value="工具执行失败：文件不存在：%s" % exc, findings=[])
         except Exception as exc:
             log_bridge_error(self._workdir, "tool:" + self.name, exc)
             raise
@@ -472,7 +475,7 @@ def _disposition_tool(workdir: Path):
                         "resource": {"type": "string"}, "type": {"type": "string"},
                         "path": {"type": "string"}, "purpose": {"type": "string"},
                         "expected": {"type": "string"},
-                        "evidence": {"type": "array", "items": {"type": "string"}},
+                        "evidence": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
                     }},
                 ]}},
                 "missing_capabilities": {"type": "array", "items": {"anyOf": [
@@ -480,7 +483,7 @@ def _disposition_tool(workdir: Path):
                     {"type": "object", "properties": {
                         "capability": {"type": "string"}, "purpose": {"type": "string"},
                         "expected_output": {"type": "string"},
-                        "evidence": {"type": "array", "items": {"type": "string"}},
+                        "evidence": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
                     }},
                 ]}},
             }},

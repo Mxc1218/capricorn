@@ -18,6 +18,14 @@
 - 语义去重/embedding/LLM Judge 尚未实现；当前是可解释的精确/显式绑定层。
 - 94 项测试通过。
 - **提交**：fcab668
+## 2026-12-19 修复 A/C worker 失败：blockage evidence schema 与 FileNotFound
+
+- A t010 的 `invalid_arguments` 实际原因：`blockage.missing_resources[].evidence` 被模型写成字符串，而 schema 只接受数组；现改为 string 或 array 均可。
+- C t011 的 `adapter_error` 实际原因：`read_file` 读取不存在文件抛出 FileNotFoundError，导致整个 worker 失败；现工具层捕获并返回可读的 Observation 错误，允许模型下一步纠正，不再杀死 worker。
+- 13e 已停止；13f 以当前修复重新启动（60min，user flag）。
+- 测试：runtime 9 项通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 Nyx 13d：user flag 成功 + blockage schema 兼容
 
