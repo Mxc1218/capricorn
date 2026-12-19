@@ -246,6 +246,11 @@ def _disposition_tool(workdir: Path):
         if bad:
             return json.dumps({"ok": False, "error": "unknown evidence facts: " + ",".join(bad)}, ensure_ascii=False)
         target = str(arguments.get("target_hypothesis_id") or "")
+        if not target and intent_id:
+            for h in graph.hypotheses.all():
+                if intent_id in (h.tasks or []):
+                    target = h.id
+                    break
         if kind in ("strengthen", "weaken", "confirm", "reject", "inconclusive") and not target:
             return json.dumps({"ok": False, "error": "target_hypothesis_id required for " + kind}, ensure_ascii=False)
         created_h = []
@@ -290,8 +295,18 @@ def _disposition_tool(workdir: Path):
                 out = {"ok": True}
             if not out.get("ok"):
                 return json.dumps({"ok": False, "error": "hypothesis update failed: %s" % (out.get("error") or out)}, ensure_ascii=False)
+        proposed_intents = arguments.get("proposed_intents") or []
+        if proposed and proposed_intents:
+            for item in proposed_intents:
+                if not isinstance(item, dict):
+                    continue
+                if not (item.get("hypothesis") or item.get("hypothesis_id") or item.get("unbound")):
+                    return json.dumps({"ok": False, "error":
+                        "proposed_intent %r 必须填 hypothesis id 绑定到本次 proposed_hypotheses；"
+                        "独立探索必须显式 unbound=true" % (item.get("title") or item.get("objective") or "?")},
+                        ensure_ascii=False)
         created_i = []
-        for item in arguments.get("proposed_intents") or []:
+        for item in proposed_intents:
             if not isinstance(item, dict):
                 continue
             title = str(item.get("title") or item.get("objective") or "").strip()
@@ -364,6 +379,7 @@ def _disposition_tool(workdir: Path):
                     "detail": {"type": "string"},
                     "from_facts": {"type": "array", "items": {"type": "string"}},
                     "hypothesis": {"type": "string"}, "hypothesis_id": {"type": "string"},
+                    "unbound": {"type": "boolean"},
                 },
             }},
             "blockage": {"type": "object", "properties": {

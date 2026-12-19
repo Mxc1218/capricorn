@@ -2,6 +2,15 @@
 
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
+## 2026-12-19 修复 intent→hypothesis 语义边校验
+
+- `report_disposition`：当本次同时提交 `proposed_hypotheses` 和 `proposed_intents` 时，每个 proposed_intent 必须显式填写 `hypothesis`（或 `unbound=true` 表示独立探索），否则拒绝提交并返回明确错误；这可阻止 t003/t004 这类“验证意图”脱离 h002/h003 成为漂浮事实节点。
+- 若当前 intent 已由图链接到某条 hypothesis 且 disposition 没填 target，自动使用该 hypothesis 作为 target，避免验证完成但 h 状态不更新。
+- prompt 同步要求 proposed_intents 绑定 hypothesis id。
+- 这修的是后续运行；12z 的历史图数据不会被追溯改写，需要重跑才能看到新边。
+- 全量 93 项测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 P1：disposition blockage / missing_resources 与审计聚合
 

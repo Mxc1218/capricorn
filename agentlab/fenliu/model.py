@@ -37,7 +37,7 @@ REVIEW_PROMPT = """现在进入 review 阶段。不要调用普通工具，只�
 - 所有 basis / from_facts 必须是上下文中已存在的事实 id（如 f001），禁止把工具输出原文当作 basis；有事实依据时优先 propose 至少一条完整 hypothesis（claim/class/basis/consumer/test_plan/expected_channel/expected_match/success_criteria/kill_criteria）；
 - 验证已有猜想用 confirm/reject/inconclusive；加强/削弱用 strengthen/weaken；
 - 确实没有值得继续的方向才 exhausted，必须在 reason 中说明为什么；
-- 可同时填写 proposed_intents 提交下一步具体小意图；不要写“继续调查”这类空意图。
+- 可同时填写 proposed_intents 提交下一步具体小意图；不要写“继续调查”这类空意图。每个 proposed_intent 如果是在验证本次 proposed_hypotheses 里的某条，必须填对应 hypothesis id；独立探索必须显式 unbound=true。
 - 遇到阻塞可选填 blockage：{blocked_by, reason, missing_resources:[{resource,path,purpose,expected,evidence}], missing_capabilities:[...]}；blocked_by 可为 tool/resource/permission/knowledge/budget/planning/evidence/environment/unknown/none。不要伪造已存在的工具或资源。
 只返回 JSON，不要输出其他内容。"""
 

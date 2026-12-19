@@ -250,7 +250,7 @@ class DispositionToolTests(unittest.IsolatedAsyncioTestCase):
                 }],
                 "proposed_intents": [{
                     "title": "one bounded follow-up", "detail": "check the hidden route",
-                    "from_facts": ["f001"],
+                    "from_facts": ["f001"], "hypothesis": "h001",
                 }],
                 "blockage": {"blocked_by": "resource", "reason": "wordlist absent",
                              "missing_resources": [{"resource": "wordlist",
