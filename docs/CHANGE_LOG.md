@@ -33,6 +33,17 @@
 - 测试验证：任务 id 为 `I001:1`；重复 ensure 返回 REUSED_ACTIVE；关闭后创建 `I001:2`。
 - 运行时还未切换到该物化层；下一步需要接入 TaskSource/runner 与旧的 TaskStore/前端投影。
 - **提交**：7800b9c
+## 2026-12-19 事实因果链：confirm/strengthen/reject 必须引用本轮新产出事实
+
+- `report_disposition` 增加校验：
+  - `strengthen / confirm / reject` 必须带 `evidence_fact_ids`；
+  - 且 evidence 必须包含当前 intent 本轮 `produced` 的事实；
+  - 若当前任务没有产出事实，则要求先 `note` 成功/失败结果，不能只引用旧事实确认。
+- prompt 增加：所有业务行动结束后先用 note 明确记录成功/失败与读到的内容，再提交 disposition；不能只引用旧 fact。
+- 这修复“t005 登录成功但未写出事实，却被报告/确认”的因果链缺口；模型现在必须先写结果事实。
+- 9 项 runtime 测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 P2.2：runner 切到 core Task = Attempt（旧 IntentStore 投影仍在）
 

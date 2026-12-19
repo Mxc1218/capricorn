@@ -248,6 +248,20 @@ def _disposition_tool(workdir: Path):
         bad = [x for x in evidence if x not in known]
         if bad:
             return json.dumps({"ok": False, "error": "unknown evidence facts: " + ",".join(bad)}, ensure_ascii=False)
+        # Causal-chain guard: confirming/strengthening/rejecting a
+        # hypothesis requires evidence created in this task, not only older
+        # facts.  A successful tool call without a note must not silently
+        # become a confirmed hypothesis.
+        if kind in ("strengthen", "confirm", "reject") and intent_id:
+            task = graph.store.get(intent_id)
+            if task is not None:
+                produced = [str(x) for x in (getattr(task, "produced", None) or [])]
+                if not evidence:
+                    return json.dumps({"ok": False, "error": "kind=%s requires evidence_fact_ids produced by this task; record the result with note first" % kind}, ensure_ascii=False)
+                if produced and not (set(evidence) & set(produced)):
+                    return json.dumps({"ok": False, "error": "evidence_fact_ids must include a fact produced by this task: " + ",".join(produced)}, ensure_ascii=False)
+                if not produced:
+                    return json.dumps({"ok": False, "error": "this task has not produced a result fact; record the outcome with note before " + kind}, ensure_ascii=False)
         target = str(arguments.get("target_hypothesis_id") or "")
         if not target and intent_id:
             for h in graph.hypotheses.all():
