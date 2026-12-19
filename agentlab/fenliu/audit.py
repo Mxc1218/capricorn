@@ -86,6 +86,7 @@ def audit(workdir: str | Path) -> dict:
     dispositions = _rows(work / "dispositions.jsonl")
     proposals = _rows(work / "hypothesis_proposals.jsonl")
     relations = _rows(work / "hypothesis_relations.jsonl")
+    hypotheses = _fold_tasks(_rows(work / "hypotheses.jsonl"))
 
     tool_calls = Counter()
     tool_call_tasks = defaultdict(set)
@@ -154,6 +155,26 @@ def audit(workdir: str | Path) -> dict:
             if isinstance(c, dict):
                 capability_gaps.append({"intent_id": d.get("intent"), "blocked_by": by,
                                         **{k: c.get(k) for k in ("capability", "purpose", "expected_output")}})
+
+    # P0 historical replay: a hypothesis with multiple linked intents is a
+    # fragmentation candidate for human review, not an automatic merge.
+    hypothesis_groups = []
+    for hid, h in sorted(hypotheses.items()):
+        tids = [str(x) for x in (h.get("tasks") or [])]
+        linked = [t for t in tids if t in tasks]
+        if not linked:
+            continue
+        hypothesis_groups.append({
+            "hypothesis_id": hid,
+            "status": h.get("status") or "",
+            "claim": str(h.get("claim") or "")[:160],
+            "intent_count": len(linked),
+            "intents": [{"id": tid, "title": str(tasks[tid].get("title") or "")[:120],
+                         "status": tasks[tid].get("status") or "",
+                         "disposition": tasks[tid].get("disposition") or "",
+                         "from_facts": tasks[tid].get("from_facts") or []} for tid in linked],
+            "fragmented": len(linked) > 1,
+        })
 
     invalid_by_task = Counter(str(x.get("task") or "") for x in invalid)
     invalid_tools = Counter(str(x.get("tool") or "") for x in invalid)
@@ -236,6 +257,7 @@ def audit(workdir: str | Path) -> dict:
         "dispositions": len(dispositions),
         "hypothesis_proposals": len(proposals),
         "hypothesis_relations": len(relations),
+        "hypothesis_groups": hypothesis_groups,
         "tools_used": len(tool_rows),
         "disposition_counts": dict(Counter(str(x.get("kind") or "") for x in dispositions)),
         "invalid_calls": len(invalid),
@@ -286,6 +308,13 @@ def write_report(summary: dict) -> Path:
     lines += ["", "## Underlying executables (from run_shell commands)", ""]
     for name, n in sorted(summary.get("underlying_executables", {}).items(), key=lambda x: -x[1]):
         lines.append("- %s x%s" % (name, n))
+    lines += ["", "## Hypothesis→intent fragmentation (P0 review candidates)", ""]
+    for g in summary.get("hypothesis_groups", []):
+        if not g.get("fragmented"):
+            continue
+        lines.append("- %s [%s] intents=%s" % (g["hypothesis_id"], g["status"], g["intent_count"]))
+        for it in g["intents"]:
+            lines.append("  - %s [%s/%s] %s" % (it["id"], it["status"], it["disposition"], it["title"]))
     lines += ["", "## Blockers", ""]
     for name, n in summary.get("blockage_counts", {}).items():
         lines.append("- %s x%s" % (name, n))

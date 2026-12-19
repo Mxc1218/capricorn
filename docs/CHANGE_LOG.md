@@ -26,6 +26,17 @@
 - 9 项 runtime 测试通过。
 - **提交**：1d7ca9f
 
+## 2026-12-19 Intent/Attempt P0：历史回放与碎片化审计
+
+- `tool_audit` 增加 hypothesis→intent 碎片化视图，输出每个 hypothesis 关联的 intent、状态、disposition、title，标记 `fragmented` 候选，不自动合并。
+- 对 13g 回放发现：
+  - 15 intents，8 dispositions；
+  - h001 关联 6 个 intent，其中包含下载/robots/web_enum/gobuster 等不同验收目标，不能按 hypothesis 直接合并；
+  - h002 关联 5 个 intent，全部是“恢复 sshpass.zip 并读明文”，应归为一个 Intent 的多个 Attempt；
+  - h003 关联 2 个 intent，分别是口令验证和 SSH 登录，验收目标不同，不能合并。
+- 结论：canonical 分组必须按 objective/验收条件，不能按 hypothesis 粗分；P0 报告作为示例。
+- **提交**：待提交
+
 
 ## 2026-12-19 修复 A/C worker 失败：blockage evidence schema 与 FileNotFound
 
