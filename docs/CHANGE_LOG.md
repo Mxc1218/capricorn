@@ -23,7 +23,7 @@
 - `tool_audit` 增加 `run_shell` 命令拆解，统计底层可执行程序；另从 disposition 提取字典/词表等资源提及，作为人工复核项。
 - runner 增加 `environment_inventory.json`（二进制路径、可用词表目录），供资源判断使用。
 - 注意：底层命令解析是近似值，不能替代工具目录与人工复核；真正“缺工具”仍需 blockage 与 A/B。
-- **提交**：待提交
+- **提交**：b39d791
 
 ## 2026-12-19 能力审计 P0：tool_audit 与工具目录快照
 
