@@ -42,7 +42,7 @@
 - `note` 仍是事实入口：模型用自己的话总结成功/失败和观察；`confirm/strengthen/reject` 仍需引用本轮任务产出的 fact。
 - 这样因果链是：工具原始证据（eNNN）→ 模型总结 fact（fNNN）→ hypothesis/task 边；原始输出不污染事实图。
 - 9 项 runtime 测试通过。
-- **提交**：待提交
+- **提交**：eacddc2
 
 
 ## 2026-12-19 事实因果链：confirm/strengthen/reject 必须引用本轮新产出事实
