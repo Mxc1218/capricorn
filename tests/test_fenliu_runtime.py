@@ -252,6 +252,9 @@ class DispositionToolTests(unittest.IsolatedAsyncioTestCase):
                     "title": "one bounded follow-up", "detail": "check the hidden route",
                     "from_facts": ["f001"],
                 }],
+                "blockage": {"blocked_by": "resource", "reason": "wordlist absent",
+                             "missing_resources": [{"resource": "wordlist",
+                                                    "path": "/usr/share/wordlists/rockyou.txt"}]},
             }))
             self.assertEqual(obs.findings[0].key, "disposition")
             data = json.loads(obs.value)
@@ -261,6 +264,8 @@ class DispositionToolTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(old.requires_disposition)
             self.assertIn("h001", (root / "hypotheses.jsonl").read_text(encoding="utf-8"))
             self.assertIn("t002", (root / "tasks.jsonl").read_text(encoding="utf-8"))
+            dispositions = (root / "dispositions.jsonl").read_text(encoding="utf-8")
+            self.assertIn("wordlist absent", dispositions)
 
 
 class ReleaseDispositionTests(unittest.TestCase):

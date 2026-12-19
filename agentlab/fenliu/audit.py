@@ -132,6 +132,27 @@ def audit(workdir: str | Path) -> dict:
         if hits:
             resource_mentions.append({"intent_id": d.get("intent"), "kind": d.get("kind"), "hits": hits, "reason": text[:300]})
 
+    blockage_counts = Counter()
+    resource_gaps = []
+    capability_gaps = []
+    blockage_rows = []
+    for d in dispositions:
+        b = d.get("blockage")
+        if not isinstance(b, dict):
+            continue
+        by = str(b.get("blocked_by") or "unknown")
+        blockage_counts[by] += 1
+        blockage_rows.append({"intent_id": d.get("intent"), "kind": d.get("kind"),
+                              "blocked_by": by, "reason": b.get("reason") or ""})
+        for r in b.get("missing_resources") or []:
+            if isinstance(r, dict):
+                resource_gaps.append({"intent_id": d.get("intent"), "blocked_by": by,
+                                      **{k: r.get(k) for k in ("resource", "type", "path", "purpose", "expected")}})
+        for c in b.get("missing_capabilities") or []:
+            if isinstance(c, dict):
+                capability_gaps.append({"intent_id": d.get("intent"), "blocked_by": by,
+                                        **{k: c.get(k) for k in ("capability", "purpose", "expected_output")}})
+
     invalid_by_task = Counter(str(x.get("task") or "") for x in invalid)
     invalid_tools = Counter(str(x.get("tool") or "") for x in invalid)
 
@@ -216,6 +237,9 @@ def audit(workdir: str | Path) -> dict:
         "invalid_calls": len(invalid),
         "underlying_executables": dict(executable_calls.most_common()),
         "resource_mentions": resource_mentions,
+        "blockage_counts": dict(blockage_counts),
+        "resource_gaps": resource_gaps,
+        "capability_gaps": capability_gaps,
         "tool_rows": tool_rows,
         "intent_rows": intent_rows,
         "repeated_sequences": [
@@ -256,6 +280,15 @@ def write_report(summary: dict) -> Path:
     lines += ["", "## Underlying executables (from run_shell commands)", ""]
     for name, n in sorted(summary.get("underlying_executables", {}).items(), key=lambda x: -x[1]):
         lines.append("- %s x%s" % (name, n))
+    lines += ["", "## Blockers", ""]
+    for name, n in summary.get("blockage_counts", {}).items():
+        lines.append("- %s x%s" % (name, n))
+    lines += ["", "## Missing resources", ""]
+    for r in summary.get("resource_gaps", [])[:20]:
+        lines.append("- intent=%s %s" % (r.get("intent_id"), json.dumps(r, ensure_ascii=False)))
+    lines += ["", "## Missing capabilities", ""]
+    for r in summary.get("capability_gaps", [])[:20]:
+        lines.append("- intent=%s %s" % (r.get("intent_id"), json.dumps(r, ensure_ascii=False)))
     lines += ["", "## Possible resource mentions", ""]
     for r in summary.get("resource_mentions", [])[:20]:
         lines.append("- intent=%s kind=%s hits=%s" % (r["intent_id"], r["kind"], ",".join(r["hits"])))

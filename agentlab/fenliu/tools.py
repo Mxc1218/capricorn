@@ -306,9 +306,13 @@ def _disposition_tool(workdir: Path):
             if not out.get("ok"):
                 return json.dumps({"ok": False, "error": "intent rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)
             created_i.append(out.get("intent"))
+        blockage = arguments.get("blockage")
+        if not isinstance(blockage, dict):
+            blockage = None
         record = {"ts": time.time(), "worker": worker, "intent": intent_id, "kind": kind,
                   "reason": reason, "evidence_fact_ids": evidence,
-                  "target_hypothesis_id": target, "hypotheses": created_h, "intents": created_i}
+                  "target_hypothesis_id": target, "hypotheses": created_h, "intents": created_i,
+                  "blockage": blockage}
         try:
             with (workdir / "dispositions.jsonl").open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -361,6 +365,25 @@ def _disposition_tool(workdir: Path):
                     "from_facts": {"type": "array", "items": {"type": "string"}},
                     "hypothesis": {"type": "string"}, "hypothesis_id": {"type": "string"},
                 },
+            }},
+            "blockage": {"type": "object", "properties": {
+                "blocked_by": {"type": "string", "enum": [
+                    "tool", "resource", "permission", "knowledge", "budget",
+                    "planning", "evidence", "environment", "unknown", "none"]},
+                "reason": {"type": "string"},
+                "missing_resources": {"type": "array", "items": {
+                    "type": "object", "properties": {
+                        "resource": {"type": "string"}, "type": {"type": "string"},
+                        "path": {"type": "string"}, "purpose": {"type": "string"},
+                        "expected": {"type": "string"},
+                        "evidence": {"type": "array", "items": {"type": "string"}},
+                    }}},
+                "missing_capabilities": {"type": "array", "items": {
+                    "type": "object", "properties": {
+                        "capability": {"type": "string"}, "purpose": {"type": "string"},
+                        "expected_output": {"type": "string"},
+                        "evidence": {"type": "array", "items": {"type": "string"}},
+                    }}},
             }},
             "worker": {"type": "string"},
             "intent_id": {"type": "string"},

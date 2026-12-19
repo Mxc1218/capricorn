@@ -38,6 +38,7 @@ REVIEW_PROMPT = """现在进入 review 阶段。不要调用普通工具，只�
 - 验证已有猜想用 confirm/reject/inconclusive；加强/削弱用 strengthen/weaken；
 - 确实没有值得继续的方向才 exhausted，必须在 reason 中说明为什么；
 - 可同时填写 proposed_intents 提交下一步具体小意图；不要写“继续调查”这类空意图。
+- 遇到阻塞可选填 blockage：{blocked_by, reason, missing_resources:[{resource,path,purpose,expected,evidence}], missing_capabilities:[...]}；blocked_by 可为 tool/resource/permission/knowledge/budget/planning/evidence/environment/unknown/none。不要伪造已存在的工具或资源。
 只返回 JSON，不要输出其他内容。"""
 
 SYSTEM = """你是 Capricorn 的自主推理 agent，运行在一个通用多 Agent runtime 中。
