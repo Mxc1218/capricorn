@@ -98,10 +98,11 @@ class CapricornTaskSource:
         for h in HypothesisStore(self.workdir / "hypotheses.jsonl").all():
             if h.status not in ("proposed", "running", "inconclusive"):
                 continue
-            active = any(self.store.get(tid) and not self.store.get(tid).ended_at
-                         and self.store.get(tid).status in ("pending", "running")
-                         for tid in (h.tasks or []))
-            if not active:
+            # One automatic verification intent per hypothesis.  After an
+            # attempt has run, retries are explicit and must stay inside the
+            # same objective instead of the materializer spawning a new
+            # crack intent for every inconclusive result.
+            if not (h.tasks or []):
                 self._hypothesis_intent({"hypothesis_id": h.id})
         return self._materialize_pending()
 

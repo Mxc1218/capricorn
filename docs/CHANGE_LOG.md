@@ -17,7 +17,16 @@
 - `Hypothesis` 增加 `merged_into` 字段；proposal/relation 计数进入 tool_audit summary。
 - 语义去重/embedding/LLM Judge 尚未实现；当前是可解释的精确/显式绑定层。
 - 94 项测试通过。
-- **提交**：fcab668
+- **提交**：fcab668## 2026-12-19 调整意图粒度：目标是可验证目标，不是单次工具调用
+
+- `MAX_ACTIONS` 从 2 提到 4，允许一个 intent 内完成“生成候选 → 词表尝试 → 解包 → 读取”等同一目标的多个行动。
+- prompt 改为：intent 是“一个可验证目标”，同一破解/验证目标不要拆成多个 intent；失败重试属于同一 intent 的尝试。
+- TaskSource 的开放 hypothesis 自动验证只创建一次（`h.tasks` 非空后不再自动重复），避免 h002 因多次 inconclusive 被自动派生多个 crack intent。
+- 仍保留模型显式提出新 intent 的能力，但同一目标的重试应由模型在同一 intent 内完成。
+- 9 项 runtime 测试通过。
+- **提交**：待提交
+
+
 ## 2026-12-19 修复 A/C worker 失败：blockage evidence schema 与 FileNotFound
 
 - A t010 的 `invalid_arguments` 实际原因：`blockage.missing_resources[].evidence` 被模型写成字符串，而 schema 只接受数组；现改为 string 或 array 均可。
