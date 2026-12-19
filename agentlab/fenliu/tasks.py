@@ -42,6 +42,7 @@ class CapricornTaskSource:
         self.roles = frozenset(roles or {"executor"})
         self.scheduled_hypotheses: set[str] = set()
         self.materialized: set[str] = set()
+        self._bootstrapped: set[str] = set()
 
     # -- task factories ------------------------------------------------------
     def new_task(self, title: str, detail: str, *, from_facts=None,
@@ -92,6 +93,20 @@ class CapricornTaskSource:
             value = _parse(getattr(finding, "value", None))
             if kind == "hypothesis":
                 self._hypothesis_intent(value)
+        # If the bootstrap task ended without proposing an intent, create one
+        # generic baseline intent (never a scan-specific or "continue" loop).
+        parent_kind = str((parent.payload or {}).get("kind") or "")
+        if parent_kind == "initial" and parent.id not in self._bootstrapped:
+            self._bootstrapped.add(parent.id)
+            pending = [x for x in self.store.all()
+                       if not x.ended_at and x.status in ("pending", "running")]
+            if not pending:
+                ReasoningGraph(self.workdir).propose_intent(
+                    "agent", "首轮基线信息收集",
+                    "读取共享推理图，做一次有界基线检查；note 事实后提出/更新 hypothesis，"
+                    "并用 graph_propose_intent 提交下一步具体意图。",
+                    from_facts=self._recent_fact_ids(5),
+                )
         # Any tool may have proposed a pending intent.  Materialize all
         # unclaimed intents; never create a generic continuation.
         return self._materialize_pending()
@@ -112,7 +127,7 @@ class CapricornTaskSource:
         plan = str((h.action or {}).get("plan") or "")
         detail = "%s\n成功：%s\n停止：%s" % (
             plan, h.success_criteria, "; ".join(h.kill_criteria or []))
-        res = self.graph.propose_intent(
+        res = ReasoningGraph(self.workdir).propose_intent(
             "agent", "验证 %s：%s" % (h.id, h.claim[:80]), detail,
             from_facts=h.basis, hypothesis=hid, priority=2,
         )

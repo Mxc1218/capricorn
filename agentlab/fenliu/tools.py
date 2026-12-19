@@ -106,16 +106,17 @@ class CapricornFunctionTool:
 def _graph_tools(workdir: Path):
     from agentlab.reasoning_graph import ReasoningGraph
 
-    graph = ReasoningGraph(workdir)
+    def g():
+        return ReasoningGraph(workdir)
 
     def read_graph(arguments: dict[str, Any]) -> str:
-        return graph.read_snapshot("agent", fact_limit=int(arguments.get("limit") or 80))
+        return g().read_snapshot("agent", fact_limit=int(arguments.get("limit") or 80))
 
     def propose_hypothesis(arguments: dict[str, Any]) -> str:
         basis = arguments.get("basis") or []
         if isinstance(basis, str):
             basis = [x.strip() for x in basis.split(",") if x.strip()]
-        out = graph.propose_hypothesis(
+        out = g().propose_hypothesis(
             "agent", str(arguments.get("claim") or ""),
             klass=str(arguments.get("class") or "other"),
             basis=[str(x) for x in basis],
@@ -131,7 +132,7 @@ def _graph_tools(workdir: Path):
         return json.dumps(out, ensure_ascii=False)
 
     def update_hypothesis(arguments: dict[str, Any]) -> str:
-        out = graph.update_hypothesis(
+        out = g().update_hypothesis(
             "agent", str(arguments.get("hypothesis_id") or ""),
             str(arguments.get("status") or ""),
             evidence=arguments.get("evidence") or [],
@@ -140,7 +141,7 @@ def _graph_tools(workdir: Path):
         return json.dumps(out, ensure_ascii=False)
 
     def propose_intent(arguments: dict[str, Any]) -> str:
-        out = graph.propose_intent(
+        out = g().propose_intent(
             "agent", str(arguments.get("title") or ""),
             str(arguments.get("detail") or ""),
             from_facts=arguments.get("from_facts") or [],

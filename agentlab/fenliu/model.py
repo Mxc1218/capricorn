@@ -283,13 +283,13 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
             return None
         if self._task_has_hypothesis(ctx):
             return None
-        if data and str(data.get("disposition") or "") in ("exhausted", "inconclusive"):
+        if data and str(data.get("disposition") or "") in ("exhausted", "inconclusive") and not self._task_has_fact(ctx):
             return None
         extra = list(messages) + [{"role": "user", "content":
             "结束前请补一条结构化的推理处置：基于已验证事实提出至少一条完整 hypothesis"
             "（claim/class/basis/consumer/test_plan/expected_channel/expected_match/"
             "success_criteria/kill_criteria），或输出 {\"disposition\":\"exhausted\","
-            "\"note\":\"为什么这个方向已经没有值得继续的工作\"}。只返回 JSON。"}]
+            "\"note\":\"为什么这个方向已经没有值得继续的工作\"}。本任务已经产生了新事实时不能使用 exhausted；只返回 JSON。"}]
         try:
             reply = await asyncio.to_thread(self.llm.chat, extra)
         except Exception as exc:
@@ -302,7 +302,22 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         if not isinstance(data2, dict):
             return None
         if str(data2.get("disposition") or "") in ("exhausted", "inconclusive"):
-            return None
+            if self._task_has_fact(ctx):
+                extra2 = extra + [{"role": "user", "content":
+                    "本任务已经产生新事实，不能 exhausted；必须基于这些事实提出至少一条完整 hypothesis，只返回 JSON。"}]
+                try:
+                    reply2 = await asyncio.to_thread(self.llm.chat, extra2)
+                    self._record_usage(reply2)
+                    tokens += _tokens(reply2)
+                    msg2 = getattr(reply2, "message", None) or {}
+                    data2 = _extract_json(str(msg2.get("content") or ""))
+                except Exception as exc:
+                    log_bridge_error(self.workdir, "model:handoff2", exc)
+                    return None
+                if not isinstance(data2, dict):
+                    return None
+            if str(data2.get("disposition") or "") in ("exhausted", "inconclusive"):
+                return None
         htext = self._prepare_hypothesis(ctx, data2)
         if htext:
             return Decision(tokens=tokens, done=True, hypothesis=htext)
