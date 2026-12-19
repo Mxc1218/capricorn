@@ -37,6 +37,7 @@ class CapricornTaskSource:
         self.scheduled_hypotheses: set[str] = set()
         self._seen_findings: set[str] = set()
         self._planned: set[str] = set()
+        self._analysed: set[str] = set()
 
     # -- task factories ------------------------------------------------------
     def new_task(self, title: str, detail: str, *, from_facts=None,
@@ -103,6 +104,20 @@ class CapricornTaskSource:
                     fid = str(value.get("fact") or value.get("id") or "")
                     if fid.startswith("f"):
                         fact_ids.append(fid)
+        # After a real reconnaissance task produces facts, schedule one
+        # analysis task that can call plan_recon for concrete follow-ups.
+        # Never do this for hypothesis tests / analysis / generic continuation.
+        parent_kind = str((parent.payload or {}).get("kind") or "")
+        skip = parent_kind in ("initial", "analysis", "hypothesis_test", "continuation")
+        if fact_ids and not new_hypothesis_task and not skip and parent.id not in self._analysed:
+            self._analysed.add(parent.id)
+            facts = list(dict.fromkeys(fact_ids))[-5:]
+            made.append(self.new_task(
+                "分析侦察结果并规划下一步",
+                "根据最新事实调用 plan_recon，提交下一步具体任务（Web/FTP/服务深入/漏洞验证等）；"
+                "不要重复已完成的扫描。完成后写计划事实并结束本任务。",
+                from_facts=facts, kind="analysis", parent=parent.id,
+            ))
         return made
 
     # -- helpers -------------------------------------------------------------

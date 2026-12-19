@@ -241,5 +241,22 @@ class ContinuationGuardTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(made2, [])
 
 
+class AnalysisTaskTests(unittest.IsolatedAsyncioTestCase):
+    async def test_scan_fact_schedules_one_analysis_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            source = CapricornTaskSource(root, roles={"executor"})
+            parent = source.new_task("TCP 全端口扫描", "scan", kind="tcp_scan")
+            finding = Finding(kind="fact", key="f001",
+                              value={"kind": "service", "content": "80/tcp http"})
+            made = await source.discover(parent, (finding,))
+            self.assertEqual(len(made), 1)
+            self.assertEqual(made[0].payload["kind"], "analysis")
+            self.assertEqual(made[0].payload["from_facts"], ["f001"])
+            again = await source.discover(parent, (finding,))
+            self.assertEqual(again, [])
+
+
 if __name__ == "__main__":
     unittest.main()

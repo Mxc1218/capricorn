@@ -148,8 +148,8 @@ def _plan_tool(workdir: Path):
     }
     return CapricornFunctionTool(
         "plan_recon",
-        "把首轮信息收集拆成可并行的具体任务。必须给出至少 2 个 tasks，至少覆盖 TCP 全端口扫描、"
-        "UDP top ports、默认脚本/服务版本；Web/其他方向可作为后续任务。每个 task 必须有 title/detail；"
+        "把侦察方向拆成可并行的具体任务。首轮必须至少覆盖 TCP 全端口扫描、UDP top ports、"
+        "默认脚本/服务版本；后续分析任务则提交 Web/FTP/服务深入/漏洞验证等具体任务。每个 task 必须有 title/detail；"
         "该工具只提交任务，不会执行扫描。调用后空闲 worker 会领取这些任务。",
         schema, plan, risk="write", workdir=workdir, finding_factory=findings,
     )
