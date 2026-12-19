@@ -257,6 +257,21 @@ def _disposition_tool(workdir: Path):
         graph = ReasoningGraph(workdir)
         worker = str(arguments.get("worker") or "agent")
         intent_id = str(arguments.get("intent_id") or "")
+        if not intent_id:
+            # Models sometimes call report_disposition directly (not through
+            # the review injection).  Recover the current attempt from the
+            # last runtime event instead of losing the disposition.
+            try:
+                lines = (workdir / "core_events.jsonl").read_text(
+                    encoding="utf-8", errors="replace").splitlines()
+                for line in reversed(lines[-80:]):
+                    e = json.loads(line)
+                    raw = str(e.get("task") or "")
+                    if raw:
+                        intent_id = raw.split(":", 1)[0]
+                        break
+            except Exception:
+                pass
         kind = str(arguments.get("kind") or "")
         reason = str(arguments.get("reason") or "")
         evidence = [str(x) for x in (arguments.get("evidence_fact_ids") or [])]
