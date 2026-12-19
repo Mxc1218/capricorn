@@ -11,6 +11,14 @@
 - 全量 93 项测试通过。
 - **提交**：b133437
 
+## 2026-12-19 关闭 unbound 绕过，13b 验证 h→t 绑定
+
+- `report_disposition` 在同时提交 `proposed_hypotheses` 时，`proposed_intents` 不再允许 `unbound=true`，必须绑定 hypothesis id；独立探索需另拆一次不提交新猜想的 disposition。
+- 13b 实跑中 t002/t003 已分别绑定 h001/h002（h.tasks 有 t002/t003），t004 绑定 h004；不再出现验证 intent 漂浮在事实后面。
+- 仍观察到模型会提出语义重复的 hypothesis（例如 h001/h003 都是 FTP 匿名、h002/h004 都是 Squiddie 账户）；后续需做 hypothesis 去重/合并。
+- 93 项测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 P1：disposition blockage / missing_resources 与审计聚合
 

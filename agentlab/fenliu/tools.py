@@ -300,10 +300,11 @@ def _disposition_tool(workdir: Path):
             for item in proposed_intents:
                 if not isinstance(item, dict):
                     continue
-                if not (item.get("hypothesis") or item.get("hypothesis_id") or item.get("unbound")):
+                if item.get("unbound") or not (item.get("hypothesis") or item.get("hypothesis_id")):
                     return json.dumps({"ok": False, "error":
-                        "proposed_intent %r 必须填 hypothesis id 绑定到本次 proposed_hypotheses；"
-                        "独立探索必须显式 unbound=true" % (item.get("title") or item.get("objective") or "?")},
+                        "本次同时提交了 proposed_hypotheses，proposed_intent %r 不能 unbound；"
+                        "必须填对应 hypothesis id。独立探索请另拆一次不提交新猜想的 disposition。"
+                        % (item.get("title") or item.get("objective") or "?")},
                         ensure_ascii=False)
         created_i = []
         for item in proposed_intents:
