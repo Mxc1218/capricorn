@@ -32,7 +32,7 @@
   - `queued_attempt_tasks`：只物化 queued attempt。
 - 测试验证：任务 id 为 `I001:1`；重复 ensure 返回 REUSED_ACTIVE；关闭后创建 `I001:2`。
 - 运行时还未切换到该物化层；下一步需要接入 TaskSource/runner 与旧的 TaskStore/前端投影。
-- **提交**：待提交
+- **提交**：7800b9c
 
 
 ## 2026-12-19 P1：Intent / Attempt 独立数据模型
