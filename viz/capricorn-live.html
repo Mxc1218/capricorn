@@ -1056,8 +1056,16 @@ function buildLive(api, facts, hyps, tasks){
     const parentMap={};
     tasks.forEach(function(t){
       const uid=upId(t.id), k=String(t.id).toLowerCase(), hp=taskOwner[k];
-      if(hp && idSet[hp]){ parentMap[uid]=hp; return; }
       const ffs=(t.from_facts||[]).map(upId).filter(function(id){ return idSet[id] && fmap[id]; });
+      if(hp && idSet[hp]){
+        // If the task consumes a fact newer than its hypothesis, that fact is
+        // the direct causal predecessor: h -> earlier task -> fact -> this task.
+        let newest=null, newestTs=-1;
+        ffs.forEach(function(id){ const ts=Number((fmap[id]||{}).ts)||0; if(ts>=newestTs){ newestTs=ts; newest=id; } });
+        const hh=hmap[hp]||{}; const hTime=Number(hh.created||hh.updated)||0;
+        if(newest && newestTs>hTime){ parentMap[uid]=newest; return; }
+        parentMap[uid]=hp; return;
+      }
       if(ffs.length) parentMap[uid]=ffs[ffs.length-1];
     });
     facts.forEach(function(f){ const k=String(f.produced_by||'').toLowerCase(); if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id); });
