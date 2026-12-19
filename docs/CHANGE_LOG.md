@@ -35,7 +35,7 @@
   - 支持 source_event_id 幂等、max_attempts、attempt_no。
 - 测试覆盖：同目标去重、事件幂等、单活动 Attempt、关闭后重试。
 - 运行时仍暂时使用旧的 core Task=Intent 映射；下一步 P2 才切换 core Task=Attempt。
-- **提交**：待提交
+- **提交**：4a43c87
 
 
 ## 2026-12-19 Intent/Attempt P0：历史回放与碎片化审计
