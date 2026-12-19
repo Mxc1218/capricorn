@@ -92,8 +92,17 @@ class CapricornTaskSource:
             value = _parse(getattr(finding, "value", None))
             if kind == "hypothesis":
                 self._hypothesis_intent(value)
-        # Any tool may have proposed a pending intent.  Materialize all
-        # unclaimed intents; never create a generic continuation.
+        # Any tool may have proposed a pending intent.  Also make sure an
+        # open hypothesis that has no active verification intent is not lost
+        # just because the model omitted proposed_intents in its disposition.
+        for h in HypothesisStore(self.workdir / "hypotheses.jsonl").all():
+            if h.status not in ("proposed", "running", "inconclusive"):
+                continue
+            active = any(self.store.get(tid) and not self.store.get(tid).ended_at
+                         and self.store.get(tid).status in ("pending", "running")
+                         for tid in (h.tasks or []))
+            if not active:
+                self._hypothesis_intent({"hypothesis_id": h.id})
         return self._materialize_pending()
 
     def _hypothesis_intent(self, value: Any) -> None:
