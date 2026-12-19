@@ -67,7 +67,20 @@
 - EventMapper release 会把 core attempt 状态同步回 AttemptStore。
 - prompt 增加：达到行动上限但目标未完成时用 next_action=continue/retry/change_method，而不是新建 Intent。
 - 12 项测试通过。
-- **提交**：7148422
+- **提交**：7148422## 2026-12-19 运行 shell 隔离：bubblewrap 挂载命名空间
+
+- 之前 run_shell 直接共享整个 /mnt/e，模型会读到上一轮留下的 lab_ftp、work_t*、evidence 等产物。
+- 现在 runner 设置 `FENLIU_SANDBOX=1`，run_shell 通过 bwrap 只暴露：
+  - 当前 run 目录（读写）；
+  - `resources/`（只读）；
+  - 当前 run 自己的 `tmp/` 作为 /tmp；
+  - 其余 /mnt/e 全部隐藏。
+- 已验证：`ls /mnt/e` 只看到 dsh_workspace，无法读取上一轮 bench/lab_ftp；文件工具继续用 `_inside` 限制在 run 目录。
+- 旧 run 13t/13u 已停止，隔离后重开 13v/13w。
+- 9 项 runtime 测试通过。
+- **提交**：待提交
+
+
 ## 2026-12-19 修复 fallback fact 把任务标题/原始输出当事实
 
 - `_force_output_note` 之前在没有模型总结时，会把任务 title + 最后一条 tool observation 拼成事实；这导致 f003 之类的 fact 只是任务标题/原始输出，不是模型总结。

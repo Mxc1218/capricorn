@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -200,8 +201,31 @@ def _run_shell_wsl(workdir: Path, command: str, timeout: int = 60) -> str:
         # ★ 超时要在 Linux 侧也兜一层：taskkill 杀掉的是 wsl.exe（Windows 侧），
         #   里面的 bash/nmap 可能还活着继续跑，占着靶场连接直到自己结束。
         #   timeout 到点先 SIGTERM、5 秒后 SIGKILL（-k 5）；外层 taskkill 只当备份。
-        cmd = ('wsl -d Ubuntu -e timeout -k 5 %ds bash "%s"'
-               % (max(1, int(timeout)), _to_wsl_path(script)))
+        bash_cmd = 'bash "%s"' % _to_wsl_path(script)
+        if _os.environ.get("FENLIU_SANDBOX") == "1":
+            try:
+                import shutil as _shutil
+                if _shutil.which("bwrap"):
+                    run_dir = Path(workdir).resolve()
+                    tmp_dir = run_dir / "tmp"
+                    tmp_dir.mkdir(parents=True, exist_ok=True)
+                    repo = Path(__file__).resolve().parents[1]
+                    resources = repo / "resources"
+                    parts = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/mnt/e"]
+                    cur = Path("/")
+                    for comp in run_dir.parts[1:]:
+                        cur = cur / comp
+                        parts += ["--dir", str(cur)]
+                    parts += ["--bind", str(run_dir), str(run_dir)]
+                    parts += ["--dir", "/mnt/e/dsh_workspace/agentlab/resources"]
+                    parts += ["--ro-bind", str(resources),
+                              "/mnt/e/dsh_workspace/agentlab/resources"]
+                    parts += ["--bind", str(tmp_dir), "/tmp"]
+                    parts += ["--chdir", str(run_dir), "bash", _to_wsl_path(script)]
+                    bash_cmd = " ".join("'" + x.replace("'", "'\\''") + "'" for x in parts)
+            except Exception:
+                pass
+        cmd = ('wsl -d Ubuntu -e timeout -k 5 %ds %s' % (max(1, int(timeout)), bash_cmd))
         return _run_shell(cmd, timeout=timeout + 10)
     except Exception as exc:
         return "[写入脚本失败] %s" % exc
@@ -546,6 +570,29 @@ def _parse_http_enum(raw: str) -> list[dict]:
     return hits
 
 
+def _sandbox_prefix(workdir: Path) -> list[str]:
+    run_dir = Path(workdir).resolve()
+    tmp_dir = run_dir / "tmp"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    resources = Path(__file__).resolve().parents[1] / "resources"
+    parts = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/mnt/e"]
+    cur = Path("/mnt")
+    try:
+        rel = run_dir.relative_to(Path("/mnt/e"))
+        cur = Path("/mnt/e")
+        for comp in rel.parts:
+            cur = cur / comp
+            parts += ["--dir", str(cur)]
+    except ValueError:
+        pass
+    parts += ["--bind", str(run_dir), str(run_dir)]
+    parts += ["--dir", "/mnt/e/dsh_workspace/agentlab/resources"]
+    parts += ["--ro-bind", str(resources), "/mnt/e/dsh_workspace/agentlab/resources"]
+    parts += ["--bind", str(tmp_dir), "/tmp"]
+    parts += ["--chdir", str(run_dir)]
+    return parts
+
+
 def default_registry(workdir: Path) -> Registry:
     reg = Registry()
     workdir = Path(workdir).resolve()
@@ -554,6 +601,13 @@ def default_registry(workdir: Path) -> Registry:
         # 扫全端口这类命令 60 秒不够；用环境变量按需放宽（默认仍是 60）
         import os as _os
         limit = int(_os.environ.get("AGENTLAB_SHELL_TIMEOUT", "60"))
+        if _os.environ.get("FENLIU_SANDBOX") == "1" and _os.path.exists("/usr/bin/bwrap"):
+            try:
+                parts = _sandbox_prefix(workdir) + [
+                    "bash", "-c", "cd %s; %s" % (str(workdir), command)]
+                return _run_shell(" ".join(shlex.quote(x) for x in parts), timeout=limit)
+            except Exception:
+                pass
         if _os.environ.get("AGENTLAB_SHELL", "cmd").lower() == "wsl":
             return _run_shell_wsl(workdir, command, timeout=limit)
         return _run_shell(f'cd "{workdir}" && {command}', timeout=limit)

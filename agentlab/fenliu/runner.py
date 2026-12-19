@@ -77,6 +77,7 @@ def _read_goal(work: pathlib.Path) -> dict[str, Any]:
 
 
 async def run(args, llm=None) -> int:
+    os.environ["FENLIU_SANDBOX"] = "1"
     work = pathlib.Path(args.work)
     work.mkdir(parents=True, exist_ok=True)
     (work / "traces").mkdir(exist_ok=True)
