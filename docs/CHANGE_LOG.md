@@ -65,7 +65,7 @@
 - 新增 `agentlab/fenliu/experiment_report.py`：按运行目录生成 `experiment_report.md`，包含配置、目标达成、任务/Attempt/事实/假设计数、来源、任务列表和问题。
 - 13p/13q 报告已生成；旧数据没有来源/粒度快照，报告如实显示 unknown/{}。
 - 18 项测试通过。
-- **提交**：待提交
+- **提交**：652da50
 
 
 ## 2026-12-19 修复任务无 disposition 静默结束时 run 停住
