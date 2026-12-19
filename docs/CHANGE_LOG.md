@@ -73,7 +73,7 @@
 - `_force_output_note` 之前在没有模型总结时，会把任务 title + 最后一条 tool observation 拼成事实；这导致 f003 之类的 fact 只是任务标题/原始输出，不是模型总结。
 - 现在：没有 answer/总结时不自动造 fact，直接返回 None；原始输出仍保存于 evidence 日志，图里不再出现这种“标题事实”。
 - 9 项 runtime 测试通过。
-- **提交**：待提交
+- **提交**：393a46b
 
 
 ## 2026-12-19 粒度控制器：active 上限、派生深度、每轮新增 Intent 上限、累计预算
