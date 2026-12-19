@@ -30,7 +30,7 @@
   - t004 A、t005 B、t006 C 并行运行，t007 pending；
   - 队列自然由 disposition 的 proposed_intents 和 hypothesis 验证驱动，C 被唤醒。
 - 93 项测试通过。
-- **提交**：待提交
+- **提交**：fb3126a
 
 ## 2026-12-19 阶段一后续：bootstrap 兜底、图缓存与 exhausted 校验
 
