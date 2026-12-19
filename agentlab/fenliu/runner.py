@@ -130,7 +130,17 @@ async def run(args, llm=None) -> int:
                 "ssh", "nc", "dirb", "gobuster", "ffuf", "john", "hashcat", "hydra",
                 "redis-cli", "smbclient", "ftp", "git", "rg"]},
             "wordlist_paths": [],
+            "workspace_wordlists": [],
         }
+        workspace_wl = pathlib.Path(__file__).resolve().parents[2] / "resources" / "wordlists"
+        try:
+            if workspace_wl.is_dir():
+                inventory["workspace_wordlists"].append({
+                    "path": str(workspace_wl),
+                    "entries": sorted(__import__("os").listdir(workspace_wl))[:80],
+                })
+        except OSError:
+            pass
         for base in ["/usr/share/wordlists", "/usr/share/seclists", "/usr/share/dict"]:
             try:
                 if __import__("os").path.isdir(base):

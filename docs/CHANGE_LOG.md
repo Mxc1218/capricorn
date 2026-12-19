@@ -17,6 +17,14 @@
 - **结果**：单元测试通过；当前已启动的 10b 运行仍使用旧代码，结束后会正常回填；下一次运行起 live 图即可实时正确。
 - **提交**：873c9dc
 
+## 2026-12-19 资源补齐：Kali 字典迁入工作区
+
+- 从 Kali `/usr/share/wordlists/rockyou.txt.gz` 迁移到 `agentlab/resources/wordlists/rockyou.txt.gz`，并在 WSL 解压为 `rockyou.txt`（139,921,507 bytes）。
+- `environment_inventory.json` 增加 `workspace_wordlists`；模型 prompt 增加“可用环境资源”（可用二进制、workspace 词表路径），新 run 可直接发现。
+- 未新增破解工具；`fcrackzip` 等仍通过通用 `run_shell` 调用。
+- 未把二进制词表提交到 git。
+- **提交**：待提交
+
 ## 2026-12-19 审计补充：shell 内部命令与资源提及
 
 - 纠正：模型没有注册“破解工具”；它只有通用 `run_shell`，通过环境中的程序（如 fcrackzip/unzip）执行。工具目录中不会出现 fcrackzip。

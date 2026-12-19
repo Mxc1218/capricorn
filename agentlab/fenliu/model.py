@@ -238,6 +238,16 @@ class CapricornModel:
         errors = self._feedback.get(ctx.worker, [])
         error_text = ("\n最近猜想/发现校验错误：\n- " + "\n- ".join(errors[-3:])) if errors else ""
         task_payload = getattr(ctx.task, "payload", {}) or {}
+        resource_text = ""
+        try:
+            inv = json.loads((self.workdir / "environment_inventory.json").read_text(encoding="utf-8"))
+            bins = [k for k, v in (inv.get("binaries") or {}).items() if v]
+            wls = inv.get("workspace_wordlists") or []
+            resource_text = "available binaries: " + ", ".join(bins[:40])
+            if wls:
+                resource_text += "\nwordlists: " + "; ".join(str(w.get("path")) for w in wls)
+        except Exception:
+            pass
         context_text = f"""# 当前运行
 worker: {ctx.worker}    role: {ctx.role}
 task: {ctx.task.id}  {task_payload.get('title', '')}
@@ -252,6 +262,9 @@ target: {state.get('target', '')}
 goal: {state.get('goal', '')}
 finished: {state.get('finished')}
 goal_state: {_short(state.get('goal_state', {}), 1200)}
+
+# 可用环境资源
+{resource_text or "(未记录)"}
 
 # 共享事实（可用 id 做 basis/evidence）
 {facts_text}
