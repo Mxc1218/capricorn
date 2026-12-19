@@ -24,7 +24,7 @@
 - C t011 的 `adapter_error` 实际原因：`read_file` 读取不存在文件抛出 FileNotFoundError，导致整个 worker 失败；现工具层捕获并返回可读的 Observation 错误，允许模型下一步纠正，不再杀死 worker。
 - 13e 已停止；13f 以当前修复重新启动（60min，user flag）。
 - 测试：runtime 9 项通过。
-- **提交**：待提交
+- **提交**：40fbea0
 
 
 ## 2026-12-19 Nyx 13d：user flag 成功 + blockage schema 兼容
