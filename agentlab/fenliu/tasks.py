@@ -20,6 +20,7 @@ from engine.runtime import Finding, Task  # noqa: E402
 from agentlab.hypothesis import HypothesisStore  # noqa: E402
 from agentlab.reasoning_graph import ReasoningGraph  # noqa: E402
 from agentlab.tasks import TaskStore  # noqa: E402
+from .intent_model import AttemptStore  # noqa: E402
 
 
 def _parse(value: Any) -> Any:
@@ -35,13 +36,16 @@ def _parse(value: Any) -> Any:
 
 
 class CapricornTaskSource:
-    def __init__(self, workdir: Path | str, *, roles: set[str] | None = None):
+    def __init__(self, workdir: Path | str, *, roles: set[str] | None = None,
+                 attempts: bool = False):
         self.workdir = Path(workdir)
         self.store = TaskStore(self.workdir / "tasks.jsonl")
         self.graph = ReasoningGraph(self.workdir)
         self.roles = frozenset(roles or {"executor"})
         self.scheduled_hypotheses: set[str] = set()
         self.materialized: set[str] = set()
+        self.attempts = bool(attempts)
+        self.attempt_store = AttemptStore(self.workdir / "attempts.jsonl")
 
     # -- task factories ------------------------------------------------------
     def new_task(self, title: str, detail: str, *, from_facts=None,
@@ -57,6 +61,16 @@ class CapricornTaskSource:
             "hypothesis": str(hypothesis or ""), "kind": kind,
             "parent": str(parent or ""), "intent": old.id,
         }
+        if self.attempts:
+            out = self.attempt_store.ensure_legacy_attempt(old.id, "initial" if kind == "bootstrap" else kind)
+            if out.get("result") == "CREATED":
+                a = out["attempt"]
+                return Task(id=a.id, payload={
+                    **payload, "intent": old.id, "intent_id": old.id,
+                    "attempt_id": a.id, "method": a.method,
+                }, roles=frozenset(roles) if roles is not None else self.roles)
+            return Task(id=old.id, payload=payload,
+                        roles=frozenset(roles) if roles is not None else self.roles)
         return Task(id=old.id, payload=payload,
                     roles=frozenset(roles) if roles is not None else self.roles)
 
@@ -139,15 +153,30 @@ class CapricornTaskSource:
                 continue
             self.materialized.add(old.id)
             hid = next((h.id for h in hyps if old.id in (h.tasks or [])), "")
-            made.append(Task(
-                id=old.id,
-                payload={
-                    "title": old.title, "detail": old.detail,
-                    "from_facts": list(old.from_facts or []),
-                    "hypothesis": hid, "kind": "intent", "intent": old.id,
-                },
-                roles=frozenset(self.roles),
-            ))
+            if self.attempts:
+                out = self.attempt_store.ensure_legacy_attempt(old.id, "intent")
+                if out.get("result") != "CREATED":
+                    continue
+                a = out["attempt"]
+                made.append(Task(
+                    id=a.id,
+                    payload={"title": old.title, "detail": old.detail,
+                             "from_facts": list(old.from_facts or []),
+                             "hypothesis": hid, "kind": "attempt", "intent": old.id,
+                             "intent_id": old.id, "attempt_id": a.id,
+                             "method": a.method},
+                    roles=frozenset(self.roles),
+                ))
+            else:
+                made.append(Task(
+                    id=old.id,
+                    payload={
+                        "title": old.title, "detail": old.detail,
+                        "from_facts": list(old.from_facts or []),
+                        "hypothesis": hid, "kind": "intent", "intent": old.id,
+                    },
+                    roles=frozenset(self.roles),
+                ))
         return made
 
     def _recent_fact_ids(self, limit: int = 5) -> list[str]:

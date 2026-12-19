@@ -214,6 +214,36 @@ class AttemptStore(_Store):
                 intent_store._write(intent)
             return out
 
+    def ensure_legacy_attempt(self, intent_id: str, method: str,
+                              max_actions: int = 4,
+                              source_event_id: str = "") -> dict:
+        """Create an attempt for a legacy (TaskStore) intent.
+
+        Used by the runner cut-over before the whole graph is migrated to
+        IntentStore.  The one-active-attempt invariant is still enforced.
+        """
+        with _MODEL_LOCK, self._lock:
+            rows = self._load()
+            if source_event_id:
+                for a in rows.values():
+                    if a.source_event_id == source_event_id:
+                        return {"result": "IDEMPOTENT", "attempt": a,
+                                "attempt_id": a.id, "intent_id": intent_id}
+            for a in rows.values():
+                if a.intent_id == intent_id and a.status in ACTIVE_ATTEMPT:
+                    return {"result": "REUSED_ACTIVE", "attempt": a,
+                            "attempt_id": a.id, "intent_id": intent_id}
+            nos = [a.attempt_no for a in rows.values() if a.intent_id == intent_id]
+            no = (max(nos) + 1) if nos else 1
+            a = Attempt(id="%s:%d" % (intent_id, no), intent_id=intent_id,
+                        attempt_no=no, method=str(method or "unspecified"),
+                        max_actions=int(max_actions or 4), status="queued",
+                        source_event_id=str(source_event_id or ""),
+                        created=time.time())
+            self._write(a)
+            return {"result": "CREATED", "attempt": a, "attempt_id": a.id,
+                    "intent_id": intent_id}
+
     def close_attempt(self, attempt_id: str, status: str, result: str = "",
                       produced_facts=None) -> Attempt | None:
         with self._lock:

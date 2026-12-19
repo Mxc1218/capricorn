@@ -34,6 +34,17 @@
 - 运行时还未切换到该物化层；下一步需要接入 TaskSource/runner 与旧的 TaskStore/前端投影。
 - **提交**：7800b9c
 
+## 2026-12-19 P2.2：runner 切到 core Task = Attempt（旧 IntentStore 投影仍在）
+
+- `CapricornTaskSource(attempts=True)`：
+  - initial intent 物化为 Attempt，core Task id = `tNNN:1`，payload 带 intent_id/attempt_id；
+  - 旧的 pending intent（来自 graph_propose_intent / hypothesis 自动验证）物化时也创建 Attempt；
+  - 使用 `AttemptStore.ensure_legacy_attempt` 保证同一 legacy intent 同时只有一个活动 Attempt。
+- runner 传入 `attempts=True`；EventMapper 将 `tNNN:1` 映射回旧的 `tNNN` 投影；review 注入 intent_id 时使用 payload.intent_id，保证 disposition 写回旧 Intent。
+- 还没有把 ReasoningGraph/工具层切到 `IntentStore`；Attempt 的关闭/重试、Materializer/ReasonTrigger 和前端 Attempt 折叠都未接。
+- 12 项相关测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 P1：Intent / Attempt 独立数据模型
 

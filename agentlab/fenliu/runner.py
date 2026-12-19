@@ -155,7 +155,7 @@ async def run(args, llm=None) -> int:
     except OSError:
         pass
 
-    source = CapricornTaskSource(work, roles={"executor"})
+    source = CapricornTaskSource(work, roles={"executor"}, attempts=True)
     initial = [source.initial_task(args.target, args.goal)]
     queue = TaskQueue()
     runtime = AgentRuntime(

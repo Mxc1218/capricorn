@@ -431,7 +431,8 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
                 if not err:
                     disp = dict(disp)
                     disp["worker"] = str(ctx.worker)
-                    disp["intent_id"] = str(ctx.task.id)
+                    payload = getattr(ctx.task, "payload", {}) or {}
+                    disp["intent_id"] = str(payload.get("intent_id") or payload.get("intent") or ctx.task.id)
                     return Decision(tokens=tokens, call=ToolCall(name="report_disposition", arguments=disp))
                 last = "disposition 不合法: " + err
             messages = messages + [{"role": "user", "content": last + "。请修正后只返回合法 JSON。"}]

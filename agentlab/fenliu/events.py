@@ -37,7 +37,8 @@ class EventMapper:
     def feed(self, event: Any) -> None:
         kind = str(getattr(event, "kind", "") or "")
         worker = getattr(event, "worker", None) or ""
-        task_id = str(getattr(event, "task", "") or "")
+        raw_task_id = str(getattr(event, "task", "") or "")
+        task_id = raw_task_id.split(":", 1)[0]
         if kind == "claim":
             if not task_id:
                 return
