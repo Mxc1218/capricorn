@@ -21,6 +21,7 @@ from engine.runtime import Capability, Finding, Observation, RolePolicy  # noqa:
 from agentlab.board import Board  # noqa: E402
 from agentlab.tools import Tool as CapricornTool  # noqa: E402
 from agentlab.tools import board_registry  # noqa: E402
+from .evidence import EvidenceStore  # noqa: E402
 
 ROLES = ("researcher", "executor", "verifier")
 
@@ -61,6 +62,7 @@ class CapricornToolAdapter:
                            else Capability.EXECUTE.value)
         self._tool = tool
         self._workdir = workdir
+        self._evidence = EvidenceStore(workdir) if workdir is not None else None
 
     async def execute(self, arguments: dict[str, Any]) -> Observation:
         try:
@@ -85,6 +87,20 @@ class CapricornToolAdapter:
                         "status": arguments.get("status", "unverified"),
                     },
                 ))
+            return Observation(value=value, findings=findings)
+        # Raw observations are evidence, not facts.  The model writes the
+        # interpretation as a note/fact and can reopen the raw output on demand.
+        meta = {"graph_read", "graph_propose_hypothesis", "graph_update_hypothesis",
+                "graph_propose_intent", "graph_declare_goal", "report_disposition",
+                "recall", "read_fact", "read_evidence"}
+        if self._evidence is not None and self.name not in meta:
+            eid = self._evidence.add(tool=self.name, arguments=arguments,
+                                     output=str(value), task_id="")
+            preview = str(value)
+            if len(preview) > 3000:
+                preview = preview[:3000] + "\n...[truncated]"
+            value = ("[evidence %s]\n%s\n[evidence %s; use read_evidence %s for full output]"
+                     % (eid, preview, eid, eid))
         return Observation(value=value, findings=findings)
 
 
@@ -591,6 +607,30 @@ def _goal_tool(workdir: Path):
     )
 
 
+def _evidence_tool(workdir: Path):
+    def read(arguments: dict[str, Any]) -> str:
+        store = EvidenceStore(workdir)
+        eid = str(arguments.get("id") or "")
+        row = store.get(eid)
+        if row is None:
+            return "evidence not found: " + eid
+        text = str(row.get("output") or "")
+        off = max(0, int(arguments.get("offset") or 0))
+        limit = max(1, int(arguments.get("limit") or 4000))
+        return text[off:off + limit]
+
+    return CapricornFunctionTool(
+        "read_evidence",
+        "按需读取工具原始输出证据（eNNN）；事实应由模型用 note 总结，不要把原始输出直接当事实。",
+        {"type": "object", "properties": {
+            "id": {"type": "string"},
+            "offset": {"type": "integer"},
+            "limit": {"type": "integer"},
+        }, "required": ["id"]},
+        read, risk="read", workdir=workdir,
+    )
+
+
 def build_capricorn_tools(workdir: Path | str):
     """Return (tools, policies) for the generic AgentRuntime."""
     workdir = Path(workdir)
@@ -605,6 +645,7 @@ def build_capricorn_tools(workdir: Path | str):
     tools.extend(_graph_tools(workdir))
     tools.append(_disposition_tool(workdir))
     tools.append(_goal_tool(workdir))
+    tools.append(_evidence_tool(workdir))
 
     read_names = frozenset(t.name for t in tools if t.risk == "read")
     all_names = frozenset(t.name for t in tools)

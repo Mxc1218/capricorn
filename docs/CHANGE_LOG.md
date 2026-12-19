@@ -32,7 +32,19 @@
   - `queued_attempt_tasks`：只物化 queued attempt。
 - 测试验证：任务 id 为 `I001:1`；重复 ensure 返回 REUSED_ACTIVE；关闭后创建 `I001:2`。
 - 运行时还未切换到该物化层；下一步需要接入 TaskSource/runner 与旧的 TaskStore/前端投影。
-- **提交**：7800b9c
+- **提交**：7800b9c## 2026-12-19 证据与事实分离：工具原始输出存 evidence，模型 note 写事实
+
+- 新增 `agentlab/fenliu/evidence.py`：
+  - `EvidenceStore` 把工具原始输出写入 `evidence.jsonl`，生成 `eNNN`；
+  - 工具 Observation 只带 `[evidence eNNN]` + 截断预览；
+  - 原始输出不自动进入 `board.jsonl`，不自动成为事实。
+- 新增 `read_evidence(id, offset, limit)` 工具，模型可按需读完整输出。
+- `note` 仍是事实入口：模型用自己的话总结成功/失败和观察；`confirm/strengthen/reject` 仍需引用本轮任务产出的 fact。
+- 这样因果链是：工具原始证据（eNNN）→ 模型总结 fact（fNNN）→ hypothesis/task 边；原始输出不污染事实图。
+- 9 项 runtime 测试通过。
+- **提交**：待提交
+
+
 ## 2026-12-19 事实因果链：confirm/strengthen/reject 必须引用本轮新产出事实
 
 - `report_disposition` 增加校验：
