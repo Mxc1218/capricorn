@@ -9,7 +9,7 @@
 - prompt 同步要求 proposed_intents 绑定 hypothesis id。
 - 这修的是后续运行；12z 的历史图数据不会被追溯改写，需要重跑才能看到新边。
 - 全量 93 项测试通过。
-- **提交**：待提交
+- **提交**：b133437
 
 
 ## 2026-12-19 P1：disposition blockage / missing_resources 与审计聚合
