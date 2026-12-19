@@ -78,7 +78,7 @@
 - 已验证：`ls /mnt/e` 只看到 dsh_workspace，无法读取上一轮 bench/lab_ftp；文件工具继续用 `_inside` 限制在 run 目录。
 - 旧 run 13t/13u 已停止，隔离后重开 13v/13w。
 - 9 项 runtime 测试通过。
-- **提交**：待提交
+- **提交**：bf04dc0
 
 
 ## 2026-12-19 修复 fallback fact 把任务标题/原始输出当事实
