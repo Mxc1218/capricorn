@@ -17,7 +17,7 @@
 - `Hypothesis` 增加 `merged_into` 字段；proposal/relation 计数进入 tool_audit summary。
 - 语义去重/embedding/LLM Judge 尚未实现；当前是可解释的精确/显式绑定层。
 - 94 项测试通过。
-- **提交**：待提交
+- **提交**：fcab668
 
 
 ## 2026-12-19 记录 Jetty 12f→13b 对比
