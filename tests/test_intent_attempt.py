@@ -45,3 +45,24 @@ class IntentAttemptModelTests(unittest.TestCase):
             a3 = attempts.ensure_attempt(intents, iid, "method-b", source_event_id="a3")
             self.assertEqual(a3["result"], "CREATED")
             self.assertEqual(a3["attempt"].attempt_no, 2)
+
+    def test_core_task_id_is_attempt_id_and_retry_gets_new_task(self):
+        from agentlab.fenliu.attempt_runtime import ensure_attempt_task
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            intents = IntentStore(root / "intents.jsonl")
+            attempts = AttemptStore(root / "attempts.jsonl")
+            iid = intents.ensure_intent({"scope_id": "run1", "operation": "summarize",
+                                         "subject_ref": "data", "objective": "生成摘要"})["intent_id"]
+            task, out = ensure_attempt_task(intents, attempts, iid, "method-a")
+            self.assertEqual(out["result"], "CREATED")
+            self.assertEqual(task.id, iid + ":1")
+            self.assertEqual(task.payload["intent_id"], iid)
+            task2, out2 = ensure_attempt_task(intents, attempts, iid, "method-b")
+            self.assertIsNone(task2)
+            self.assertEqual(out2["result"], "REUSED_ACTIVE")
+            attempts.close_attempt(task.id, "failed", "no result")
+            task3, out3 = ensure_attempt_task(intents, attempts, iid, "method-b")
+            self.assertEqual(task3.id, iid + ":2")
+            self.assertEqual(out3["result"], "CREATED")
+

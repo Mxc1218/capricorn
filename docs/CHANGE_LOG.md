@@ -24,7 +24,17 @@
 - TaskSource 的开放 hypothesis 自动验证只创建一次（`h.tasks` 非空后不再自动重复），避免 h002 因多次 inconclusive 被自动派生多个 crack intent。
 - 仍保留模型显式提出新 intent 的能力，但同一目标的重试应由模型在同一 intent 内完成。
 - 9 项 runtime 测试通过。
-- **提交**：1d7ca9f
+- **提交**：1d7ca9f## 2026-12-19 P2.1：core Task = Attempt 物化基础
+
+- 新增 `agentlab/fenliu/attempt_runtime.py`：
+  - `task_for_attempt`：core Task id = attempt id，payload 带 intent_id/attempt_id/objective/method；
+  - `ensure_attempt_task`：同一 intent 同时只有一个活动 attempt；
+  - `queued_attempt_tasks`：只物化 queued attempt。
+- 测试验证：任务 id 为 `I001:1`；重复 ensure 返回 REUSED_ACTIVE；关闭后创建 `I001:2`。
+- 运行时还未切换到该物化层；下一步需要接入 TaskSource/runner 与旧的 TaskStore/前端投影。
+- **提交**：待提交
+
+
 ## 2026-12-19 P1：Intent / Attempt 独立数据模型
 
 - 新增 `agentlab/fenliu/intent_model.py`（暂不切换运行时）：
