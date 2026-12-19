@@ -475,5 +475,27 @@ class BridgeModelNormalizationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("参数无效", "\n".join(model._feedback.get("w1", [])))
 
 
+class BridgeModelInitialPlanTests(unittest.IsolatedAsyncioTestCase):
+    async def test_initial_task_forces_plan_recon_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            ctx = make_context(root)
+            ctx.task = Task(id="t001", payload={"kind": "initial", "title": "recon"})
+            ctx.tools = [SimpleNamespace(name="plan_recon", risk="write",
+                                         parameters={"type": "object"},
+                                         allowed_roles=frozenset({"researcher"}),
+                                         capability="execute")]
+            llm = FakeLLM([json.dumps({"done": True})])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            decision = await model.decide(ctx)
+            self.assertEqual(decision.call.name, "plan_recon")
+            tasks = decision.call.arguments["tasks"]
+            titles = [t["title"] for t in tasks]
+            self.assertIn("TCP 全端口扫描", titles)
+            self.assertIn("UDP top ports 扫描", titles)
+            self.assertIn("服务版本与默认脚本", titles)
+
+
 if __name__ == "__main__":
     unittest.main()

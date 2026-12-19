@@ -56,8 +56,8 @@ class CapricornTaskSource:
         facts = self._recent_fact_ids(5)
         title = "首轮信息收集 %s%s" % (target or "目标", (" " + label) if label else "")
         detail = (
-            "首轮信息收集：先调用 plan_recon，把 TCP 全端口 / UDP top ports / 默认脚本-服务版本 "
-            "等拆成具体任务，再按自己的发现推进；不要自己反复做完全部初扫。"
+            "首轮信息收集：第一步必须调用 plan_recon，把 TCP 全端口 / UDP top ports / 默认脚本-服务版本 "
+            "等拆成具体任务；在 plan_recon 成功前不要先 recall/读文件/扫描。之后按自己的发现推进。"
             "围绕目标「%s」；得到可复核结论后写入事实；提出猜想必须完整并带 basis。"
         ) % (goal or "")
         return self.new_task(title, detail, from_facts=facts, kind="initial")
