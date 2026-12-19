@@ -17,6 +17,18 @@
 - **结果**：单元测试通过；当前已启动的 10b 运行仍使用旧代码，结束后会正常回填；下一次运行起 live 图即可实时正确。
 - **提交**：873c9dc
 
+## 2026-12-19 能力审计 P0：tool_audit 与工具目录快照
+
+- 新增独立离线审计模块 `agentlab/fenliu/audit.py`（不调用 LLM、不改运行中图）：
+  - 按 intent 统计 action/business action/tool calls/facts/tokens/耗时/disposition/invalid calls；
+  - 工具使用统计；重复工具序列；候选复核项；
+  - 输出 `audit/summary.json` 和 `audit/report.md`。
+- runner 启动时写 `tool_catalog.json` 与 `run_metadata.json`。
+- 对 12y 的首轮审计：17 个 intent、9 个 dispositions、0 invalid calls；工具集中度最高的是 run_shell（21 次），graph_read/note/report_disposition 为 meta 工具；多条任务为 inconclusive，需要结合 tool catalog/权限/任务边界再做人工复核。
+- 尚未加入 `blockage/missing_capabilities`、CapabilityGap 聚合和 A/B；按 GPT 建议先拿可信基线。
+- 93 项测试通过。
+- **提交**：待提交
+
 ## 2026-12-19 P0：有界 Intent + 结构化 Disposition
 
 - **IntentController**：每个 intent 默认最多 2 个业务行动；达到上限或模型提前 done 时强制进入 review；review 只能调用 report_disposition；成功提交后下一次 decide 直接 done。

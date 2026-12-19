@@ -114,6 +114,17 @@ async def run(args, llm=None) -> int:
     # model needs tool descriptions for the prompt; build them after builder.
     tools, policies = build_capricorn_tools(work)
     model.tool_descriptions = {t.name: getattr(t, "description", "") for t in tools}
+    try:
+        (work / "tool_catalog.json").write_text(json.dumps({"tools": [
+            {"name": t.name, "risk": getattr(t, "risk", ""),
+             "description": getattr(t, "description", "")}
+            for t in tools]}, ensure_ascii=False, indent=2), encoding="utf-8")
+        (work / "run_metadata.json").write_text(json.dumps({
+            "agents": names, "model": getattr(args, "model", ""),
+            "max_actions": 2, "tool_catalog": "tool_catalog.json",
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
 
     source = CapricornTaskSource(work, roles={"executor"})
     initial = [source.initial_task(args.target, args.goal)]
