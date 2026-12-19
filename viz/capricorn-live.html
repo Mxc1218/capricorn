@@ -543,7 +543,7 @@ function highlight(){
   const linked=to===id||from===id||(join&&n?.targets.includes(nodes.get(to)));
   const aux=el.classList.contains('auxiliary');
   const reveal=to===id||(!join&&from===id)||(join&&n?.targets.some(t=>t.id===to&&t.parent!==n));
-  el.classList.toggle('hiddenEdge',mode==='tree'&&aux&&!SHOW_ALL_RELATIONS);
+  el.classList.toggle('hiddenEdge',mode==='tree'&&aux&&!SHOW_ALL_RELATIONS&&!reveal);
   el.classList.toggle('dimEdge',!!n&&!linked);
   el.classList.toggle('emphasis',!!n&&linked);
  }
