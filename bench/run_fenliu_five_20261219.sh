@@ -18,7 +18,7 @@ run_one() {
   mkdir -p "$work"
   echo "[start] $name $ip $(date -Is)"
   "$PY" -m agentlab.fenliu.runner     --target "$ip" --goal "$goal" --work "$work" \
-    --agents 3 --minutes "$MINUTES" --preflight-timeout 120 \
+    --agents 3 --minutes "$MINUTES" \
     --model deepseek-v4.1-flash > "$work/run.log" 2>&1
   echo "[done] $name rc=$? $(date -Is)"
 }

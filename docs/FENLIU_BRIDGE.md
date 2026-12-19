@@ -112,3 +112,10 @@ Phase A/B 的 85 项测试覆盖：
 - 旧逻辑：任意一个 worker 空闲超过 12 秒就提交一条“继续调查（自动续接）”，导致 Jetty 77 条空任务；
 - 新逻辑：仅在**所有 worker 都空闲**、且持续空闲 `--idle-continue-seconds`（默认 60 秒）后，最多补一条；`0` 可完全关闭；
 - 释放任务时如果没有产出事实，`EventMapper` 会标记“步骤结束，但无事实产出（仅观察/读取）”，不再伪装成有产出的完成。
+
+## 已移除预先收集
+
+- 新 `agentlab.fenliu.runner` 不再执行 preflight，也不再注入 preflight 事实/资产；
+- 运行开始时 board 为空，目标/环境信息完全由 agent 通过工具发现；
+- 旧 `agentlab.reasoning_agents` 的 preflight 仍保留（旧 runner 兼容），新 Fenliu 实验已不使用。
+- 20261219-10b 是首个无 preflight 的十靶实验（08:12:54 启动）。

@@ -30,12 +30,9 @@ from .model import CapricornModel  # noqa: E402
 from .tasks import CapricornTaskSource  # noqa: E402
 from .tools import build_capricorn_tools  # noqa: E402
 
-from agentlab.assets import AssetStore  # noqa: E402
 from agentlab.goal import GoalSpec, write_spec  # noqa: E402
 from agentlab.hypothesis import HypothesisStore  # noqa: E402
 from agentlab.llm import LLM  # noqa: E402
-from agentlab.preflight import run_preflight  # noqa: E402
-from agentlab.reasoning_graph import ReasoningGraph  # noqa: E402
 
 
 def _kind_for_goal(goal: str) -> str:
@@ -97,21 +94,11 @@ async def run(args, llm=None) -> int:
     (work / "hint.txt").write_text("", encoding="utf-8")
     (work / "tasks.jsonl").touch(exist_ok=True)
 
-    graph = ReasoningGraph(work, target=args.target, goal=args.goal)
-    assets = AssetStore(work)
-    preflight_summary = None
+    # Explicitly no pre-collection. Agents start with an empty board and must
+    # discover and record everything through their own tools.
     preflight_meta = None
-    if not args.no_preflight:
-        preflight_summary = run_preflight(args.target, work, graph, assets,
-                                          timeout=args.preflight_timeout)
-        preflight_meta = {
-            "ok": bool(preflight_summary.get("ok")),
-            "source": preflight_summary.get("source"),
-            "open_ports": len(preflight_summary.get("open_ports") or []),
-            "web": len(preflight_summary.get("web") or []),
-            "duration_s": preflight_summary.get("duration_s"),
-            "scan_error": preflight_summary.get("scan_error") or "",
-        }
+    # Keep old result schemas tolerant: no assets/board files are synthesized
+    # here, because that would recreate the removed preflight hints.
 
     started_at = time.time()
     total_seconds = max(30.0, float(args.minutes) * 60.0)
@@ -275,8 +262,6 @@ def main(argv=None) -> int:
     ap.add_argument("--model", default="deepseek-v4.1-flash")
     ap.add_argument("--base-url", default=os.environ.get(
         "OPENCODE_BASE_URL", "https://opencode.ai/inference/go/v1"))
-    ap.add_argument("--no-preflight", action="store_true")
-    ap.add_argument("--preflight-timeout", type=float, default=120.0)
     ap.add_argument("--total-tokens", type=int, default=24_000_000)
     ap.add_argument("--worker-tokens", type=int, default=8_000_000)
     ap.add_argument("--total-steps", type=int, default=1200)
