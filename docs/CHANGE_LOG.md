@@ -28,7 +28,7 @@
   - tasks 5（4 done / 1 failed），facts 5，hyps 9，disps 4
   - result.json flag_kind=user，elapsed=158.0
 - 13c 的失败是 schema 不接受字符串型 missing_capabilities；不是推理失败。
-- **提交**：待提交
+- **提交**：62282fa
 
 
 ## 2026-12-19 记录 Jetty 12f→13b 对比
