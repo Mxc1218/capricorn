@@ -101,11 +101,17 @@ class CapricornTaskSource:
             raise
 
     def _discover(self, parent: Task, findings: tuple[Finding, ...]):
+        made: list[Task] = []
         for finding in findings or []:
             kind = str(getattr(finding, "kind", ""))
+            key = str(getattr(finding, "key", "") or "")
             value = _parse(getattr(finding, "value", None))
             if kind == "hypothesis":
                 self._hypothesis_intent(value)
+            if kind == "evidence" and key == "disposition" and isinstance(value, dict):
+                task = self._continuation_task(value)
+                if task is not None:
+                    made.append(task)
         # Any tool may have proposed a pending intent.  Also make sure an
         # open hypothesis that has no active verification intent is not lost
         # just because the model omitted proposed_intents in its disposition.
@@ -118,7 +124,38 @@ class CapricornTaskSource:
             # crack intent for every inconclusive result.
             if not (h.tasks or []):
                 self._hypothesis_intent({"hypothesis_id": h.id})
-        return self._materialize_pending()
+        made.extend(self._materialize_pending())
+        return made
+
+    def _continuation_task(self, value: dict):
+        if not self.attempts:
+            return None
+        action = str(value.get("next_action") or "").strip().lower()
+        if action not in ("continue", "retry", "change_method"):
+            return None
+        intent_id = str(value.get("intent_id") or "").strip()
+        if not intent_id:
+            return None
+        spec = value.get("next_attempt") if isinstance(value.get("next_attempt"), dict) else {}
+        method = str(spec.get("method") or action)
+        out = self.attempt_store.ensure_legacy_attempt(
+            intent_id, method, max_actions=int(spec.get("max_actions") or 4))
+        if out.get("result") != "CREATED":
+            return None
+        a = out["attempt"]
+        old = self.store.get(intent_id) or {}
+        title = str(getattr(old, "title", "") or intent_id)
+        detail = str(getattr(old, "detail", "") or title)
+        return Task(
+            id=a.id,
+            payload={"title": title, "detail": detail,
+                     "from_facts": list(getattr(old, "from_facts", []) or []),
+                     "hypothesis": "", "kind": "attempt", "intent": intent_id,
+                     "intent_id": intent_id, "attempt_id": a.id,
+                     "method": method, "max_actions": a.max_actions,
+                     "next_action": action},
+            roles=frozenset(self.roles),
+        )
 
     def _hypothesis_intent(self, value: Any) -> None:
         data = value if isinstance(value, dict) else {}

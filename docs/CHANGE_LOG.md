@@ -56,7 +56,20 @@
 - prompt 明确：objective 是结果型目标，不含工具；method 是本次执行方式；同一 objective 不新建 intent。
 - 现有历史数据不自动改写；新 run 的 t019/t020 这类“对象相同、工具不同”的意图会被合并。
 - 28 项相关测试通过。
-- **提交**：de03c93
+- **提交**：de03c93## 2026-12-19 P1：continuation（同一 Intent 的下一次 Attempt）
+
+- `report_disposition` 增加 `next_action`（resolve/continue/retry/change_method/wait/stop）和 `next_attempt`（kind/method/max_actions/checkpoint_ref）。
+- 当 next_action 为 continue/retry/change_method 时：
+  - 关闭当前 Intent 的活动 Attempt；
+  - 记录 disposition；
+  - TaskSource 收到 disposition finding 后创建新的 Attempt（tNNN:2），不新建 Intent；
+  - 新 core Task id 为 attempt id，payload 带 intent_id/method/max_actions。
+- EventMapper release 会把 core attempt 状态同步回 AttemptStore。
+- prompt 增加：达到行动上限但目标未完成时用 next_action=continue/retry/change_method，而不是新建 Intent。
+- 12 项测试通过。
+- **提交**：待提交
+
+
 ## 2026-12-19 P0：粒度快照、Intent 来源与实验报告
 
 - 新增 `granularity.json`：启动时记录 MAX_ACTIONS、max_attempts、max_total_actions、自动验证/去重策略、prompt 版本等实际配置。

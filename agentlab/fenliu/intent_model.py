@@ -244,6 +244,20 @@ class AttemptStore(_Store):
             return {"result": "CREATED", "attempt": a, "attempt_id": a.id,
                     "intent_id": intent_id}
 
+    def close_active_for_intent(self, intent_id: str, status: str = "done",
+                                result: str = "") -> int:
+        """Close the active attempt before a continuation is materialized."""
+        n = 0
+        with _MODEL_LOCK, self._lock:
+            for a in self._load().values():
+                if a.intent_id == intent_id and a.status in ACTIVE_ATTEMPT:
+                    a.status = status
+                    a.result = str(result or "")
+                    a.ended = time.time()
+                    self._write(a)
+                    n += 1
+        return n
+
     def close_attempt(self, attempt_id: str, status: str, result: str = "",
                       produced_facts=None) -> Attempt | None:
         with self._lock:

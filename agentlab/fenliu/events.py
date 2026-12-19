@@ -11,6 +11,7 @@ ensure_core()
 
 from agentlab.board import Board  # noqa: E402
 from agentlab.tasks import TaskStore  # noqa: E402
+from .intent_model import AttemptStore  # noqa: E402
 
 
 class EventMapper:
@@ -25,6 +26,7 @@ class EventMapper:
         self._last_answer: dict[str, str] = {}
         self._failed: set[str] = set()
         self._produced_by_event: dict[str, list[str]] = {}
+        self._attempts = AttemptStore(self.workdir / "attempts.jsonl")
 
     def _abs(self, seconds: float) -> float:
         return self.started_at + max(0.0, float(seconds or 0.0))
@@ -75,6 +77,11 @@ class EventMapper:
                 if not task.produced and not task.result:
                     task.result = "步骤结束，但无事实产出（仅观察/读取）"
                 self.store.update(task)
+                if ":" in raw_task_id:
+                    self._attempts.close_attempt(
+                        raw_task_id,
+                        "done" if task.status == "done" else "failed",
+                        str(task.result or ""), list(task.produced or []))
             return
         if kind in ("fact", "evidence"):
             key = str(getattr(event, "key", "") or "")

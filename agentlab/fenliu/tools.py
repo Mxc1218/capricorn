@@ -277,6 +277,8 @@ def _disposition_tool(workdir: Path):
                 pass
         kind = str(arguments.get("kind") or "")
         reason = str(arguments.get("reason") or "")
+        next_action = str(arguments.get("next_action") or "").strip().lower()
+        next_attempt = arguments.get("next_attempt") if isinstance(arguments.get("next_attempt"), dict) else {}
         evidence = [str(x) for x in (arguments.get("evidence_fact_ids") or [])]
         known = {f.id for f in graph.board.all()}
         bad = [x for x in evidence if x not in known]
@@ -448,7 +450,14 @@ def _disposition_tool(workdir: Path):
         blockage = arguments.get("blockage")
         if not isinstance(blockage, dict):
             blockage = None
+        if next_action in ("continue", "retry", "change_method") and intent_id:
+            try:
+                from .intent_model import AttemptStore
+                AttemptStore(workdir).close_active_for_intent(intent_id, "continued", reason)
+            except Exception:
+                pass
         record = {"ts": time.time(), "worker": worker, "intent": intent_id, "kind": kind,
+                  "next_action": next_action, "next_attempt": next_attempt,
                   "reason": reason, "evidence_fact_ids": evidence,
                   "target_hypothesis_id": target, "hypotheses": created_h, "intents": created_i,
                   "blockage": blockage, "resolved_hypotheses": local_map,
@@ -505,6 +514,12 @@ def _disposition_tool(workdir: Path):
                 "propose", "strengthen", "weaken", "confirm", "reject",
                 "inconclusive", "exhausted"]},
             "reason": {"type": "string"},
+            "next_action": {"type": "string", "enum": ["resolve", "continue", "retry", "change_method", "wait", "stop"]},
+            "next_attempt": {"type": "object", "properties": {
+                "kind": {"type": "string"}, "method": {"type": "string"},
+                "max_actions": {"type": "integer"},
+                "checkpoint_ref": {"type": "string"},
+            }},
             "evidence_fact_ids": {"type": "array", "items": {"type": "string"}},
             "target_hypothesis_id": {"type": "string"},
             "proposed_hypotheses": {"type": "array", "items": hschema},
