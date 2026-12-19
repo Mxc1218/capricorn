@@ -24,7 +24,7 @@
 - TaskSource 的开放 hypothesis 自动验证只创建一次（`h.tasks` 非空后不再自动重复），避免 h002 因多次 inconclusive 被自动派生多个 crack intent。
 - 仍保留模型显式提出新 intent 的能力，但同一目标的重试应由模型在同一 intent 内完成。
 - 9 项 runtime 测试通过。
-- **提交**：待提交
+- **提交**：1d7ca9f
 
 
 ## 2026-12-19 修复 A/C worker 失败：blockage evidence schema 与 FileNotFound
