@@ -35,7 +35,7 @@
   - h002 关联 5 个 intent，全部是“恢复 sshpass.zip 并读明文”，应归为一个 Intent 的多个 Attempt；
   - h003 关联 2 个 intent，分别是口令验证和 SSH 登录，验收目标不同，不能合并。
 - 结论：canonical 分组必须按 objective/验收条件，不能按 hypothesis 粗分；P0 报告作为示例。
-- **提交**：待提交
+- **提交**：48cd082
 
 
 ## 2026-12-19 修复 A/C worker 失败：blockage evidence schema 与 FileNotFound
