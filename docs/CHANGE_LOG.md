@@ -48,7 +48,7 @@
 - 修复：tree_data 读取 core event 的 task 时统一 `split(":",1)[0]` 归一化到 legacy intent ID。
 - 验证 13i/13j 的 fact producer 全部能挂回任务；孤儿 fact 为 0。
 - 这解释并修复“只有 5 列”的一个直接原因；真正多父关系仍使用主父+交叉边显示。
-- **提交**：待提交
+- **提交**：83f4c84
 
 
 ## 2026-12-19 负结果任务不再直接 failed
