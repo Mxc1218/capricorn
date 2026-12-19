@@ -311,7 +311,8 @@ class ReasoningGraph:
 
     # -- 认领 / 收尾 ---------------------------------------------------------
     def propose_intent(self, agent: str, title: str, detail: str = "", from_facts=None,
-                       hypothesis: str = "", priority: int = 2) -> dict:
+                       hypothesis: str = "", priority: int = 2,
+                       objective: str = "", method: str = "") -> dict:
         title = str(title or "").strip()
         if not title:
             return {"ok": False, "error": "title 不能为空"}
@@ -333,7 +334,26 @@ class ReasoningGraph:
                     return {"ok": False, "error": "没有这条猜想: " + hid}
                 if h.status in ("confirmed", "rejected", "dropped"):
                     return {"ok": False, "error": "猜想 %s 已是 %s（已结）" % (h.id, h.status)}
-            t = self.store.add(title, detail or title, from_facts, priority=priority)
+            import re as _re
+            norm = lambda s: _re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(s or "").lower())
+            obj = str(objective or title or "").strip()
+            for existing in self.store.all():
+                if existing.status not in ("pending", "running"):
+                    continue
+                if norm(existing.objective or existing.title) != norm(obj):
+                    continue
+                if method and method not in (existing.method or ""):
+                    existing.method = (existing.method + ("; " if existing.method else "") + method)
+                    self.store.update(existing)
+                if h is not None and existing.id not in (h.tasks or []):
+                    h.tasks = list(h.tasks or []) + [existing.id]
+                    self.hypotheses.update(h)
+                return {"ok": True, "intent": existing.id, "reused": True,
+                        "objective": obj, "method": existing.method or method,
+                        "title": existing.title, "from_facts": existing.from_facts,
+                        "hypothesis": hypothesis}
+            t = self.store.add(obj, detail or obj, from_facts, priority=priority,
+                               objective=obj, method=method)
             t.status = "pending"
             t.worker = ""
             t.requires_disposition = True

@@ -181,6 +181,8 @@ def _graph_tools(workdir: Path):
             from_facts=arguments.get("from_facts") or [],
             hypothesis=str(arguments.get("hypothesis") or ""),
             priority=int(arguments.get("priority") or 2),
+            objective=str(arguments.get("objective") or arguments.get("title") or ""),
+            method=str(arguments.get("method") or ""),
         )
         return json.dumps(out, ensure_ascii=False)
 
@@ -424,14 +426,19 @@ def _disposition_tool(workdir: Path):
         for item in proposed_intents:
             if not isinstance(item, dict):
                 continue
-            title = str(item.get("title") or item.get("objective") or "").strip()
+            objective = str(item.get("objective") or "").strip()
+            title = str(objective or item.get("title") or "").strip()
             detail = str(item.get("detail") or title).strip()
+            method = str(item.get("method") or "").strip()
+            if objective and method and method not in detail:
+                detail = detail + "\n方法: " + method
             if not title:
                 continue
             out = graph.propose_intent(
                 worker, title, detail,
                 from_facts=item.get("from_facts") or [],
                 hypothesis=local_map.get(str(item.get("hypothesis") or item.get("hypothesis_id") or ""), str(item.get("hypothesis") or item.get("hypothesis_id") or "")),
+                objective=objective or title, method=method,
             )
             if not out.get("ok"):
                 return json.dumps({"ok": False, "error": "intent rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)
@@ -503,6 +510,7 @@ def _disposition_tool(workdir: Path):
                 "type": "object",
                 "properties": {
                     "title": {"type": "string"}, "objective": {"type": "string"},
+                    "method": {"type": "string"},
                     "detail": {"type": "string"},
                     "from_facts": {"type": "array", "items": {"type": "string"}},
                     "hypothesis": {"type": "string"}, "hypothesis_id": {"type": "string"},

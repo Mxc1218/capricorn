@@ -48,7 +48,17 @@
 - 修复：tree_data 读取 core event 的 task 时统一 `split(":",1)[0]` 归一化到 legacy intent ID。
 - 验证 13i/13j 的 fact producer 全部能挂回任务；孤儿 fact 为 0。
 - 这解释并修复“只有 5 列”的一个直接原因；真正多父关系仍使用主父+交叉边显示。
-- **提交**：83f4c84
+- **提交**：83f4c84## 2026-12-19 Intent 去重：objective / method 分离
+
+- Task 增加 `objective` / `method` 字段；`ReasoningGraph.propose_intent` 支持 objective/method。
+- `propose_intent` 对 pending/running 的同一 objective 复用已有 intent，不再新建；新 method 追加到已有 intent 的 method 字段（相同 objective 的不同执行方式只记录方法，不产生新 Intent）。
+- `report_disposition.proposed_intents` 和 `graph_propose_intent` 接收 objective/method；title 优先使用 objective，method 写入 detail。
+- prompt 明确：objective 是结果型目标，不含工具；method 是本次执行方式；同一 objective 不新建 intent。
+- 现有历史数据不自动改写；新 run 的 t019/t020 这类“对象相同、工具不同”的意图会被合并。
+- 28 项相关测试通过。
+- **提交**：待提交
+
+
 ## 2026-12-19 证据事实优先挂在 hypothesis 下
 
 - 前端 fact 父节点规则调整：

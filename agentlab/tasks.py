@@ -21,6 +21,8 @@ class Task:
     id: str
     title: str
     detail: str
+    objective: str = ""      # 结果型目标；title 可保持展示用
+    method: str = ""         # 本 intent 的执行方法，仅作为 Attempt 建议
     from_facts: list[str] = field(default_factory=list)   # 派这条任务的依据
     status: str = "pending"                               # pending/running/done/failed/merged
     result: str = ""
@@ -52,7 +54,7 @@ class TaskStore:
             fh.write(json.dumps(asdict(task), ensure_ascii=False) + "\n")
 
     def add(self, title: str, detail: str, from_facts: list[str] | None = None,
-            priority: int = 2) -> Task:
+            priority: int = 2, objective: str = "", method: str = "") -> Task:
         with self._lock:
             existing = self.all()
             nums = [int(t.id[1:]) for t in existing if t.id[1:].isdigit()]
@@ -61,6 +63,7 @@ class TaskStore:
                 title=title,
                 detail=detail,
                 from_facts=[f for f in (from_facts or []) if f],
+                objective=str(objective or ""), method=str(method or ""),
                 created=time.time(),
                 priority=min(3, max(1, priority)),
             )
