@@ -43,7 +43,7 @@
 - runner 传入 `attempts=True`；EventMapper 将 `tNNN:1` 映射回旧的 `tNNN` 投影；review 注入 intent_id 时使用 payload.intent_id，保证 disposition 写回旧 Intent。
 - 还没有把 ReasoningGraph/工具层切到 `IntentStore`；Attempt 的关闭/重试、Materializer/ReasonTrigger 和前端 Attempt 折叠都未接。
 - 12 项相关测试通过。
-- **提交**：待提交
+- **提交**：27aaa80
 
 
 ## 2026-12-19 P1：Intent / Attempt 独立数据模型
