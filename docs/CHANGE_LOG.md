@@ -25,6 +25,18 @@
 - 仍保留模型显式提出新 intent 的能力，但同一目标的重试应由模型在同一 intent 内完成。
 - 9 项 runtime 测试通过。
 - **提交**：1d7ca9f
+## 2026-12-19 P1：Intent / Attempt 独立数据模型
+
+- 新增 `agentlab/fenliu/intent_model.py`（暂不切换运行时）：
+  - `IntentStore` / `AttemptStore` JSONL 持久化；
+  - `ensure_intent(spec, source_event_id)` 统一创建/复用入口；
+  - canonical key 由 scope/operation/subject/input/output/required_checks/completion_criteria 生成，明确排除 title、tool、hypothesis_ids；
+  - `ensure_attempt` 保证同一 Intent 同时只有一个 queued/running/reviewing Attempt；
+  - 支持 source_event_id 幂等、max_attempts、attempt_no。
+- 测试覆盖：同目标去重、事件幂等、单活动 Attempt、关闭后重试。
+- 运行时仍暂时使用旧的 core Task=Intent 映射；下一步 P2 才切换 core Task=Attempt。
+- **提交**：待提交
+
 
 ## 2026-12-19 Intent/Attempt P0：历史回放与碎片化审计
 
