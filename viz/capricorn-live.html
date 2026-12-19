@@ -1068,7 +1068,18 @@ function buildLive(api, facts, hyps, tasks){
       }
       if(ffs.length) parentMap[uid]=ffs[ffs.length-1];
     });
-    facts.forEach(function(f){ const k=String(f.produced_by||'').toLowerCase(); if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id); });
+    facts.forEach(function(f){
+      const uid=upId(f.id), ft=Number(f.ts)||0;
+      let hp='', hTs=-1;
+      hyps.forEach(function(hh){
+        if((hh.evidence||[]).map(upId).indexOf(uid)<0) return;
+        const tt=Number(hh.created||hh.updated)||0;
+        if(ft>tt && tt>=hTs){ hTs=tt; hp=upId(hh.id); }
+      });
+      if(hp){ parentMap[uid]=hp; return; }
+      const k=String(f.produced_by||'').toLowerCase();
+      if(k && tm[k]) parentMap[uid]=upId(tm[k].id);
+    });
     // A hypothesis can have several basis facts.  The tree needs one parent;
     // use the newest/last basis as the primary support (the others stay as
     // cross-links), instead of always taking basis[0].
