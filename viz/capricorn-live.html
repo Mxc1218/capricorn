@@ -1066,7 +1066,10 @@ function buildLive(api, facts, hyps, tasks){
     // cross-links), instead of always taking basis[0].
     hyps.forEach(function(hh){
       const bs=(hh.basis||[]).map(upId).filter(function(x){ return fmap[x]; });
-      if(bs.length) parentMap[upId(hh.id)]=bs[bs.length-1];
+      if(!bs.length) return;
+      let pick=bs[bs.length-1], bestTs=-1;
+      bs.forEach(function(x){ const ts=Number((fmap[x]||{}).ts)||0; if(ts>=bestTs){ bestTs=ts; pick=x; } });
+      parentMap[upId(hh.id)]=pick;
     });
     // 断环：沿 parentMap 发现环就把环上的入口节点挂回源头
     allIds.forEach(function(start){
