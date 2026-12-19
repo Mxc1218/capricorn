@@ -3,6 +3,16 @@
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
 
+## 2026-12-19 P1：disposition blockage / missing_resources 与审计聚合
+
+- `report_disposition` 增加可选 `blockage`：`blocked_by`、`reason`、`missing_resources`、`missing_capabilities`；写入 `dispositions.jsonl`。
+- review prompt 增加 blockage 说明和分类枚举。
+- `tool_audit` 增加 `blockage_counts`、`resource_gaps`、`capability_gaps`，报告增加对应章节。
+- 测试覆盖 blockage 写入；全量 93 项通过。
+- 注意：blockage 仍是模型自报，不能直接当结论；资源是否真缺需结合 environment_inventory 和实际日志。
+- **提交**：e6fe598
+
+
 ## 2026-12-19 移除新 runner 的预先收集
 
 - **问题**：新 Fenliu runner 仍在启动时执行 preflight 并把端口/服务/HTTP 扫描结果预先写入黑板和资产图，等于给 agent 喂了初始信息。
