@@ -52,7 +52,7 @@
 - Observation 显示 `[evidence path: evidence/eNNN.log]` 和截断预览；`read_evidence` 接受路径或 eNNN。
 - 证据不作为节点进入推理图；前端只在事实详情的“证据路径”字段展示。
 - 9/12 项相关测试通过。
-- **提交**：待提交
+- **提交**：15485ad
 
 
 ## 2026-12-19 事实因果链：confirm/strengthen/reject 必须引用本轮新产出事实
