@@ -9,7 +9,17 @@
 - prompt 同步要求 proposed_intents 绑定 hypothesis id。
 - 这修的是后续运行；12z 的历史图数据不会被追溯改写，需要重跑才能看到新边。
 - 全量 93 项测试通过。
-- **提交**：b133437
+- **提交**：b133437## 2026-12-19 Hypothesis Resolution P0/P1 最小实现
+
+- review context 注入已有 hypothesis（开放最近 10 条 + 已关闭最近 5 条）；prompt 要求重复时复用 id、相关时填 related ids。
+- `report_disposition` 支持 `local_id`、`duplicate_of`、批次内精确 claim 去重；重复时返回 canonical id，不创建新 h，合并 basis，记录 relation/proposal。
+- 新增 `hypothesis_proposals.jsonl`（每次提交尝试）和 `hypothesis_relations.jsonl`；`report_disposition` 返回 `resolved_hypotheses`；intent 引用支持 local_id→canonical 重定向。
+- `Hypothesis` 增加 `merged_into` 字段；proposal/relation 计数进入 tool_audit summary。
+- 语义去重/embedding/LLM Judge 尚未实现；当前是可解释的精确/显式绑定层。
+- 94 项测试通过。
+- **提交**：待提交
+
+
 ## 2026-12-19 记录 Jetty 12f→13b 对比
 
 - 新增 `docs/FENLIU_EXPERIMENT_COMPARISON.md`，汇总 12f/12y/12z/13a/13b 的统一条件、改动时间线和指标对比。

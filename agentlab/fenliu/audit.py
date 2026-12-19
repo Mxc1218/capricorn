@@ -84,6 +84,8 @@ def audit(workdir: str | Path) -> dict:
     events = _rows(work / "core_events.jsonl")
     invalid = _rows(work / "bridge_invalid_calls.jsonl")
     dispositions = _rows(work / "dispositions.jsonl")
+    proposals = _rows(work / "hypothesis_proposals.jsonl")
+    relations = _rows(work / "hypothesis_relations.jsonl")
 
     tool_calls = Counter()
     tool_call_tasks = defaultdict(set)
@@ -232,6 +234,8 @@ def audit(workdir: str | Path) -> dict:
         "workdir": str(work),
         "intents": len(intent_rows),
         "dispositions": len(dispositions),
+        "hypothesis_proposals": len(proposals),
+        "hypothesis_relations": len(relations),
         "tools_used": len(tool_rows),
         "disposition_counts": dict(Counter(str(x.get("kind") or "") for x in dispositions)),
         "invalid_calls": len(invalid),
@@ -261,6 +265,8 @@ def write_report(summary: dict) -> Path:
         "候选只表示需要人工复核，不代表结论。", "",
         f"- intents: {summary['intents']}",
         f"- dispositions: {summary['dispositions']}",
+        f"- hypothesis proposals: {summary.get('hypothesis_proposals', 0)}",
+        f"- hypothesis relations: {summary.get('hypothesis_relations', 0)}",
         f"- tools used: {summary['tools_used']}",
         f"- invalid calls: {summary['invalid_calls']}", "",
         "## Per-intent", "",

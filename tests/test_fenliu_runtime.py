@@ -267,6 +267,45 @@ class DispositionToolTests(unittest.IsolatedAsyncioTestCase):
             dispositions = (root / "dispositions.jsonl").read_text(encoding="utf-8")
             self.assertIn("wordlist absent", dispositions)
 
+    async def test_duplicate_of_reuses_canonical_and_rewrites_intent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            Board(root / "board.jsonl").add("host", "observed host", source="test")
+            from agentlab.reasoning_graph import ReasoningGraph
+            g = ReasoningGraph(root)
+            out = g.propose_hypothesis("A", "existing hypothesis", target="192.0.2.10",
+                klass="other", basis=["f001"], consumer="worker", test_plan="check",
+                expected_channel="response", expected_match="marker",
+                success_criteria="observed", kill_criteria="timeout")
+            self.assertTrue(out["ok"], out)
+            hid = out["hypothesis"]
+            source = CapricornTaskSource(root, roles={"executor"})
+            parent = source.initial_task("192.0.2.10", "root flag")
+            tools, policies = build_capricorn_tools(root)
+            registry = ToolRegistry(tools, policies)
+            obs = await registry.execute("executor", ToolCall(name="report_disposition", arguments={
+                "kind": "propose", "reason": "paraphrase", "evidence_fact_ids": ["f001"],
+                "worker": "A", "intent_id": parent.id,
+                "proposed_hypotheses": [{
+                    "local_id": "new-1", "claim": "same thing said differently",
+                    "duplicate_of": hid, "basis": ["f001"], "class": "other",
+                    "consumer": "worker", "test_plan": "check", "expected_channel": "response",
+                    "expected_match": "marker", "success_criteria": "observed",
+                    "kill_criteria": "timeout",
+                }],
+                "proposed_intents": [{
+                    "title": "follow-up", "detail": "check", "from_facts": ["f001"],
+                    "hypothesis": "new-1",
+                }],
+            }))
+            data = json.loads(obs.value)
+            self.assertTrue(data["ok"], data)
+            self.assertEqual(data["resolved_hypotheses"]["new-1"], hid)
+            self.assertEqual(len(ReasoningGraph(root).hypotheses.all()), 1)
+            self.assertIn("hypothesis_proposals.jsonl", [p.name for p in root.iterdir()])
+            self.assertIn("hypothesis_relations.jsonl", [p.name for p in root.iterdir()])
+
 
 class ReleaseDispositionTests(unittest.TestCase):
     def test_release_without_disposition_does_not_resolve(self):

@@ -65,6 +65,7 @@ class Hypothesis:
     owner: str = ""
     tasks: list[str] = field(default_factory=list)
     result: str = ""
+    merged_into: str = ""
     created: float = 0.0
     updated: float = 0.0
 
@@ -145,6 +146,7 @@ class Hypothesis:
             "owner": self.owner,
             "tasks": self.tasks,
             "result": self.result,
+            "merged_into": self.merged_into,
             "created": self.created,
             "updated": self.updated,
         }
@@ -177,6 +179,7 @@ class Hypothesis:
             owner=str(data.get("owner") or ""),
             tasks=list(data.get("tasks") or []),
             result=str(data.get("result") or ""),
+            merged_into=str(data.get("merged_into") or ""),
             created=float(data.get("created") or 0.0),
             updated=float(data.get("updated") or 0.0),
         )

@@ -254,10 +254,39 @@ def _disposition_tool(workdir: Path):
         if kind in ("strengthen", "weaken", "confirm", "reject", "inconclusive") and not target:
             return json.dumps({"ok": False, "error": "target_hypothesis_id required for " + kind}, ensure_ascii=False)
         created_h = []
+        local_map = {}
+        batch_claims = {}
+        proposal_records = []
+        relation_records = []
+
+        def canonical_id(hid):
+            seen = set()
+            cur = str(hid or "")
+            while cur and cur not in seen:
+                seen.add(cur)
+                h = graph.hypotheses.get(cur)
+                if h is None or not getattr(h, "merged_into", ""):
+                    return cur
+                cur = h.merged_into
+            return cur
+
+        def merge_basis(hid, extra):
+            h = graph.hypotheses.get(hid)
+            if h is None:
+                return
+            merged = list(dict.fromkeys(list(h.basis or []) + [str(x) for x in extra if str(x).strip()]))
+            if merged != list(h.basis or []):
+                h.basis = merged
+                graph.hypotheses.update(h)
+
+        def norm_claim(text):
+            import re as _re
+            return _re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(text or "").lower())
+
         proposed = arguments.get("proposed_hypotheses") or []
         if kind == "propose" and not proposed:
             return json.dumps({"ok": False, "error": "propose requires at least one proposed_hypothesis"}, ensure_ascii=False)
-        for item in proposed:
+        for idx, item in enumerate(proposed):
             if not isinstance(item, dict):
                 continue
             claim = str(item.get("claim") or item.get("statement") or "").strip()
@@ -266,6 +295,25 @@ def _disposition_tool(workdir: Path):
                 basis = [x.strip() for x in basis.split(",") if x.strip()]
             if not claim or not basis:
                 return json.dumps({"ok": False, "error": "hypothesis needs claim and basis"}, ensure_ascii=False)
+            local = str(item.get("local_id") or "new-%d" % idx)
+            explicit_dup = str(item.get("duplicate_of") or "")
+            canonical = ""
+            if explicit_dup:
+                canonical = canonical_id(explicit_dup)
+                if not canonical or graph.hypotheses.get(canonical) is None:
+                    return json.dumps({"ok": False, "error": "duplicate_of points to unknown hypothesis: " + explicit_dup}, ensure_ascii=False)
+            nclaim = norm_claim(claim)
+            if not canonical and nclaim in batch_claims:
+                canonical = batch_claims[nclaim]
+            if canonical:
+                local_map[local] = canonical
+                merge_basis(canonical, basis)
+                relation_records.append({"source": local, "target": canonical,
+                    "relation": "duplicate", "method": "explicit" if explicit_dup else "batch_exact"})
+                proposal_records.append({"proposal_id": "p%d-%d" % (int(time.time() * 1000), idx),
+                    "intent_id": intent_id, "worker": worker, "claim": claim, "basis": basis,
+                    "canonical_hypothesis_id": canonical, "created": False})
+                continue
             out = graph.propose_hypothesis(
                 worker, claim, target=_target_of(workdir), klass=str(item.get("class") or "other"),
                 basis=[str(x) for x in basis],
@@ -279,8 +327,24 @@ def _disposition_tool(workdir: Path):
                 kill_criteria=compact_kill(item.get("kill_criteria")),
             )
             if not out.get("ok"):
+                existing = canonical_id(out.get("existing") or "")
+                if existing and graph.hypotheses.get(existing) is not None:
+                    local_map[local] = existing
+                    merge_basis(existing, basis)
+                    relation_records.append({"source": local, "target": existing,
+                        "relation": "duplicate", "method": "graph_exact"})
+                    proposal_records.append({"proposal_id": "p%d-%d" % (int(time.time() * 1000), idx),
+                        "intent_id": intent_id, "worker": worker, "claim": claim, "basis": basis,
+                        "canonical_hypothesis_id": existing, "created": False})
+                    continue
                 return json.dumps({"ok": False, "error": "hypothesis rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)
-            created_h.append(out.get("hypothesis"))
+            hid_new = out.get("hypothesis")
+            local_map[local] = hid_new
+            batch_claims[nclaim] = hid_new
+            created_h.append(hid_new)
+            proposal_records.append({"proposal_id": "p%d-%d" % (int(time.time() * 1000), idx),
+                "intent_id": intent_id, "worker": worker, "claim": claim, "basis": basis,
+                "canonical_hypothesis_id": hid_new, "created": True})
         if target:
             h = graph.hypotheses.get(target)
             if h is None:
@@ -300,7 +364,9 @@ def _disposition_tool(workdir: Path):
             for item in proposed_intents:
                 if not isinstance(item, dict):
                     continue
-                if item.get("unbound") or not (item.get("hypothesis") or item.get("hypothesis_id")):
+                raw_hid = str(item.get("hypothesis") or item.get("hypothesis_id") or "")
+                mapped = local_map.get(raw_hid, raw_hid)
+                if item.get("unbound") or not raw_hid or (mapped and not graph.hypotheses.get(mapped) and raw_hid not in local_map):
                     return json.dumps({"ok": False, "error":
                         "本次同时提交了 proposed_hypotheses，proposed_intent %r 不能 unbound；"
                         "必须填对应 hypothesis id。独立探索请另拆一次不提交新猜想的 disposition。"
@@ -317,7 +383,7 @@ def _disposition_tool(workdir: Path):
             out = graph.propose_intent(
                 worker, title, detail,
                 from_facts=item.get("from_facts") or [],
-                hypothesis=str(item.get("hypothesis") or item.get("hypothesis_id") or ""),
+                hypothesis=local_map.get(str(item.get("hypothesis") or item.get("hypothesis_id") or ""), str(item.get("hypothesis") or item.get("hypothesis_id") or "")),
             )
             if not out.get("ok"):
                 return json.dumps({"ok": False, "error": "intent rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)
@@ -328,7 +394,16 @@ def _disposition_tool(workdir: Path):
         record = {"ts": time.time(), "worker": worker, "intent": intent_id, "kind": kind,
                   "reason": reason, "evidence_fact_ids": evidence,
                   "target_hypothesis_id": target, "hypotheses": created_h, "intents": created_i,
-                  "blockage": blockage}
+                  "blockage": blockage, "resolved_hypotheses": local_map,
+                  "dedup_relations": relation_records}
+        for fn, items in (("hypothesis_proposals.jsonl", proposal_records),
+                          ("hypothesis_relations.jsonl", relation_records)):
+            try:
+                with (workdir / fn).open("a", encoding="utf-8") as fh:
+                    for row in items:
+                        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
         try:
             with (workdir / "dispositions.jsonl").open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -354,6 +429,9 @@ def _disposition_tool(workdir: Path):
         "type": "object",
         "properties": {
             "claim": {"type": "string"}, "statement": {"type": "string"},
+            "local_id": {"type": "string"},
+            "duplicate_of": {"type": "string"},
+            "related_hypothesis_ids": {"type": "array", "items": {"type": "string"}},
             "class": {"type": "string"},
             "basis": {"type": "array", "items": {"type": "string"}},
             "from_facts": {"type": "array", "items": {"type": "string"}},

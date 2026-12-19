@@ -249,6 +249,16 @@ class CapricornModel:
                 resource_text += "\nwordlists: " + "; ".join(str(w.get("path")) for w in wls)
         except Exception:
             pass
+        hypotheses_text = ""
+        try:
+            from agentlab.hypothesis import HypothesisStore
+            hs = HypothesisStore(self.workdir / "hypotheses.jsonl").all()
+            opened = [h for h in hs if h.status in ("proposed", "running", "inconclusive")][-10:]
+            closed = [h for h in hs if h.status not in ("proposed", "running", "inconclusive")][-5:]
+            lines = ["- %s [%s] %s | basis=%s" % (h.id, h.status, h.claim[:180], ",".join(h.basis or [])) for h in opened + closed]
+            hypotheses_text = "\n".join(lines)
+        except Exception:
+            pass
         context_text = f"""# 当前运行
 worker: {ctx.worker}    role: {ctx.role}
 task: {ctx.task.id}  {task_payload.get('title', '')}
@@ -266,6 +276,9 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
 
 # 可用环境资源
 {resource_text or "(未记录)"}
+
+# 已有 hypothesis（先对照；重复/细化时复用已有 id，不要新建同义 h）
+{hypotheses_text or "(无)"}
 
 # 共享事实（可用 id 做 basis/evidence）
 {facts_text}
