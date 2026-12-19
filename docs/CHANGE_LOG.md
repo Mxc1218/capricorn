@@ -23,7 +23,7 @@
 - `environment_inventory.json` 增加 `workspace_wordlists`；模型 prompt 增加“可用环境资源”（可用二进制、workspace 词表路径），新 run 可直接发现。
 - 未新增破解工具；`fcrackzip` 等仍通过通用 `run_shell` 调用。
 - 未把二进制词表提交到 git。
-- **提交**：待提交
+- **提交**：12c4371
 
 ## 2026-12-19 审计补充：shell 内部命令与资源提及
 
