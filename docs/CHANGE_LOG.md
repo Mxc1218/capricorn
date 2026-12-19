@@ -448,7 +448,7 @@
 - **问题**：20261219-3 中 Jetty 在 449.6s 因 `token_overrun` 提前结束。core 会按单次 `AgentSpec.max_tokens` 预留，实际 `Decision.tokens`（含 reasoning）超过 16k 时整轮停掉。
 - **方案**：runner 默认 `--total-tokens 24,000,000`、`--worker-tokens 8,000,000`、`--max-tokens 100,000`；仍保留 CLI 可调。
 - **结果**：85 项测试通过；20261219-4 已启动。Nyx 再次达成；其余四靶运行中，未见 bridge_errors。
-- **提交**：待提交
+- **提交**：226e2f1
 
 ## 2026-12-19 强化模型提示词后重跑五靶 20261219-3
 
