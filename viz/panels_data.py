@@ -154,6 +154,7 @@ def tree_data(work, project_id):
             "content": str(f.get("content") or ""),
             "refs": f.get("refs") or [],
             "produced_by": f.get("produced_by") or event_fact_producer.get(str(f.get("id") or ""), ""),
+            "evidence_path": f.get("evidence_path") or "",
             "evidence_status": f.get("evidence_status") or "unverified",
             "ts": f.get("ts") or 0,
         })

@@ -44,6 +44,16 @@
 - 9 项 runtime 测试通过。
 - **提交**：eacddc2
 
+## 2026-12-19 证据路径属性：事实带 evidence_path，原始日志不入图
+
+- `Fact` 新增 `evidence_path` 属性；旧事实反序列化默认为空。
+- `note` 新增可选参数 `evidence_path`，模型写事实时记录对应原始日志路径。
+- 原始工具输出写入 `evidence/eNNN.log`，`evidence.jsonl` 只做索引（不重复保存 output）。
+- Observation 显示 `[evidence path: evidence/eNNN.log]` 和截断预览；`read_evidence` 接受路径或 eNNN。
+- 证据不作为节点进入推理图；前端只在事实详情的“证据路径”字段展示。
+- 9/12 项相关测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 事实因果链：confirm/strengthen/reject 必须引用本轮新产出事实
 

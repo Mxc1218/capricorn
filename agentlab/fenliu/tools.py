@@ -94,13 +94,13 @@ class CapricornToolAdapter:
                 "graph_propose_intent", "graph_declare_goal", "report_disposition",
                 "recall", "read_fact", "read_evidence"}
         if self._evidence is not None and self.name not in meta:
-            eid = self._evidence.add(tool=self.name, arguments=arguments,
-                                     output=str(value), task_id="")
+            epath = self._evidence.add(tool=self.name, arguments=arguments,
+                                       output=str(value), task_id="")
             preview = str(value)
             if len(preview) > 3000:
                 preview = preview[:3000] + "\n...[truncated]"
-            value = ("[evidence %s]\n%s\n[evidence %s; use read_evidence %s for full output]"
-                     % (eid, preview, eid, eid))
+            value = ("[evidence path: %s]\n%s\n[evidence path: %s; read this log if needed]"
+                     % (epath, preview, epath))
         return Observation(value=value, findings=findings)
 
 
@@ -615,15 +615,20 @@ def _evidence_tool(workdir: Path):
         if row is None:
             return "evidence not found: " + eid
         text = str(row.get("output") or "")
+        if not text and row.get("path"):
+            try:
+                text = (workdir / str(row["path"])).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                text = ""
         off = max(0, int(arguments.get("offset") or 0))
         limit = max(1, int(arguments.get("limit") or 4000))
         return text[off:off + limit]
 
     return CapricornFunctionTool(
         "read_evidence",
-        "按需读取工具原始输出证据（eNNN）；事实应由模型用 note 总结，不要把原始输出直接当事实。",
+        "按需读取工具原始输出证据日志路径（evidence/eNNN.log）；事实应由模型用 note 总结，不要把原始输出直接当事实。",
         {"type": "object", "properties": {
-            "id": {"type": "string"},
+            "id": {"type": "string", "description": "evidence path 或 eNNN"},
             "offset": {"type": "integer"},
             "limit": {"type": "integer"},
         }, "required": ["id"]},

@@ -239,7 +239,8 @@ def board_registry(workdir: Path, board, task_id: str = "") -> Registry:
     """
     reg = default_registry(workdir)
 
-    def note(kind: str, content: str, refs: str = "", status: str = "unverified") -> str:
+    def note(kind: str, content: str, refs: str = "", status: str = "unverified",
+             evidence_path: str = "") -> str:
         """refs 是"依据哪几条已有事实"；status 是证据等级。
 
         ★ 为什么要让 agent 自己标等级：它最清楚"这是猜的、这是验过的"。
