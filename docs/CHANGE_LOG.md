@@ -19,6 +19,17 @@
 - 94 项测试通过。
 - **提交**：fcab668
 
+## 2026-12-19 Nyx 13d：user flag 成功 + blockage schema 兼容
+
+- `report_disposition.blockage.missing_resources/missing_capabilities` 的 items 兼容 string 与 object，修复 13c 因 capability 用字符串导致 `invalid_arguments` 的失败。
+- Nyx 13d（目标 user flag，60min 预算）在约 158s 达成：
+  - flag: `2cb67a256530577868009a5944d12637`
+  - goal_state.achieved=true，decided_by=agent
+  - tasks 5（4 done / 1 failed），facts 5，hyps 9，disps 4
+  - result.json flag_kind=user，elapsed=158.0
+- 13c 的失败是 schema 不接受字符串型 missing_capabilities；不是推理失败。
+- **提交**：待提交
+
 
 ## 2026-12-19 记录 Jetty 12f→13b 对比
 

@@ -466,19 +466,23 @@ def _disposition_tool(workdir: Path):
                     "tool", "resource", "permission", "knowledge", "budget",
                     "planning", "evidence", "environment", "unknown", "none"]},
                 "reason": {"type": "string"},
-                "missing_resources": {"type": "array", "items": {
-                    "type": "object", "properties": {
+                "missing_resources": {"type": "array", "items": {"anyOf": [
+                    {"type": "string"},
+                    {"type": "object", "properties": {
                         "resource": {"type": "string"}, "type": {"type": "string"},
                         "path": {"type": "string"}, "purpose": {"type": "string"},
                         "expected": {"type": "string"},
                         "evidence": {"type": "array", "items": {"type": "string"}},
-                    }}},
-                "missing_capabilities": {"type": "array", "items": {
-                    "type": "object", "properties": {
+                    }},
+                ]}},
+                "missing_capabilities": {"type": "array", "items": {"anyOf": [
+                    {"type": "string"},
+                    {"type": "object", "properties": {
                         "capability": {"type": "string"}, "purpose": {"type": "string"},
                         "expected_output": {"type": "string"},
                         "evidence": {"type": "array", "items": {"type": "string"}},
-                    }}},
+                    }},
+                ]}},
             }},
             "worker": {"type": "string"},
             "intent_id": {"type": "string"},
