@@ -10,6 +10,13 @@
 - 这修的是后续运行；12z 的历史图数据不会被追溯改写，需要重跑才能看到新边。
 - 全量 93 项测试通过。
 - **提交**：b133437
+## 2026-12-19 记录 Jetty 12f→13b 对比
+
+- 新增 `docs/FENLIU_EXPERIMENT_COMPARISON.md`，汇总 12f/12y/12z/13a/13b 的统一条件、改动时间线和指标对比。
+- 指标由各 run 的 result/tasks/board/hypotheses/dispositions/core_events 只读统计得到；13a 为中途停止，未纳入主对比。
+- 关键观察：13b intent 12 done/5 failed、facts 14、唯一 hyps 16、hyp→task 链接 7/15；语义重复 hypothesis、无 disposition 失败和未拿 flag 仍是遗留问题。
+- **提交**：待提交
+
 
 ## 2026-12-19 关闭 unbound 绕过，13b 验证 h→t 绑定
 
