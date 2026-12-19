@@ -22,7 +22,7 @@
 - **问题**：12k 的 A 在 t001 调用 plan_recon 后又自己扫了 TCP 全端口、服务版本、FTP/HTTP，和 B/C 重复。
 - **方案**：初始任务 history 出现 plan_recon 后，CapricornModel 强制走“写一条计划事实 → done”，不再让 A 执行后续扫描；A 结束后可按正常队列领取计划里的其他任务（如 t004 服务版本），但不是重复首轮全扫。
 - **结果**：12l 中 t001 A 只有 plan_recon、note 计划、done，produced=f001；t002 B TCP、t003 C UDP 已完成；A 后续领取 t004 默认脚本任务。30 项相关测试通过。
-- **提交**：待提交
+- **提交**：ab94247
 
 ## 2026-12-19 默认关闭自动续接（Jetty 12k）
 
