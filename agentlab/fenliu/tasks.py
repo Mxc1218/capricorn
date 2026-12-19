@@ -103,21 +103,6 @@ class CapricornTaskSource:
                     fid = str(value.get("fact") or value.get("id") or "")
                     if fid.startswith("f"):
                         fact_ids.append(fid)
-        # A task that produced facts but no new hypothesis branch gets one
-        # continuation task, so an online exploration doesn't stop just because
-        # the agent closed its current task.
-        if fact_ids and not new_hypothesis_task:
-            fact_ids = list(dict.fromkeys(fact_ids))[-3:]
-            token = "%s|%s|continue" % (parent.id, ",".join(fact_ids))
-            if token not in self._seen_findings:
-                self._seen_findings.add(token)
-                title = "继续：" + str((parent.payload or {}).get("title") or parent.id)
-                made.append(self.new_task(
-                    title[:120],
-                    "基于上一步产出的事实继续调查；不要重复已确认内容，优先验证未结猜想或寻找新入口。",
-                    from_facts=fact_ids, kind="continuation", parent=parent.id,
-                    roles=set(parent.roles) if parent.roles is not None else None,
-                ))
         return made
 
     # -- helpers -------------------------------------------------------------

@@ -60,9 +60,7 @@ class TaskSourceTests(unittest.IsolatedAsyncioTestCase):
 
             cont = await source.discover(parent, [Finding(kind="fact", key="f001", value={
                 "kind": "host", "content": "target host"})])
-            self.assertTrue(cont)
-            self.assertEqual(cont[0].payload["kind"], "continuation")
-            self.assertEqual(cont[0].payload["from_facts"], ["f001"])
+            self.assertEqual(cont, [])
 
             htask = await source.discover(parent, [Finding(
                 kind="hypothesis", key=parent.id,
@@ -222,6 +220,23 @@ class PlanReconTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(all(t.roles == frozenset({"executor"}) for t in made))
             again = await source.discover(parent, tuple(obs.findings))
             self.assertEqual(again, [])
+
+
+class ContinuationGuardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_verification_and_continuation_tasks_do_not_spawn_more_continuations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            source = CapricornTaskSource(root, roles={"executor"})
+            parent = source.new_task("验证 h001", "verify", kind="hypothesis_test",
+                                     hypothesis="h001")
+            made = await source.discover(parent, (Finding(
+                kind="fact", key="f001", value={"kind": "service", "content": "x"}),))
+            self.assertEqual(made, [])
+            parent2 = source.new_task("继续：TCP 扫描", "continue", kind="continuation")
+            made2 = await source.discover(parent2, (Finding(
+                kind="fact", key="f002", value={"kind": "service", "content": "y"}),))
+            self.assertEqual(made2, [])
 
 
 if __name__ == "__main__":

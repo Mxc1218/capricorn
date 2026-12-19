@@ -251,6 +251,13 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
             {"role": "user", "content": context_text},
         ]
 
+    def _must_plan(self, ctx) -> bool:
+        payload = getattr(ctx.task, "payload", {}) or {}
+        names = {getattr(t, "name", "") for t in (getattr(ctx, "tools", []) or [])}
+        return (str(payload.get("kind") or "") == "initial"
+                and not (getattr(ctx, "history", []) or [])
+                and "plan_recon" in names)
+
     async def decide(self, ctx) -> Decision:
         try:
             return await self._decide(ctx)
@@ -265,6 +272,18 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         self._record_usage(reply)
         message = getattr(reply, "message", None) or {}
         content = message.get("content") or ""
+
+        # The initial task's first decision must be plan_recon.  Models often
+        # answer with prose (or done) despite the prompt; enforce it in the
+        # adapter so B/C actually receive split tasks.
+        if self._must_plan(ctx):
+            tc = message.get("tool_calls") or []
+            first_name = ""
+            if tc:
+                first_name = str(((tc[0].get("function") or {}).get("name")) or "")
+            if first_name != "plan_recon":
+                return Decision(tokens=tokens, call=ToolCall(
+                    name="plan_recon", arguments=self._default_plan(ctx)))
 
         # The LLM client normally returns plain text here; if a compatible
         # endpoint still emits tool_calls, accept the first one.

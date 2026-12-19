@@ -486,7 +486,7 @@ class BridgeModelInitialPlanTests(unittest.IsolatedAsyncioTestCase):
                                          parameters={"type": "object"},
                                          allowed_roles=frozenset({"researcher"}),
                                          capability="execute")]
-            llm = FakeLLM([json.dumps({"done": True})])
+            llm = FakeLLM(["I will start with reconnaissance."])
             model = CapricornModel(llm, root, target="192.0.2.10")
             decision = await model.decide(ctx)
             self.assertEqual(decision.call.name, "plan_recon")
