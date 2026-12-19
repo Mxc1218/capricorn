@@ -103,56 +103,112 @@ class CapricornFunctionTool:
         return Observation(value=value, findings=findings)
 
 
-def _plan_tool(workdir: Path):
-    def plan(arguments: dict[str, Any]) -> str:
-        out = []
-        for item in arguments.get("tasks") or []:
-            if not isinstance(item, dict):
-                continue
-            title = str(item.get("title") or "").strip()
-            detail = str(item.get("detail") or title).strip()
-            if not title:
-                continue
-            out.append({
-                "title": title[:160],
-                "detail": detail[:1200],
-                "kind": str(item.get("kind") or "planned"),
-                "from_facts": [str(x) for x in (item.get("from_facts") or []) if str(x).strip()],
-            })
-        return json.dumps({"ok": True, "count": len(out)}, ensure_ascii=False)
+def _graph_tools(workdir: Path):
+    from agentlab.reasoning_graph import ReasoningGraph
 
-    def findings(arguments, value):
-        return [Finding(
-            kind="evidence", key="plan_recon",
-            value={"type": "plan", "tasks": arguments.get("tasks") or []},
-        )]
+    graph = ReasoningGraph(workdir)
 
-    schema = {
+    def read_graph(arguments: dict[str, Any]) -> str:
+        return graph.read_snapshot("agent", fact_limit=int(arguments.get("limit") or 80))
+
+    def propose_hypothesis(arguments: dict[str, Any]) -> str:
+        basis = arguments.get("basis") or []
+        if isinstance(basis, str):
+            basis = [x.strip() for x in basis.split(",") if x.strip()]
+        out = graph.propose_hypothesis(
+            "agent", str(arguments.get("claim") or ""),
+            klass=str(arguments.get("class") or "other"),
+            basis=[str(x) for x in basis],
+            consumer=str(arguments.get("consumer") or ""),
+            test_plan=str(arguments.get("test_plan") or ""),
+            expected_channel=str(arguments.get("expected_channel") or ""),
+            expected_match=str(arguments.get("expected_match") or ""),
+            success_criteria=str(arguments.get("success_criteria") or ""),
+            kill_criteria=str(arguments.get("kill_criteria") or ""),
+            window_s=int(arguments.get("window_s") or 0),
+            confidence=float(arguments.get("confidence") or 0.5),
+        )
+        return json.dumps(out, ensure_ascii=False)
+
+    def update_hypothesis(arguments: dict[str, Any]) -> str:
+        out = graph.update_hypothesis(
+            "agent", str(arguments.get("hypothesis_id") or ""),
+            str(arguments.get("status") or ""),
+            evidence=arguments.get("evidence") or [],
+            note=str(arguments.get("note") or ""),
+        )
+        return json.dumps(out, ensure_ascii=False)
+
+    def propose_intent(arguments: dict[str, Any]) -> str:
+        out = graph.propose_intent(
+            "agent", str(arguments.get("title") or ""),
+            str(arguments.get("detail") or ""),
+            from_facts=arguments.get("from_facts") or [],
+            hypothesis=str(arguments.get("hypothesis") or ""),
+            priority=int(arguments.get("priority") or 2),
+        )
+        return json.dumps(out, ensure_ascii=False)
+
+    def intent_finding(arguments, value):
+        try:
+            data = json.loads(value) if isinstance(value, str) else {}
+        except Exception:
+            data = {}
+        if not data.get("intent"):
+            return []
+        return [Finding(kind="evidence", key="intent_proposed",
+                        value={"intent_id": data.get("intent"), "title": data.get("title", "")})]
+
+    hschema = {
         "type": "object",
         "properties": {
-            "tasks": {
-                "type": "array", "minItems": 1, "maxItems": 12,
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "title": {"type": "string", "description": "具体任务名，如 TCP 全端口扫描"},
-                        "detail": {"type": "string", "description": "命令/目标/成功判据"},
-                        "kind": {"type": "string", "description": "如 tcp_scan/udp_scan/service_scripts/web_scan"},
-                        "from_facts": {"type": "array", "items": {"type": "string"}},
-                    },
-                    "required": ["title", "detail"],
-                },
-            },
+            "claim": {"type": "string"}, "class": {"type": "string"},
+            "basis": {"type": "array", "items": {"type": "string"}},
+            "consumer": {"type": "string"}, "test_plan": {"type": "string"},
+            "expected_channel": {"type": "string"}, "expected_match": {"type": "string"},
+            "window_s": {"type": "integer"}, "confidence": {"type": "number"},
+            "success_criteria": {"type": "string"}, "kill_criteria": {"type": "string"},
         },
-        "required": ["tasks"],
+        "required": ["claim", "basis", "test_plan", "success_criteria", "kill_criteria"],
     }
-    return CapricornFunctionTool(
-        "plan_recon",
-        "把侦察方向拆成可并行的具体任务。首轮必须至少覆盖 TCP 全端口扫描、UDP top ports、"
-        "默认脚本/服务版本；后续分析任务则提交 Web/FTP/服务深入/漏洞验证等具体任务。每个 task 必须有 title/detail；"
-        "该工具只提交任务，不会执行扫描。调用后空闲 worker 会领取这些任务。",
-        schema, plan, risk="write", workdir=workdir, finding_factory=findings,
-    )
+    return [
+        CapricornFunctionTool(
+            "graph_read",
+            "读共享推理图：未结/已结猜想、事实摘要、意图/任务状态。开始一项任务或想了解其他 agent 进展时调用。",
+            {"type": "object", "properties": {"limit": {"type": "integer"}}},
+            read_graph, risk="read", workdir=workdir,
+        ),
+        CapricornFunctionTool(
+            "graph_propose_hypothesis",
+            "向共享推理图提出一条完整、可证伪的猜想。basis 必须是已有事实 id；不确定未来方向先 graph_read。",
+            hschema, propose_hypothesis, risk="write", workdir=workdir,
+        ),
+        CapricornFunctionTool(
+            "graph_update_hypothesis",
+            "更新猜想状态：running/confirmed/rejected/inconclusive/dropped；confirmed/rejected 要带 evidence 事实 id。",
+            {"type": "object", "properties": {
+                "hypothesis_id": {"type": "string"},
+                "status": {"type": "string"},
+                "evidence": {"type": "array", "items": {"type": "string"}},
+                "note": {"type": "string"},
+            }, "required": ["hypothesis_id", "status"]},
+            update_hypothesis, risk="write", workdir=workdir,
+        ),
+        CapricornFunctionTool(
+            "graph_propose_intent",
+            "向共享推理图提交一个下一步的小意图（pending），由调度器物化成任务给空闲 agent。"
+            "title 要具体；from_facts 填依据事实 id；要验证某条猜想时 hypothesis 填它的 id。"
+            "不要提交“继续调查”这类空意图；每步只做一件小事。",
+            {"type": "object", "properties": {
+                "title": {"type": "string"},
+                "detail": {"type": "string"},
+                "from_facts": {"type": "array", "items": {"type": "string"}},
+                "hypothesis": {"type": "string"},
+                "priority": {"type": "integer"},
+            }, "required": ["title", "detail"]},
+            propose_intent, risk="write", workdir=workdir, finding_factory=intent_finding,
+        ),
+    ]
 
 
 def _goal_tool(workdir: Path):
@@ -242,7 +298,7 @@ def build_capricorn_tools(workdir: Path | str):
             continue
         risk = "read" if item.risk == "read" else "write"
         tools.append(CapricornToolAdapter(item, risk, workdir=workdir))
-    tools.append(_plan_tool(workdir))
+    tools.extend(_graph_tools(workdir))
     tools.append(_goal_tool(workdir))
 
     read_names = frozenset(t.name for t in tools if t.risk == "read")

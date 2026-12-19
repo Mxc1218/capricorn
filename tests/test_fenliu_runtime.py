@@ -66,6 +66,7 @@ class TaskSourceTests(unittest.IsolatedAsyncioTestCase):
                 kind="hypothesis", key=parent.id,
                 value={"hypothesis_id": "h001", "claim": "candidate branch"})])
             self.assertTrue(htask)
+            self.assertEqual(htask[0].payload["kind"], "intent")
             self.assertEqual(htask[0].payload["hypothesis"], "h001")
             self.assertEqual(htask[0].payload["from_facts"], ["f001"])
 
@@ -178,11 +179,9 @@ class RunnerSmokeTests(unittest.IsolatedAsyncioTestCase):
                 "kind": "flag", "content": "user flag: " + USER_FLAG,
                 "status": "accepted"}}}
             declare = {"call": {"name": "graph_declare_goal", "arguments": {
-                "flag": USER_FLAG, "flag_kind": "user", "evidence_fact": "f002",
+                "flag": USER_FLAG, "flag_kind": "user", "evidence_fact": "f001",
                 "declared_by": "A"}}}
-            llm = FakeRuntimeLLM([json.dumps({"done": True}), json.dumps({"done": True}),
-                                  json.dumps({"done": True}), json.dumps(note),
-                                  json.dumps(declare)])
+            llm = FakeRuntimeLLM([json.dumps(note), json.dumps(declare)])
             rc = await run_fenliu(args, llm=llm)
             self.assertEqual(rc, 0)
             self.assertTrue((root / "result.json").exists())
@@ -196,66 +195,38 @@ class RunnerSmokeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("t001", (root / "tasks.jsonl").read_text(encoding="utf-8"))
 
 
-class PlanReconTests(unittest.IsolatedAsyncioTestCase):
-    async def test_plan_tool_returns_plan_finding_and_task_source_materializes_it(self):
+class GraphIntentMaterializerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pending_intent_is_materialized_once_with_same_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            board = Board(root / "board.jsonl")
+            board.add("host", "target host", source="test")
+            from agentlab.reasoning_graph import ReasoningGraph
+            graph = ReasoningGraph(root)
+            res = graph.propose_intent("agent", "读取公开配置", "检查目标配置",
+                                       from_facts=["f001"])
+            self.assertTrue(res["ok"], res)
+            iid = res["intent"]
+            source = CapricornTaskSource(root, roles={"executor"})
+            made = await source.discover(source.initial_task("192.0.2.10", "goal"), ())
+            self.assertEqual([t.id for t in made], [iid])
+            self.assertEqual(made[0].payload["kind"], "intent")
+            again = await source.discover(source.initial_task("192.0.2.10", "goal"), ())
+            self.assertEqual(again, [])
+
+    async def test_graph_intent_tool_returns_intent_finding(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_world(root, target_kind="root_txt", goal_state={})
             tools, policies = build_capricorn_tools(root)
             registry = ToolRegistry(tools, policies)
-            plan = {"tasks": [
-                {"title": "TCP 全端口扫描", "detail": "nmap -Pn -p- TARGET",
-                 "kind": "tcp_scan"},
-                {"title": "UDP top ports 扫描", "detail": "nmap -sU --top-ports 100 TARGET",
-                 "kind": "udp_scan"},
-                {"title": "服务版本与默认脚本", "detail": "nmap -sV -sC -p open TARGET",
-                 "kind": "service_scripts"},
-            ]}
-            obs = await registry.execute("executor", ToolCall(name="plan_recon", arguments=plan))
-            self.assertEqual(obs.findings[0].kind, "evidence")
-            self.assertEqual(obs.findings[0].key, "plan_recon")
-            source = CapricornTaskSource(root, roles={"executor"})
-            parent = source.initial_task("192.0.2.10", "root flag")
-            made = await source.discover(parent, tuple(obs.findings))
-            self.assertEqual([t.payload["kind"] for t in made],
-                             ["tcp_scan", "udp_scan", "service_scripts"])
-            self.assertTrue(all(t.roles == frozenset({"executor"}) for t in made))
-            again = await source.discover(parent, tuple(obs.findings))
-            self.assertEqual(again, [])
-
-
-class ContinuationGuardTests(unittest.IsolatedAsyncioTestCase):
-    async def test_verification_and_continuation_tasks_do_not_spawn_more_continuations(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            make_world(root, target_kind="root_txt", goal_state={})
-            source = CapricornTaskSource(root, roles={"executor"})
-            parent = source.new_task("验证 h001", "verify", kind="hypothesis_test",
-                                     hypothesis="h001")
-            made = await source.discover(parent, (Finding(
-                kind="fact", key="f001", value={"kind": "service", "content": "x"}),))
-            self.assertEqual(made, [])
-            parent2 = source.new_task("继续：TCP 扫描", "continue", kind="continuation")
-            made2 = await source.discover(parent2, (Finding(
-                kind="fact", key="f002", value={"kind": "service", "content": "y"}),))
-            self.assertEqual(made2, [])
-
-
-class AnalysisTaskTests(unittest.IsolatedAsyncioTestCase):
-    async def test_scan_fact_schedules_one_analysis_task(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            make_world(root, target_kind="root_txt", goal_state={})
-            source = CapricornTaskSource(root, roles={"executor"})
-            parent = source.new_task("TCP 全端口扫描", "scan", kind="tcp_scan")
-            finding = Finding(kind="fact", key="f001",
-                              value={"kind": "service", "content": "80/tcp http"})
-            made = await source.discover(parent, (finding,))
-            self.assertEqual(len(made), 1)
-            self.assertEqual(made[0].payload["kind"], "analysis")
-            self.assertEqual(made[0].payload["from_facts"], ["f001"])
-            again = await source.discover(parent, (finding,))
-            self.assertEqual(again, [])
+            obs = await registry.execute("executor", ToolCall(name="graph_propose_intent", arguments={
+                "title": "读取公开配置", "detail": "检查目标配置", "from_facts": []}))
+            self.assertEqual(obs.findings[0].key, "intent_proposed")
+            data = json.loads(obs.value)
+            self.assertTrue(data["ok"])
+            self.assertTrue(data["intent"].startswith("t"))
 
 
 if __name__ == "__main__":

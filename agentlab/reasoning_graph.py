@@ -310,6 +310,40 @@ class ReasoningGraph:
                     "evidence": list(h.evidence), "owner": h.owner}
 
     # -- 认领 / 收尾 ---------------------------------------------------------
+    def propose_intent(self, agent: str, title: str, detail: str = "", from_facts=None,
+                       hypothesis: str = "", priority: int = 2) -> dict:
+        title = str(title or "").strip()
+        if not title:
+            return {"ok": False, "error": "title 不能为空"}
+        if isinstance(from_facts, str):
+            from_facts = [x.strip() for x in from_facts.split(",") if x.strip()]
+        from_facts = [str(x).strip() for x in (from_facts or []) if str(x).strip()]
+        if isinstance(hypothesis, (list, tuple)):
+            hypothesis = next((str(x).strip() for x in hypothesis if str(x).strip()), "")
+        hid = str(hypothesis or "").strip()
+        with self._lock:
+            known = {f.id for f in self.board.all()}
+            bad = [x for x in from_facts if x not in known]
+            if bad:
+                return {"ok": False, "error": "unknown from_facts: " + ",".join(bad)}
+            h = None
+            if hid:
+                h = self.hypotheses.get(hid)
+                if not h:
+                    return {"ok": False, "error": "没有这条猜想: " + hid}
+                if h.status in ("confirmed", "rejected", "dropped"):
+                    return {"ok": False, "error": "猜想 %s 已是 %s（已结）" % (h.id, h.status)}
+            t = self.store.add(title, detail or title, from_facts, priority=priority)
+            t.status = "pending"
+            t.worker = ""
+            self.store.update(t)
+            if h is not None:
+                h.tasks = list(h.tasks) + [t.id]
+                self.hypotheses.update(h)
+            return {"ok": True, "intent": t.id, "title": title,
+                    "from_facts": t.from_facts,
+                    "hypothesis": h.id if h is not None else ""}
+
     def claim_intent(self, agent: str, title: str, detail: str = "",
                      from_facts=None, hypothesis: str = "") -> dict:
         title = str(title or "").strip()

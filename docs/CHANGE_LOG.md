@@ -17,6 +17,19 @@
 - **结果**：单元测试通过；当前已启动的 10b 运行仍使用旧代码，结束后会正常回填；下一次运行起 live 图即可实时正确。
 - **提交**：873c9dc
 
+## 2026-12-19 阶段一：接回推理图/意图/任务物化（取代 plan_recon 补丁）
+
+- **改动**：
+  - 移除 `plan_recon`、强制首轮 plan、A 停止、每条事实生成分析任务、默认 Web/FTP/SSH 等 adapter 补丁；
+  - 增加 `graph_read` / `graph_propose_hypothesis` / `graph_update_hypothesis` / `graph_propose_intent`；
+  - ReasoningGraph 新增 pending intent；TaskSource 只把 pending intent 物化成同 id 的 core Task，不再自动生成通用续接或分析任务；
+  - 初始任务改为 bootstrap：A 只 `graph_read` → `graph_propose_intent` → note 计划事实 → done；B/C 领取物化后的意图；
+  - core claim/release 即意图 claim/release，任务完成即关闭意图；
+  - 目标仍是 GoalEvaluator，三 worker 对等。
+- **验证**：全量 91 项测试通过。
+- **实跑发现**：12r 中 A bootstrap 产出 t001 → B 领取 t002 并完成，产出 f002/f003；但 B 结束时没有提出 hypothesis，也未提交后续 intent，C 未被唤醒，队列再次为空。说明还需把“结构化推理处置 / 不许在有新事实时直接 exhausted / 任务步骤上限”做成协议层硬约束，不能只靠 prompt。
+- **提交**：待提交
+
 ## 2026-12-19 去掉兜底后补“分析侦察结果”任务（Jetty 12m）
 
 - **问题**：12l 只有 3 个首轮扫描任务，全部完成后没有 hypothesis，通用续接又被移除，worker 全空闲直到超时，看起来“没有后续”。
