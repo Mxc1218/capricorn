@@ -497,5 +497,46 @@ class BridgeModelInitialPlanTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("服务版本与默认脚本", titles)
 
 
+class BridgeModelNoOutputTests(unittest.IsolatedAsyncioTestCase):
+    async def test_done_without_fact_forces_note(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            ctx = make_context(root)
+            ctx.task = Task(id="t002", payload={"kind": "tcp_scan", "title": "TCP 全端口扫描"})
+            ctx.tools = [SimpleNamespace(name="note", risk="write",
+                                         parameters={"type": "object"},
+                                         allowed_roles=frozenset({"executor"}),
+                                         capability="execute")]
+            llm = FakeLLM([json.dumps({"done": True, "answer": "开放 21/80/65507"})])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            decision = await model.decide(ctx)
+            self.assertEqual(decision.call.name, "note")
+            self.assertIn("开放 21/80/65507", decision.call.arguments["content"])
+            self.assertFalse(decision.done)
+
+    async def test_invalid_call_forces_note_when_note_available(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            ctx = make_context(root)
+            ctx.task = Task(id="t002", payload={"kind": "tcp_scan", "title": "TCP 全端口扫描"})
+            ctx.tools = [
+                SimpleNamespace(name="read_file", risk="read",
+                                parameters={"type": "object", "required": ["path"],
+                                            "properties": {"path": {"type": "string"}}},
+                                allowed_roles=frozenset({"executor"}), capability="investigate"),
+                SimpleNamespace(name="note", risk="write",
+                                parameters={"type": "object", "required": ["kind", "content"],
+                                            "properties": {"kind": {"type": "string"},
+                                                           "content": {"type": "string"}}},
+                                allowed_roles=frozenset({"executor"}), capability="execute"),
+            ]
+            llm = FakeLLM([json.dumps({"call": {"name": "read_file", "arguments": {}}})])
+            model = CapricornModel(llm, root, target="192.0.2.10")
+            decision = await model.decide(ctx)
+            self.assertEqual(decision.call.name, "note")
+
+
 if __name__ == "__main__":
     unittest.main()
