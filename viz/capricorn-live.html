@@ -1061,7 +1061,13 @@ function buildLive(api, facts, hyps, tasks){
       if(ffs.length) parentMap[uid]=ffs[ffs.length-1];
     });
     facts.forEach(function(f){ const k=String(f.produced_by||'').toLowerCase(); if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id); });
-    hyps.forEach(function(hh){ const b=(hh.basis||[]).map(upId).find(function(x){ return fmap[x]; }); if(b) parentMap[upId(hh.id)]=b; });
+    // A hypothesis can have several basis facts.  The tree needs one parent;
+    // use the newest/last basis as the primary support (the others stay as
+    // cross-links), instead of always taking basis[0].
+    hyps.forEach(function(hh){
+      const bs=(hh.basis||[]).map(upId).filter(function(x){ return fmap[x]; });
+      if(bs.length) parentMap[upId(hh.id)]=bs[bs.length-1];
+    });
     // 断环：沿 parentMap 发现环就把环上的入口节点挂回源头
     allIds.forEach(function(start){
       const seen={}; let cur=start;
