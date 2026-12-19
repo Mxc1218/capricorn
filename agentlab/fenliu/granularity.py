@@ -8,10 +8,6 @@ DEFAULTS = {
     "attempt_max_actions": 4,
     "intent_max_attempts": 3,
     "intent_max_total_actions": 12,
-    "max_intent_depth": 2,
-    "max_active_intents": 6,
-    "max_new_intents_per_review": 1,
-    "max_active_attempts_per_intent": 1,
 }
 
 

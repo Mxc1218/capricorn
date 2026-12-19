@@ -312,8 +312,7 @@ class ReasoningGraph:
     # -- 认领 / 收尾 ---------------------------------------------------------
     def propose_intent(self, agent: str, title: str, detail: str = "", from_facts=None,
                        hypothesis: str = "", priority: int = 2,
-                       objective: str = "", method: str = "", source: str = "",
-                       parent_intent: str = "", allow_new: bool = True) -> dict:
+                       objective: str = "", method: str = "", source: str = "") -> dict:
         title = str(title or "").strip()
         if not title:
             return {"ok": False, "error": "title 不能为空"}
@@ -353,24 +352,8 @@ class ReasoningGraph:
                         "objective": obj, "method": existing.method or method,
                         "title": existing.title, "from_facts": existing.from_facts,
                         "hypothesis": hypothesis}
-            from .fenliu.granularity import load as _gran
-            cfg = _gran(self.workdir)
-            if not allow_new:
-                return {"ok": True, "deferred": True, "reason": "max_new_intents_per_review",
-                        "intent": "", "objective": obj}
-            parent = self.store.get(str(parent_intent or "")) if parent_intent else None
-            depth = (getattr(parent, "depth", 1) + 1) if parent is not None else 1
-            if depth > int(cfg.get("max_intent_depth") or 2):
-                return {"ok": True, "deferred": True, "reason": "max_intent_depth",
-                        "intent": "", "objective": obj, "parent_intent": parent_intent,
-                        "depth": depth}
-            active = [x for x in self.store.all() if x.status in ("pending", "running")]
-            if len(active) >= int(cfg.get("max_active_intents") or 6):
-                return {"ok": True, "deferred": True, "reason": "max_active_intents",
-                        "intent": "", "objective": obj}
             t = self.store.add(obj, detail or obj, from_facts, priority=priority,
-                               objective=obj, method=method, source=source,
-                               parent_intent=str(parent_intent or ""), depth=depth)
+                               objective=obj, method=method, source=source)
             t.status = "pending"
             t.worker = ""
             t.requires_disposition = True
