@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "window": "09:00",
+    "symptom": "异常",
+    "result": "候选根因",
+    "candidate": "批次数据超过内存容量 + 归档压缩争用磁盘"
+  },
+  {
+    "id": 2,
+    "window": "09:10",
+    "symptom": "异常",
+    "result": "候选根因",
+    "candidate": "归档压缩争用磁盘"
+  },
+  {
+    "id": 3,
+    "window": "09:20",
+    "symptom": "未见异常",
+    "result": "证据不足",
+    "candidate": "没有已建模根因"
+  }
+]

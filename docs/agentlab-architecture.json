@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "摩羯：红队式 Agent 架构",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "animation": "none",
+    "views": [
+      {
+        "id": "main-path",
+        "label": "主流程",
+        "focus": [
+          "goal",
+          "collector",
+          "synth",
+          "brief",
+          "lead",
+          "operator",
+          "verifier",
+          "outcome"
+        ],
+        "note": "从 Engagement 到完成判定的一条主路径。"
+      },
+      {
+        "id": "intel",
+        "label": "情报与简报",
+        "focus": [
+          "collector",
+          "intel",
+          "synth",
+          "brief",
+          "lead"
+        ],
+        "note": "情报先落图，再压成给 Lead 的简报。"
+      },
+      {
+        "id": "boundaries",
+        "label": "边界",
+        "focus": [
+          "control",
+          "collector",
+          "operator",
+          "evidence",
+          "verifier"
+        ],
+        "note": "Control 只做授权/审计，不碰技术路线。"
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "goal",
+      "type": "external",
+      "label": "Engagement",
+      "sublabel": "目标 / 范围 / ROE / 预算",
+      "tag": "Goal",
+      "pos": [
+        30,
+        240
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "collector",
+      "type": "backend",
+      "label": "Collector",
+      "sublabel": "surface / identity / 关系",
+      "tag": "只探测",
+      "pos": [
+        210,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "synth",
+      "type": "backend",
+      "label": "Synthesizer",
+      "sublabel": "压成 state.md",
+      "tag": "≤4k token",
+      "pos": [
+        400,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "brief",
+      "type": "database",
+      "label": "State Brief",
+      "sublabel": "带 id 的视图",
+      "pos": [
+        590,
+        240
+      ],
+      "size": [
+        140,
+        60
+      ]
+    },
+    {
+      "id": "lead",
+      "type": "backend",
+      "label": "Lead / Planner",
+      "sublabel": "假设 / 优先级 / 阶段门",
+      "pos": [
+        770,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "operator",
+      "type": "backend",
+      "label": "Operator",
+      "sublabel": "有界验证 / 利用",
+      "pos": [
+        960,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "verifier",
+      "type": "security",
+      "label": "Verifier / QA",
+      "sublabel": "只认 flag / 回执",
+      "pos": [
+        1150,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "outcome",
+      "type": "external",
+      "label": "Outcome",
+      "sublabel": "user flag / report",
+      "pos": [
+        1150,
+        400
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "intel",
+      "type": "database",
+      "label": "Intel Store",
+      "sublabel": "surface / identity / 关系图",
+      "pos": [
+        210,
+        400
+      ],
+      "size": [
+        170,
+        60
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "database",
+      "label": "Evidence Store",
+      "sublabel": "原始请求 / 回执",
+      "pos": [
+        960,
+        400
+      ],
+      "size": [
+        160,
+        60
+      ]
+    },
+    {
+      "id": "control",
+      "type": "security",
+      "label": "Control",
+      "sublabel": "授权 / 审计 / 预算",
+      "tag": "非 LLM",
+      "pos": [
+        400,
+        400
+      ],
+      "size": [
+        160,
+        60
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "goal-scope",
+      "from": "goal",
+      "to": "collector",
+      "label": "scope / ROE",
+      "variant": "emphasis",
+      "labelAt": [
+        100,
+        218
+      ]
+    },
+    {
+      "id": "collector-write",
+      "from": "collector",
+      "to": "intel",
+      "label": "写入",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        288,
+        318
+      ]
+    },
+    {
+      "id": "intel-read",
+      "from": "intel",
+      "to": "synth",
+      "label": "读取",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "synth-brief",
+      "from": "synth",
+      "to": "brief",
+      "label": "物化"
+    },
+    {
+      "id": "brief-lead",
+      "from": "brief",
+      "to": "lead",
+      "label": "plan"
+    },
+    {
+      "id": "lead-task",
+      "from": "lead",
+      "to": "operator",
+      "label": "派任务",
+      "variant": "emphasis"
+    },
+    {
+      "id": "operator-evidence",
+      "from": "operator",
+      "to": "evidence",
+      "label": "原始输出",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "evidence-verify",
+      "from": "evidence",
+      "to": "verifier",
+      "label": "核验",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "operator-verify",
+      "from": "operator",
+      "to": "verifier",
+      "label": "结果",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "verify-outcome",
+      "from": "verifier",
+      "to": "outcome",
+      "label": "接受",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        1225,
+        360
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "角色",
+      "items": [
+        "Collector 只铺面，不利用",
+        "Lead 只决策，不执行",
+        "Operator 只做有界验证",
+        "Verifier 独立核验，不帮打"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "交付物",
+      "items": [
+        "Intel Store：surface / identity / 关系",
+        "State Brief：给 Lead 的一页纸",
+        "Evidence Store：原始请求与回执",
+        "Outcome：flag 或报告"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "边界",
+      "items": [
+        "Control 是代码，不是 LLM",
+        "能力探测 ≠ 内容级利用",
+        "Verifier 只认 flag/回执",
+        "新凭据自动触发认证后 collect"
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import json
 import time
 from pathlib import Path
 
-from eval.tasks import check, find_flag, load_tasks, prepare_workdir
+from eval.tasks import answer_ready, check, find_flag, load_tasks, prepare_workdir
 
 
 def main(argv=None) -> int:
@@ -31,6 +31,12 @@ def main(argv=None) -> int:
     tasks = load_tasks(tasks_dir, answers_dir, only=args.only)
     if args.limit:
         tasks = tasks[: args.limit]
+    # ★ 答案没填的题不跑：它会永远判失败，把"模型不行"和"答案没填"混成一个数。
+    ready = [t for t in tasks if answer_ready(answers_dir / f"{t.id}.txt")]
+    skipped = [t.id for t in tasks if t not in ready]
+    if skipped:
+        print("跳过（答案未填，填好 eval/answers/<id>.txt 再跑）：%s" % ", ".join(skipped))
+    tasks = ready
     if not tasks:
         print("没有可跑的任务（检查 eval/tasks/*/instruction.md 与 eval/answers/*.txt）")
         return 2

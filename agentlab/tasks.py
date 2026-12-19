@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -34,12 +35,16 @@ class Task:
     priority: int = 2            # 1=立刻 2=正常 3=可以等（规划者给，代码限最多 2 条 P1）
     merged_into: str = ""        # 被合并到哪条任务（画 merge 边用）
     merged_from: list[str] = field(default_factory=list)
+    requires_disposition: bool = False
+    disposition: str = ""
 
 
 class TaskStore:
     def __init__(self, path: Path | str):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # ★ 独立 agent 会并发认领/收尾意图，编号和追加必须串行。
+        self._lock = threading.RLock()
 
     def _append(self, task: Task):
         task.updated = time.time()
@@ -48,24 +53,30 @@ class TaskStore:
 
     def add(self, title: str, detail: str, from_facts: list[str] | None = None,
             priority: int = 2) -> Task:
-        existing = self.all()
-        nums = [int(t.id[1:]) for t in existing if t.id[1:].isdigit()]
-        task = Task(
-            id="t%03d" % (max(nums) + 1 if nums else 1),
-            title=title,
-            detail=detail,
-            from_facts=[f for f in (from_facts or []) if f],
-            created=time.time(),
-            priority=min(3, max(1, priority)),
-        )
-        self._append(task)
-        return task
+        with self._lock:
+            existing = self.all()
+            nums = [int(t.id[1:]) for t in existing if t.id[1:].isdigit()]
+            task = Task(
+                id="t%03d" % (max(nums) + 1 if nums else 1),
+                title=title,
+                detail=detail,
+                from_facts=[f for f in (from_facts or []) if f],
+                created=time.time(),
+                priority=min(3, max(1, priority)),
+            )
+            self._append(task)
+            return task
 
     def update(self, task: Task) -> None:
-        self._append(task)
+        with self._lock:
+            self._append(task)
 
     def all(self) -> list[Task]:
         """折叠：同一个 id 后写的覆盖先写的。"""
+        with self._lock:
+            return self._all_unlocked()
+
+    def _all_unlocked(self) -> list[Task]:
         if not self.path.exists():
             return []
         folded: dict[str, Task] = {}

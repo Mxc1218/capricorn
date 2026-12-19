@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>资产图 · Capricorn</title>
+<style>
+:root{color-scheme:light;--ink:#1a2944;--muted:#66768f;--line:#e2e8f1;--brand:#315fea;--wash:#eaf0ff;--bg:#f6f8fc}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+a{color:inherit;text-decoration:none}button,select{font:inherit}
+.top{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 24px;position:sticky;top:0;z-index:2}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.4px;display:flex;align-items:center;gap:9px}
+.brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#4f7cff,#2f55d8);display:inline-block}
+.tabs{display:flex;gap:4px;margin-left:10px}
+.tabs a{padding:8px 13px;border-radius:9px;color:#52627a;font-weight:600}
+.tabs a.on{background:var(--wash);color:#2558df}
+.tabs a:hover{background:#f1f5fd}
+.spacer{flex:1}
+select{height:36px;border:1px solid #dbe3f1;border-radius:9px;background:#fff;padding:0 10px;color:#314158;max-width:38vw}
+.btn{height:36px;border:1px solid #dbe3f1;border-radius:9px;background:#fff;padding:0 12px;color:#33435c;cursor:pointer}
+.btn:hover{border-color:#c4d1ee;color:var(--brand)}
+main{max-width:1180px;margin:0 auto;padding:22px 24px 60px}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:22px;margin:0;letter-spacing:-.3px}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;color:#4c5c74;white-space:nowrap}
+.chip b{color:#1e2f4d}
+.preflight{background:#fff;border:1px solid var(--line);border-radius:13px;padding:13px 16px;margin-bottom:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:#52627a}
+.preflight b{color:#233452}.warn{color:#b05a13}
+section{margin-top:18px}
+h2{font-size:14px;margin:0 0 10px;color:#3b4c66;letter-spacing:.2px}
+.hostcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 2px 10px #22386b08}
+.hosthead{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.kind{font-size:11px;border-radius:6px;padding:2px 7px;background:#eef3fe;color:#315fea;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.kind.host{background:#e4edff;color:#244fce}.kind.service{background:#e8f7f1;color:#167d5a}.kind.url{background:#fff3e3;color:#a35b0e}
+.id{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#8a99ae}
+.name{font-weight:650;word-break:break-all}
+.details{color:#5b6b83;font-size:12.5px;margin-top:6px;white-space:pre-wrap;word-break:break-word;max-height:110px;overflow:auto}
+.refs{margin-top:6px;font-size:11px;color:#8795a8}.refs b{color:#51627a;font-weight:600}
+.svcgrid{display:grid;gap:8px;margin:10px 0 0 16px;padding-left:14px;border-left:2px solid #e7edf8}
+.svc{background:#fbfcff;border:1px solid #e7edf8;border-radius:10px;padding:9px 11px}
+.urls{display:grid;gap:6px;margin-top:7px;padding-left:11px;border-left:2px solid #f1e5d6}
+.url{background:#fffaf3;border:1px solid #f3e8d9;border-radius:8px;padding:7px 9px}
+.other{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}
+.other .hostcard{margin:0}
+.edges{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;gap:5px;font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#4d5e77}
+.empty{background:#fff;border:1px dashed #d6dfee;border-radius:14px;padding:34px;text-align:center;color:#71819a}
+.empty h3{margin:0 0 6px;color:#34455f}
+.muted{color:var(--muted)}
+@media(max-width:700px){.top{height:auto;min-height:64px;padding:10px 14px;flex-wrap:wrap}.tabs{margin-left:0}.chips{margin-left:0}select{max-width:60vw}main{padding:16px 14px 50px}.svcgrid{margin-left:4px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><i></i>Capricorn</div>
+  <nav class="tabs">
+    <a id="tabTree" href="/hypotheses">推理图</a>
+    <a class="on" href="/assetgraph">资产图</a>
+  </nav>
+  <div class="spacer"></div>
+  <select id="projectSel" aria-label="选择项目"></select>
+  <button class="btn" id="refresh">刷新</button>
+</div>
+<main>
+  <div class="head">
+    <div><h1>资产图</h1><div class="sub" id="sub">系统预跑基础收集 + agent 继续补充</div></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div id="preflight"></div>
+  <div id="content"><div class="empty"><h3>加载中…</h3></div></div>
+</main>
+<script>
+let PROJECTS=[], PID='', DATA=null;
+const $=s=>document.querySelector(s);
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function badge(k){const kk=String(k||'other').toLowerCase();return '<span class="kind '+esc(kk)+'">'+esc(k||'other')+'</span>';}
+function nodeCard(n){return '<div class="hostcard"><div class="hosthead">'+badge(n.kind)+'<span class="id">'+esc(n.id)+'</span><span class="name">'+esc(n.name)+'</span></div>'+(n.details?'<div class="details">'+esc(n.details)+'</div>':'')+((n.refs&&n.refs.length)?'<div class="refs">依据：<b>'+n.refs.map(esc).join(', ')+'</b></div>':'')+'</div>';}
+function render(){
+  const d=DATA||{}, nodes=d.assets||[], edges=d.edges||[];
+  const byId={}; nodes.forEach(n=>byId[n.id]=n);
+  const outgoing={}; edges.forEach(e=>{(outgoing[e.from]=outgoing[e.from]||[]).push(e);});
+  const chips=$('#chips'); const ck=(d.counts&&d.counts.by_kind)||{};
+  chips.innerHTML='<span class="chip">资产 <b>'+nodes.length+'</b></span><span class="chip">关系 <b>'+edges.length+'</b></span>'+Object.keys(ck).sort().map(k=>'<span class="chip">'+esc(k)+' <b>'+ck[k]+'</b></span>').join('');
+  const pf=d.preflight||{};
+  $('#preflight').innerHTML='<div class="preflight"><span>基础收集：'+(pf.ok?'<b>已完成</b>':'<span class="warn">未完成/无记录</span>')+'</span><span>来源：<b>'+esc(pf.source||'-')+'</b></span><span>开放端口：<b>'+((pf.open_ports||[]).length)+'</b></span><span>Web：<b>'+((pf.web||[]).length)+'</b></span><span>耗时：<b>'+esc(pf.duration_s||0)+'s</b></span>'+(pf.scan_error?'<span class="warn">'+esc(pf.scan_error)+'</span>':'')+'</div>';
+  if(!nodes.length){$('#content').innerHTML='<div class="empty"><h3>暂无资产图</h3><p>下一轮运行会在 agent 启动前系统预跑基础收集；agent 也可以通过收集类猜想继续补充。</p></div>';return;}
+  const hosts=nodes.filter(n=>String(n.kind||'').toLowerCase()==='host');
+  const used=new Set();
+  function urlChildren(parent){const es=(outgoing[parent]||[]).filter(e=>byId[e.to]);return es;}
+  let h='';
+  if(hosts.length){
+    h+='<section><h2>主机 → 服务 → 入口</h2>';
+    hosts.forEach(host=>{
+      used.add(host.id);
+      h+='<div class="hostcard"><div class="hosthead">'+badge('host')+'<span class="id">'+esc(host.id)+'</span><span class="name">'+esc(host.name)+'</span></div>'+(host.details?'<div class="details">'+esc(host.details)+'</div>':'')+'<div class="svcgrid">';
+      const svcs=urlChildren(host.id);
+      if(!svcs.length)h+='<div class="muted">暂无服务</div>';
+      svcs.forEach(e=>{
+        const s=byId[e.to]; if(!s||used.has(s.id))return; used.add(s.id);
+        h+='<div class="svc"><div class="hosthead">'+badge(s.kind)+'<span class="id">'+esc(s.id)+'</span><span class="name">'+esc(s.name)+'</span><span class="muted">'+esc(e.rel)+'</span></div>'+(s.details?'<div class="details">'+esc(s.details)+'</div>':'');
+        const kids=urlChildren(s.id).filter(x=>byId[x.to]&&!used.has(x.to));
+        if(kids.length){h+='<div class="urls">'; kids.forEach(k=>{const u=byId[k.to];used.add(u.id);h+='<div class="url"><div class="hosthead">'+badge(u.kind)+'<span class="id">'+esc(u.id)+'</span><span class="name">'+esc(u.name)+'</span></div>'+(u.details?'<div class="details">'+esc(u.details)+'</div>':'')+'</div>';});h+='</div>';}
+        h+='</div>';
+      });
+      h+='</div></div>';
+    });
+    h+='</section>';
+  }
+  const rest=nodes.filter(n=>!used.has(n.id));
+  if(rest.length){h+='<section><h2>其它资产</h2><div class="other">'+rest.map(n=>{const e=(outgoing[n.id]||[]).map(x=>x.rel+' → '+x.to).join(' · ');return '<div class="hostcard"><div class="hosthead">'+badge(n.kind)+'<span class="id">'+esc(n.id)+'</span><span class="name">'+esc(n.name)+'</span></div>'+(n.details?'<div class="details">'+esc(n.details)+'</div>':'')+(e?'<div class="refs">关系：<b>'+esc(e)+'</b></div>':'')+'</div>';}).join('')+'</div></section>';}
+  if(edges.length){h+='<section><h2>资产关系</h2><div class="edges">'+edges.map(e=>'<div>'+esc(e.from)+' --'+esc(e.rel)+'--> '+esc(e.to)+'</div>').join('')+'</div></section>';}
+  $('#content').innerHTML=h;
+}
+async function load(){
+  const url=new URL(location.href); PID=url.searchParams.get('project')||'';
+  const pr=await (await fetch('/tree/projects',{cache:'no-store'})).json();
+  PROJECTS=Array.isArray(pr)?pr:[];
+  if(!PROJECTS.some(p=>p.id===PID)){
+    const act=PROJECTS.filter(p=>!p.archived);
+    PID=(act[0]||PROJECTS[0]||{}).id||'';
+    url.searchParams.set('project',PID); history.replaceState(null,'',url);
+  }
+  const sel=$('#projectSel'); sel.innerHTML=PROJECTS.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===PID?'selected':'')+'>'+esc(p.title||p.id)+'</option>').join('');
+  const prj=PROJECTS.find(p=>p.id===PID)||{};
+  $('#tabTree').href='/hypotheses?project='+encodeURIComponent(PID);
+  $('#sub').textContent=(prj.title||PID)+' · 系统预跑基础收集 + agent 继续补充';
+  document.title='资产图 · '+String(prj.title||PID)+' · Capricorn';
+  try{
+    const r=await fetch('/api/assets?project='+encodeURIComponent(PID),{cache:'no-store'});
+    const j=await r.json();
+    if(j&&j.error)throw new Error(j.error);
+    DATA=j; render();
+  }catch(e){$('#content').innerHTML='<div class="empty"><h3>加载资产图失败</h3><p>'+esc((e&&e.message)||String(e))+'</p></div>';}
+}
+$('#projectSel').onchange=function(){const u=new URL(location.href);u.searchParams.set('project',this.value);location.href=u.toString();};
+$('#refresh').onclick=function(){load();};
+load();
+</script>
+</body>
+</html>

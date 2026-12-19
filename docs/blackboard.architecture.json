@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "双 Agent 共享黑板",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1240,
+      700
+    ]
+  },
+  "components": [
+    {
+      "id": "agent_a",
+      "type": "backend",
+      "label": "Agent A",
+      "sublabel": "无固定角色 · 自由读写",
+      "pos": [
+        120,
+        150
+      ],
+      "size": [
+        180,
+        80
+      ]
+    },
+    {
+      "id": "agent_b",
+      "type": "backend",
+      "label": "Agent B",
+      "sublabel": "无固定角色 · 自由读写",
+      "pos": [
+        120,
+        470
+      ],
+      "size": [
+        180,
+        80
+      ]
+    },
+    {
+      "id": "blackboard",
+      "type": "database",
+      "label": "共享黑板",
+      "sublabel": "追加式日志 · 无直接私聊",
+      "pos": [
+        430,
+        280
+      ],
+      "size": [
+        230,
+        110
+      ]
+    },
+    {
+      "id": "executor",
+      "type": "backend",
+      "label": "工具执行器",
+      "sublabel": "run_shell · 统一沙箱",
+      "pos": [
+        790,
+        280
+      ],
+      "size": [
+        190,
+        90
+      ]
+    },
+    {
+      "id": "nyx",
+      "type": "external",
+      "label": "Nyx",
+      "sublabel": "10.10.10.5 · user flag",
+      "pos": [
+        1080,
+        150
+      ],
+      "size": [
+        150,
+        80
+      ]
+    },
+    {
+      "id": "jetty",
+      "type": "external",
+      "label": "Jetty",
+      "sublabel": "10.10.10.6 · root flag",
+      "pos": [
+        1080,
+        430
+      ],
+      "size": [
+        150,
+        80
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "a_write",
+      "from": "agent_a",
+      "to": "blackboard",
+      "label": "读写",
+      "variant": "emphasis"
+    },
+    {
+      "id": "b_write",
+      "from": "agent_b",
+      "to": "blackboard",
+      "label": "读写",
+      "variant": "emphasis"
+    },
+    {
+      "id": "run",
+      "from": "blackboard",
+      "to": "executor",
+      "label": "取新命令"
+    },
+    {
+      "id": "nyx_exec",
+      "from": "executor",
+      "to": "nyx",
+      "label": "run_shell"
+    },
+    {
+      "id": "jetty_exec",
+      "from": "executor",
+      "to": "jetty",
+      "label": "run_shell"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "黑板条目",
+      "items": [
+        "note：观察、假设、问题",
+        "command：提交给执行器的 shell",
+        "result：命令输出与产物路径"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "交流规则",
+      "items": [
+        "两个 Agent 能力相同，无固定角色",
+        "Agent 读黑板后写回 note / command",
+        "没有直接私聊通道；所有共享信息都在黑板上"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "执行闭环",
+      "items": [
+        "执行器运行 shell 并把 stdout / stderr 追加回黑板",
+        "执行器是唯一能接触目标的组件",
+        "Nyx 与 Jetty 共用协议，只切换 target / goal"
+      ]
+    }
+  ]
+}

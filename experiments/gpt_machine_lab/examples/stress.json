@@ -1,0 +1,31 @@
+{
+  "seed": 823,
+  "roots": 48,
+  "candidates": 1177,
+  "background_rows": 30001,
+  "background_chars": 1073044,
+  "index_hit": true,
+  "index_seconds": 0.36,
+  "seconds": 1.59,
+  "model_calls": 0,
+  "turns": 7,
+  "spent": 38,
+  "true_roots": "节点06缓存换入过多 + 节点10后台归档争用",
+  "predicted": "节点06缓存换入过多 + 节点10后台归档争用",
+  "matched": true,
+  "outcome": "仿真对照通过",
+  "paths": [
+    [
+      "节点06缓存换入过多",
+      "节点06作业积压",
+      "偶数组处理延迟",
+      "全批次超时"
+    ],
+    [
+      "节点10后台归档争用",
+      "节点10作业积压",
+      "偶数组处理延迟",
+      "全批次超时"
+    ]
+  ]
+}

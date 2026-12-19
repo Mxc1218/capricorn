@@ -13,7 +13,29 @@ from __future__ import annotations
 
 import time
 
-STALE_AFTER = 90.0     # 心跳超过这么久没动 → 失联
+# 心跳超过这么久没动 → 失联。
+# ★ 2026-11-23：固定 90 秒是错的 —— 跑分时 AGENTLAB_SHELL_TIMEOUT=180，
+#   一条 gobuster 就能让它显示"验证活动失联"。假警报多了人就开始忽略警报，
+#   比不报警更糟（DESIGN 第 12 条）。所以默认值改成"下限 90 秒，且至少比
+#   shell 超时多 30 秒"；需要固定值就用 AGENTLAB_STALE_AFTER 显式指定。
+STALE_AFTER = 90.0
+STALE_MARGIN = 30.0
+
+
+def stale_threshold() -> float:
+    """失联阈值：读环境变量，默认跟着 shell 超时走。"""
+    import os as _os
+    raw = _os.environ.get("AGENTLAB_STALE_AFTER", "").strip()
+    if raw:
+        try:
+            return max(1.0, float(raw))
+        except ValueError:
+            pass
+    try:
+        shell_timeout = float(_os.environ.get("AGENTLAB_SHELL_TIMEOUT", "60"))
+    except ValueError:
+        shell_timeout = 60.0
+    return max(STALE_AFTER, shell_timeout + STALE_MARGIN)
 
 LABELS = {
     "pending": "待认领",
@@ -35,13 +57,15 @@ TONES = {              # 前端用它上色
 
 
 def task_view(task, now: float | None = None, heartbeat: float | None = None,
-              stale_after: float = STALE_AFTER) -> dict:
+              stale_after: float | None = None) -> dict:
     """返回 {state, label, tone, wait, run, total, open, stale_for}。
 
     heartbeat: 这条任务最近一次心跳的时间（来自执行者的实时状态文件）。
                没有就传 None —— 那就只能说"不知道"，不能假装健康。
     """
     now = now or time.time()
+    if stale_after is None:
+        stale_after = stale_threshold()
     created = getattr(task, "created", 0) or 0
     started = getattr(task, "started_at", 0) or 0
     ended = getattr(task, "ended_at", 0) or 0

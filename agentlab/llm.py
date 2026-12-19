@@ -55,12 +55,16 @@ class LLM:
         model: str | None = None,
         timeout: int = 180,
         retries: int = 3,
+        recorder=None,          # PromptRecorder：把每次请求落盘，供人查看
     ):
-        self.api_key = api_key or os.environ.get("DEEPSEEK_API_KEY", "")
+        self.api_key = api_key or os.environ.get("OPENCODE_API_KEY", "") or os.environ.get("DEEPSEEK_API_KEY", "")
         self.base_url = (base_url or os.environ.get("AGENTLAB_BASE_URL", "https://api.deepseek.com")).rstrip("/")
         self.model = model or os.environ.get("AGENTLAB_MODEL", "deepseek-flash")
+        self.session_id = os.environ.get("AGENTLAB_SESSION_ID", "") or os.environ.get("OPENCODE_SESSION_ID", "")
+        self.user_agent = os.environ.get("AGENTLAB_USER_AGENT", "capricorn-agent/0.2")
         self.timeout = timeout
         self.retries = retries
+        self.recorder = recorder
 
     # -- 对外只有一个方法 ---------------------------------------------------
     def chat(
@@ -79,6 +83,7 @@ class LLM:
             body["tool_choice"] = "auto"
 
         last: Exception | None = None
+        _t0 = time.time()
         for attempt in range(1, self.retries + 1):
             try:
                 data = self._post("/chat/completions", body)
@@ -86,18 +91,32 @@ class LLM:
                 msg = choice["message"]
                 u = data.get("usage") or {}
                 details = u.get("completion_tokens_details") or {}
+                prompt_details = u.get("prompt_tokens_details") or {}
                 usage = Usage(
                     prompt_tokens=int(u.get("prompt_tokens") or 0),
                     completion_tokens=int(u.get("completion_tokens") or 0),
-                    cached_tokens=int(u.get("prompt_cache_hit_tokens") or 0),
+                    cached_tokens=int(u.get("prompt_cache_hit_tokens") or prompt_details.get("cached_tokens") or 0),
                     reasoning_tokens=int(details.get("reasoning_tokens") or 0),
                 )
-                return Reply(
+                reply = Reply(
                     message=msg,
                     usage=usage,
                     raw=data,
                     reasoning=str(msg.get("reasoning_content") or ""),
                 )
+                # ★ 原样留一份请求快照 —— 调提示词时唯一能信的"实际发出去什么"
+                if self.recorder is not None:
+                    try:
+                        self.recorder.record(
+                            model=self.model, messages=messages,
+                            response=(msg.get("content") or ""),
+                            usage={"prompt": usage.prompt_tokens,
+                                   "completion": usage.completion_tokens,
+                                   "cached": usage.cached_tokens},
+                            tools=tools, duration=time.time() - _t0)
+                    except Exception:
+                        pass
+                return reply
             except Exception as exc:  # 网络/限流/5xx 一律退避重试
                 last = exc
                 if attempt < self.retries:
@@ -105,13 +124,17 @@ class LLM:
         raise RuntimeError(f"LLM 调用失败（重试 {self.retries} 次）: {last}") from last
 
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+            "User-Agent": self.user_agent,
+        }
+        if self.session_id:
+            headers["x-opencode-session"] = self.session_id
         req = urllib.request.Request(
             self.base_url + path,
             data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
+            headers=headers,
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=self.timeout) as resp:

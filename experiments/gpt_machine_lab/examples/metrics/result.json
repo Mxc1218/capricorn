@@ -1,0 +1,55 @@
+{
+  "target": "latency_ms",
+  "baseline_count": 6,
+  "baseline": 15.0,
+  "onset": "2026-01-01T08:48:00",
+  "samples": 15,
+  "interval_seconds": 60.0,
+  "status": "观察到共同变化，需进一步核对",
+  "items": [
+    {
+      "metric": "write_wait_ms",
+      "baseline": 4.0,
+      "changed": 160.0,
+      "time": "2026-01-01T08:47:00",
+      "lead_seconds": 60.0,
+      "overlap": 0.8333,
+      "mismatches": [
+        "2026-01-01T08:47:00"
+      ],
+      "missing": 0,
+      "priority": 0.75758,
+      "question": "是否有其他时段仅write_wait_ms发生变化而latency_ms保持正常？"
+    },
+    {
+      "metric": "backup_MBps",
+      "baseline": 0.0,
+      "changed": 100.0,
+      "time": "2026-01-01T08:46:00",
+      "lead_seconds": 120.0,
+      "overlap": 0.7143,
+      "mismatches": [
+        "2026-01-01T08:46:00",
+        "2026-01-01T08:47:00"
+      ],
+      "missing": 0,
+      "priority": 0.59524,
+      "question": "是否有其他时段仅backup_MBps发生变化而latency_ms保持正常？"
+    },
+    {
+      "metric": "queue_depth",
+      "baseline": 2.0,
+      "changed": 90.0,
+      "time": "2026-01-01T08:49:00",
+      "lead_seconds": -60.0,
+      "overlap": 0.8,
+      "mismatches": [
+        "2026-01-01T08:48:00"
+      ],
+      "missing": 0,
+      "priority": 0.21818,
+      "question": "queue_depth变化晚于症状，是否属于下游影响？"
+    }
+  ],
+  "skipped": []
+}

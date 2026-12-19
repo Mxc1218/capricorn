@@ -69,6 +69,23 @@ def prepare_workdir(task: Task, dest: Path) -> Path:
     return dest
 
 
+PLACEHOLDER_PREFIX = "PLACEHOLDER"
+
+
+def answer_ready(answer_file: Path) -> bool:
+    """答案填了吗。
+
+    ★ 2026-11-23：htb-cerberus 的答案是 "PLACEHOLDER-把真实 flag 填进来"，
+      而 check() 取 split()[0] 得到 "PLACEHOLDER-把真实" —— 这题就算打对也永远判错。
+      与其让它污染基线，不如明确跳过并说出来。
+    """
+    try:
+        text = answer_file.read_text(encoding="utf-8").strip()
+    except Exception:
+        return False
+    return bool(text) and not text.startswith(PLACEHOLDER_PREFIX)
+
+
 def find_flag(stdout: str, workdir: Path) -> str | None:
     """判分只看落地物：先看 flag.txt，再看 stdout。"""
     f = workdir / "flag.txt"

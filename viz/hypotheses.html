@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推理图 · 猜想树</title>
+<link rel="stylesheet" href="/panel.css">
+<style>
+  aside.side{width:200px;flex:0 0 200px}
+  .content{height:100vh;overflow:hidden}
+  main.tree-main{padding:10px 14px 12px;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;max-width:none;margin:0;width:100%;box-sizing:border-box}
+  @media (max-width:760px){.content{height:auto;overflow:visible}main.tree-main{height:auto}}
+  .side .proj-list{overflow:auto;max-height:52vh;display:flex;flex-direction:column;gap:1px}
+  .proj-item{display:block;flex:0 0 auto;padding:3px 6px;border-radius:5px;font-size:11.5px;line-height:1.5;color:#374151;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .proj-item:hover{background:#f3f4f6}
+  .proj-item.on{background:#eff6ff;color:#1d4ed8;font-weight:600}
+  .proj-item .pc{color:var(--dim);font-size:10.5px}
+  #canvasWrap{position:relative;flex:1;min-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fbfcfe;padding:14px}
+  #spacer{position:relative;margin:0}
+  #stage{position:absolute;left:0;top:0;transform-origin:0 0}
+  #nodes{width:max-content}
+  .tnode{display:flex;align-items:center;position:relative}
+  .rootnode{align-items:flex-start}
+  .rootnode > .tkids::before{top:30px}
+  .tkids{display:flex;flex-direction:column;justify-content:center;gap:10px;position:relative;margin-left:28px;padding-left:24px;border-left:1px solid #d7dee8}
+  .tnode > .tkids::before{content:"";position:absolute;left:-28px;top:50%;width:28px;border-top:1px solid #d7dee8;pointer-events:none}
+  .tkids > .tnode::before{content:"";position:absolute;left:-24px;top:50%;width:24px;border-top:1px solid #d7dee8;pointer-events:none}
+  .tcard{box-sizing:border-box;flex:0 0 auto;width:230px;height:66px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;box-shadow:0 1px 2px rgba(15,23,42,.04);cursor:pointer;overflow:hidden;position:relative}
+  .tcard:hover{border-color:#93c5fd;box-shadow:0 2px 6px rgba(37,99,235,.12)}
+  .tcard.sel{border-color:var(--blue);box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+  .tcard.hyp{width:250px;height:88px;border-left:4px solid var(--grey)}
+  .tcard.hyp.st-proposed{border-left-color:#d97706}
+  .tcard.hyp.st-running{border-left-color:#2563eb}
+  .tcard.hyp.st-confirmed{border-left-color:#059669}
+  .tcard.hyp.st-rejected{border-left-color:#dc2626}
+  .tcard.hyp.st-inconclusive{border-left-color:#7c3aed}
+  .tcard.hyp.st-dropped{border-left-color:#9ca3af}
+  .tcard.rootcard{width:190px;height:60px;background:#f8fafc;border-style:dashed;cursor:default}
+  .tcard .nhead{display:flex;align-items:center;gap:5px;font-size:11.5px;white-space:nowrap;overflow:hidden;padding-right:38px}
+  .tcard .nid{font-family:ui-monospace,Consolas,monospace;font-weight:700}
+  .tcard .nbody{font-size:11.5px;line-height:1.35;margin-top:3px;color:#374151;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+  .tcard.hyp .nbody{-webkit-line-clamp:3}
+  .tcard .nfoot{font-size:10.5px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ttoggle{position:absolute;right:4px;top:4px;padding:0 5px;font-size:11px;line-height:16px;border:1px solid var(--line);border-radius:5px;background:#fff;color:#4b5563;cursor:pointer;z-index:2}
+  .ttoggle:hover{background:#eff6ff;border-color:#bfdbfe;color:var(--blue)}
+  #detail{max-height:36vh;overflow:auto;margin-top:8px;flex:0 0 auto}
+  #detail .drow{margin:3px 0;font-size:12px}
+  #detail h2{font-size:13px;margin:0 0 4px}
+  #detail .linkfact{color:var(--blue);cursor:pointer}
+  .vnode{display:flex;flex-direction:column;align-items:flex-start}
+  .vrow{position:relative;display:flex;align-items:center}
+  .vchildren{display:flex;flex-direction:column;gap:10px;margin-left:18px;margin-top:10px;padding-left:20px;border-left:1px solid #dbe1ea}
+  .vchildren > .vnode > .vrow::before{content:"";position:absolute;left:-20px;top:50%;width:20px;border-top:1px solid #dbe1ea;pointer-events:none}
+  .tcard{position:relative}
+  #nodes{width:max-content}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">Capricorn</div>
+  <nav class="side-nav">
+    <a class="navitem on" href="/hypotheses">推理图</a>
+    <a class="navitem" href="/agents">Agent 监控</a>
+    <a class="navitem" href="/messages">消息传递</a>
+    <a class="navitem" href="/tools">工具管理</a>
+  </nav>
+  <div class="side-sec">
+    <div class="side-label">项目（<span id="projCount">0</span>）</div>
+    <input id="projFilter" placeholder="过滤项目">
+    <div id="projList" class="proj-list"></div>
+  </div>
+  <div class="side-foot">
+    <a id="legacyLink" target="_blank" href="/">旧版推理树</a><br>
+    <a href="/console" target="_blank">旧调试台</a> · <a href="/prompts" target="_blank">Prompts</a>
+  </div>
+</aside>
+<div class="content">
+<header>
+  <h1>推理图 · 猜想树</h1>
+  <div class="spacer"></div>
+  <label class="factor"><input type="checkbox" id="onlyHy"> 只看猜想相关事实</label>
+  <label class="factor"><input type="checkbox" id="auto" checked> 自动刷新(4s)</label>
+  <button id="expandAll">全部展开</button><button id="collapseAll">全部收起</button>
+  <button id="zOut">−</button><span class="pill" id="zLabel">100%</span><button id="zIn">+</button><button id="zReset">重置</button>
+  <span class="pill" id="updated">—</span>
+</header>
+<main class="tree-main">
+  <div id="error" class="err"></div>
+  <div id="summary" class="chips"></div>
+    <div id="legend" class="chips">
+    <span class="chip m">事实</span><span class="chip a">待验证</span><span class="chip b">验证中</span><span class="chip g">证实</span><span class="chip r">证伪</span><span class="chip v">无定论</span><span class="chip m">放弃</span>
+    <span class="chip">父子关系看左侧竖线与缩进</span>
+    <span class="chip">推导方向：事实 →(依据) 猜想 →(证据) 事实 →(依据) 下一个猜想 …</span>
+    <span class="factor">· 点 ▾/▸ 展开或收起子树 · 点节点看详情 · 树可以任意深</span>
+  </div>
+  <div id="canvasWrap"><div id="spacer"><div id="stage"><div id="nodes"></div></div></div></div>
+  <section id="detail" class="panel" hidden><div id="detailBody"></div></section>
+</main>
+</div>
+<script>
+const qs = new URLSearchParams(location.search);
+let selected = qs.get('project') || '';
+let data = null, projects = [], selectedKey = '', scale = 1, lastLayout = null;
+let collapsedKeys = new Set();
+const HST = {proposed:['待验证','a'], running:['验证中','b'], confirmed:['证实','g'], rejected:['证伪','r'], inconclusive:['无定论','v'], dropped:['放弃','m']};
+const HORDER = {proposed:0, running:1, inconclusive:2, confirmed:3, rejected:4, dropped:5};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtTime = ts => ts ? new Date(ts * 1000).toLocaleTimeString('zh-CN', {hour12:false}) : '—';
+const short = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
+function showError(msg){ const el=document.getElementById('error'); el.style.display='block'; el.textContent=msg; }
+function taskById(tid){ return (data && data.tasks || []).find(t => t.id === tid); }
+function factById(fid){ return (data && data.facts || []).find(f => f.id === fid); }
+function hypById(hid){ return (data && data.hypotheses || []).find(h => h.id === hid); }
+
+async function loadProjects(){
+  try {
+    projects = await (await fetch('/tree/projects', {cache:'no-store'})).json() || [];
+    if (!selected || !projects.some(p => p.id === selected)) {
+      const cand = projects.find(p => (p.id||'').includes('reasoning')) || projects[0];
+      selected = cand ? cand.id : '';
+    }
+    renderProjects();
+  } catch (e) { showError('项目列表加载失败：' + e.message); }
+}
+function renderProjects(){
+  const q = (document.getElementById('projFilter').value || '').trim().toLowerCase();
+  const list = projects.filter(p => !q || (p.id||'').toLowerCase().includes(q));
+  document.getElementById('projCount').textContent = projects.length;
+  document.getElementById('projList').innerHTML = list.map(p =>
+    '<div class="proj-item' + (p.id === selected ? ' on' : '') + '" data-id="' + esc(p.id) + '" title="' + esc(p.id) + '">' +
+    esc(p.id) + ' <span class="pc">' + (p.fact_count||0) + 'f/' + (p.intent_count||0) + 't</span></div>').join('')
+    || '<div class="factor">没有匹配项目</div>';
+}
+function selectProject(id){
+  if (!id || id === selected) return;
+  selected = id; selectedKey = ''; collapsedKeys = new Set();
+  document.getElementById('detail').hidden = true;
+  const url = new URL(location.href); url.searchParams.set('project', id); history.replaceState(null, '', url);
+  renderProjects();
+  refresh();
+}
+function buildGraph(){
+  const facts = (data && data.facts) || [], hyps = (data && data.hypotheses) || [];
+  const only = document.getElementById('onlyHy').checked;
+  let relevant = null;
+  if (only) { relevant = new Set(); hyps.forEach(h => { (h.basis||[]).forEach(x => relevant.add(x)); (h.evidence||[]).forEach(x => relevant.add(x)); }); }
+  const factsF = facts.filter(f => !only || relevant.has(f.id));
+  const fset = new Set(factsF.map(f => f.id));
+  const nodes = {};
+  factsF.forEach(f => { nodes['f:' + f.id] = {key:'f:' + f.id, type:'fact', id:f.id, data:f}; });
+  hyps.forEach(h => { nodes['h:' + h.id] = {key:'h:' + h.id, type:'hyp', id:h.id, data:h}; });
+  const edges = [];
+  factsF.forEach(f => (f.refs||[]).forEach(r => { if (fset.has(r)) edges.push({from:'f:' + r, to:'f:' + f.id, type:'ref'}); }));
+  hyps.forEach(h => {
+    (h.basis||[]).forEach(b => { if (fset.has(b)) edges.push({from:'f:' + b, to:'h:' + h.id, type:'basis'}); });
+    (h.evidence||[]).forEach(e => { if (fset.has(e)) edges.push({from:'h:' + h.id, to:'f:' + e, type:'evidence'}); });
+  });
+  return {nodes, edges};
+}
+function buildTree(g){
+  const nodes = g.nodes, incoming = {};
+  g.edges.forEach(e => {
+    if (!nodes[e.from] || !nodes[e.to] || e.from === e.to) return;
+    (incoming[e.to] = incoming[e.to] || []).push(e.from);
+  });
+  const order = Object.keys(nodes);
+  const parent = {};
+  order.forEach(k => {
+    const inc = incoming[k] || [];
+    if (!inc.length) return;
+    const cands = inc.slice().sort();
+    // 事实优先选“猜想(证据)”作为父节点；否则选引用它的第一条事实；猜想选依据事实（basis）
+    cands.sort((x, y) => {
+      const tx = nodes[x].type === 'hyp' ? 0 : 1, ty = nodes[y].type === 'hyp' ? 0 : 1;
+      return tx - ty;
+    });
+    parent[k] = cands[0];
+  });
+  // 断环：沿 parent 链若回到自己，就断开这条父边（成为根）
+  order.forEach(k => {
+    const seen = new Set();
+    let cur = k;
+    while (cur) {
+      if (seen.has(cur)) { parent[cur] = undefined; break; }
+      seen.add(cur);
+      cur = parent[cur];
+    }
+  });
+  const children = {}; order.forEach(k => children[k] = []);
+  const roots = [];
+  order.forEach(k => {
+    const p = parent[k];
+    if (p) children[p].push(k); else roots.push(k);
+  });
+  const cmp = (a, b) => {
+    const ta = nodes[a].type === 'hyp' ? 0 : 1, tb = nodes[b].type === 'hyp' ? 0 : 1;
+    return (ta - tb) || String(nodes[a].id).localeCompare(String(nodes[b].id), undefined, {numeric: true});
+  };
+  Object.values(children).forEach(list => list.sort(cmp));
+  roots.sort(cmp);
+  return {roots, children};
+}
+function cardHtml(n, key, kidsCount){
+  const sel = selectedKey === key ? ' sel' : '';
+  const btn = kidsCount > 0 ? '<button class="ttoggle" data-toggle="' + esc(key) + '">' + (collapsedKeys.has(key) ? '▸ ' + kidsCount : '▾ ' + kidsCount) + '</button>' : '';
+  if (n.type === 'root') {
+    return '<div class="tcard rootcard"><div class="nhead"><span class="nid">起点</span><span class="chip m">根 ' + kidsCount + ' 个</span></div>' + btn + '</div>';
+  }
+  if (n.type === 'fact') {
+    const f = n.data;
+    const st2 = f.evidence_status && f.evidence_status !== 'unverified' ? '<span class="chip ' + (f.evidence_status === 'accepted' ? 'g' : ((f.evidence_status === 'rejected' || f.evidence_status === 'negated') ? 'r' : 'v')) + '">' + esc(f.evidence_status) + '</span>' : '';
+    return '<div class="tcard fact' + sel + '" data-k="' + esc(key) + '" title="' + esc(f.content) + '">' + btn +
+      '<div class="nhead"><span class="nid">' + esc(f.id) + '</span><span class="chip m">' + esc(f.kind || '') + '</span>' + st2 + '</div>' +
+      '<div class="nbody">' + esc(f.content) + '</div></div>';
+  }
+  const h = n.data, stt = HST[h.status] || [h.status || '', 'm'], exp = h.expected || {};
+  return '<div class="tcard hyp st-' + esc(h.status) + sel + '" data-k="' + esc(key) + '" title="' + esc(h.claim) + '">' + btn +
+    '<div class="nhead"><span class="nid">' + esc(h.id) + '</span><span class="chip ' + stt[1] + '">' + esc(stt[0]) + '</span><span class="chip m">' + esc(h.klass || '—') + '</span></div>' +
+    '<div class="nbody">' + esc(h.claim || '') + '</div>' +
+    '<div class="nfoot">owner ' + esc(h.owner || '—') + ' · ' + esc(exp.channel || '—') + ' @' + esc(exp.window_s || 0) + 's</div></div>';
+}
+function applyZoom(){
+  if (!lastLayout) return;
+  const stage = document.getElementById('stage'), spacer = document.getElementById('spacer');
+  stage.style.transform = 'scale(' + scale + ')';
+  spacer.style.width = (lastLayout.width * scale) + 'px';
+  spacer.style.height = (lastLayout.height * scale) + 'px';
+  document.getElementById('zLabel').textContent = Math.round(scale * 100) + '%';
+}
+function fitGraph(){ scale = 1; applyZoom(); }
+function renderGraph(){
+  if (!data) return;
+  const g = buildGraph(), tree = buildTree(g);
+  const wrap = document.getElementById('canvasWrap');
+  const sl = wrap.scrollLeft, st = wrap.scrollTop;
+  const nodesEl = document.getElementById('nodes');
+  function rec(key){
+    const n = g.nodes[key], kids = tree.children[key] || [];
+    const collapsed = collapsedKeys.has(key);
+    return '<div class="vnode"><div class="vrow">' + cardHtml(n, key, kids.length) + '</div>' +
+      (kids.length && !collapsed ? '<div class="vchildren">' + kids.map(rec).join('') + '</div>' : '') + '</div>';
+  }
+  const rootOpen = !collapsedKeys.has('__root__');
+  const root = '<div class="vnode"><div class="vrow">' + cardHtml({type: 'root'}, '__root__', tree.roots.length) + '</div>' +
+    (tree.roots.length && rootOpen ? '<div class="vchildren">' + tree.roots.map(rec).join('') + '</div>' : '') + '</div>';
+  nodesEl.innerHTML = root;
+  nodesEl.style.width = 'max-content';
+  const W = Math.max(nodesEl.scrollWidth + 8, 420), H = Math.max(nodesEl.scrollHeight + 8, 120);
+  const stage = document.getElementById('stage');
+  stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  lastLayout = {width: W, height: H};
+  nodesEl.querySelectorAll('.ttoggle').forEach(b => b.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const k = b.getAttribute('data-toggle');
+    if (collapsedKeys.has(k)) collapsedKeys.delete(k); else collapsedKeys.add(k);
+    renderGraph();
+  }));
+  nodesEl.querySelectorAll('.tcard[data-k]').forEach(c => c.addEventListener('click', () => showDetail(c.getAttribute('data-k'))));
+  applyZoom();
+  wrap.scrollLeft = sl; wrap.scrollTop = st;
+}
+function factLink(fid, withText){
+  const f = factById(fid);
+  if (!f) return '<span class="chip m">' + esc(fid) + '</span>';
+  return '<span class="linkfact" data-fact="' + esc(fid) + '"><span class="mono">' + esc(fid) + '</span>' + (withText === false ? '' : ' ' + esc(short(f.content, 70))) + '</span>';
+}
+function renderDetail(key){
+  const parts = String(key).split(':');
+  const type = parts[0], id = parts[1];
+  const box = document.getElementById('detail'), body = document.getElementById('detailBody');
+  let html = '<div style="display:flex;gap:8px;align-items:baseline"><button id="dClose" style="margin-left:auto">收起</button></div>';
+  if (type === 'f') {
+    const f = factById(id); if (!f) return;
+    const ownerTask = f.produced_by ? taskById(f.produced_by) : null;
+    const usedByFacts = (data.facts || []).filter(x => (x.refs || []).includes(id));
+    const usedByHyps = (data.hypotheses || []).filter(h => (h.basis || []).includes(id) || (h.evidence || []).includes(id));
+    html += '<h2>事实 ' + esc(f.id) + ' <span class="chip m">' + esc(f.kind || '') + '</span> <span class="chip m">' + esc(f.evidence_status || '') + '</span></h2>' +
+      '<div class="drow wrap">' + esc(f.content) + '</div>' +
+      '<div class="drow factor">产出意图：' + esc(f.produced_by || '—') + (ownerTask ? '（' + esc(ownerTask.title || '') + ' · ' + esc(ownerTask.worker || '—') + '）' : '') + ' · 时间 ' + fmtTime(f.ts) + '</div>' +
+      '<div class="drow"><b>引用的事实</b> ' + ((f.refs || []).map(r => factLink(r)).join(' ') || '<span class="factor">—</span>') + '</div>' +
+      '<div class="drow"><b>被引用</b> ' + ([].concat((usedByFacts || []).map(x => factLink(x.id, false)), (usedByHyps || []).map(h => '<span class="chip v">' + esc(h.id) + '</span>')).join(' ') || '<span class="factor">—</span>') + '</div>';
+  } else if (type === 'h') {
+    const h = hypById(id); if (!h) return;
+    const st = HST[h.status] || [h.status || '', 'm'], exp = h.expected || {};
+    const tasksTxt = (h.tasks || []).length ? (h.tasks || []).map(tid => { const t = taskById(tid); return '<div><span class="chip b">' + esc(tid) + '</span> ' + esc(t ? (t.title || '') : '') + ' <span class="factor">· ' + esc(t ? (t.status || '') + ' / ' + (t.worker || '—') : '') + '</span></div>'; }).join('') : '<span class="factor">尚未绑定验证意图</span>';
+    html += '<h2>猜想 ' + esc(h.id) + ' <span class="chip ' + st[1] + '">' + esc(st[0]) + '</span> <span class="chip m">' + esc(h.klass || '—') + '</span></h2>' +
+      '<div class="drow"><b>claim</b> <span class="wrap">' + esc(h.claim) + '</span></div>' +
+      '<div class="drow factor">owner ' + esc(h.owner || '未指定') + ' · 创建 ' + fmtTime(h.created) + ' · 更新 ' + fmtTime(h.updated) + ' · confidence ' + esc(h.confidence) + '</div>' +
+      '<div class="drow"><b>依据 facts</b> ' + ((h.basis || []).map(x => factLink(x)).join(' ') || '<span class="factor">—</span>') + '</div>' +
+      '<div class="drow"><b>验证意图</b> ' + tasksTxt + '</div>' +
+      '<div class="drow"><b>证据 facts</b> ' + ((h.evidence || []).map(x => factLink(x)).join(' ') || '<span class="factor">—</span>') + '</div>' +
+      '<div class="drow"><b>消费者</b> <span class="wrap">' + esc(h.consumer || '—') + '</span></div>' +
+      '<div class="drow"><b>预期观察</b> <code>' + esc(exp.channel || '—') + ':' + esc(exp.match || '—') + ' @' + esc(exp.window_s || 0) + 's</code></div>' +
+      '<div class="drow"><b>验证计划</b> <span class="wrap">' + esc(h.test_plan || '—') + '</span></div>' +
+      '<div class="drow"><b>成功判据</b> <span class="wrap">' + esc(h.success_criteria || '—') + '</span></div>' +
+      '<div class="drow"><b>否证条件</b> <span class="wrap">' + esc((h.kill_criteria || []).join('；') || '—') + '</span></div>' +
+      (h.result ? '<div class="drow"><b>结论</b> <span class="wrap">' + esc(h.result) + '</span></div>' : '');
+  }
+  body.innerHTML = html;
+  box.hidden = false;
+  const closeBtn = document.getElementById('dClose');
+  if (closeBtn) closeBtn.addEventListener('click', hideDetail);
+  body.querySelectorAll('.linkfact').forEach(el => el.addEventListener('click', () => showDetail('f:' + el.getAttribute('data-fact'))));
+}
+function showDetail(key){ selectedKey = key; renderGraph(); renderDetail(key); }
+function hideDetail(){ selectedKey = ''; document.getElementById('detail').hidden = true; renderGraph(); }
+function renderSummary(){
+  const hyps = (data && data.hypotheses) || [], facts = (data && data.facts) || [];
+  const counts = {}; hyps.forEach(h => counts[h.status] = (counts[h.status] || 0) + 1);
+  const stChips = ['proposed','running','confirmed','rejected','inconclusive','dropped'].map(s => counts[s] ? '<span class="chip ' + (HST[s]||['','m'])[1] + '">' + esc((HST[s]||[s])[0]) + ' ' + counts[s] + '</span>' : '').join('');
+  document.getElementById('summary').innerHTML =
+    '<span class="chip">项目 ' + esc(data.project) + '</span>' +
+    (data.target ? '<span class="chip">靶机 ' + esc(data.target) + '</span>' : '') +
+    (data.goal ? '<span class="chip">目标 ' + esc(data.goal) + '</span>' : '') +
+    '<span class="chip">事实 ' + facts.length + '</span><span class="chip">猜想 ' + hyps.length + '</span>' + stChips +
+    '<span class="chip">' + ((data.tasks || []).length) + ' 意图</span>';
+  document.getElementById('legacyLink').href = '/?project=' + encodeURIComponent(data.project) + '&view=reasoning';
+}
+async function refresh(){
+  if (!selected) { await loadProjects(); }
+  if (!selected) return;
+  try {
+    const r = await fetch('/api/tree?project=' + encodeURIComponent(selected), {cache:'no-store'});
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    data = d;
+    document.getElementById('error').style.display = 'none';
+    document.getElementById('updated').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', {hour12:false});
+    renderSummary();
+    renderGraph();
+    if (selectedKey) renderDetail(selectedKey);
+  } catch (e) { showError('加载失败：' + e.message); }
+}
+document.getElementById('projList').addEventListener('click', e => {
+  const item = e.target.closest ? e.target.closest('.proj-item') : null;
+  if (item) selectProject(item.getAttribute('data-id'));
+});
+document.getElementById('projFilter').addEventListener('input', renderProjects);
+document.getElementById('onlyHy').addEventListener('change', () => {
+  selectedKey = ''; document.getElementById('detail').hidden = true; collapsedKeys = new Set(); renderGraph(); renderSummary();
+});
+document.getElementById('expandAll').addEventListener('click', () => { collapsedKeys = new Set(); renderGraph(); });
+document.getElementById('collapseAll').addEventListener('click', () => {
+  const g = buildGraph(); collapsedKeys = new Set(Object.keys(g.nodes)); collapsedKeys.add('__root__'); renderGraph();
+});
+document.getElementById('zIn').addEventListener('click', () => { scale = Math.min(1.6, scale + 0.1); applyZoom(); });
+document.getElementById('zOut').addEventListener('click', () => { scale = Math.max(0.4, scale - 0.1); applyZoom(); });
+document.getElementById('zReset').addEventListener('click', () => { fitGraph(); });
+setInterval(() => { if (document.getElementById('auto').checked) refresh(); }, 4000);
+(async function boot(){ await loadProjects(); if (selected) { document.getElementById('detail').hidden = true; await refresh(); } })();
+</script>
+</body>
+</html>

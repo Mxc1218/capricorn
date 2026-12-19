@@ -2,14 +2,24 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><title>摩羯 · 调试台</title>
 <style>
-:root{--bg:#0b1220;--panel:#111a2c;--line:#22304a;--fg:#e6edf7;--fg2:#9fb0c9;
---green:#3ddc84;--red:#ff5f56;--amber:#ffc857;--blue:#5aa9ff;--violet:#b08cff;--grey:#7c8aa0;--teal:#2dd4bf}
+:root{
+  --bg:#f5f7fb; --panel:#ffffff; --line:#d8e0ea; --fg:#1c2636; --fg2:#5c6b80;
+  --green:#0f7b45; --red:#c0392b; --amber:#a86a00; --blue:#1f6feb;
+  --violet:#6f42c1; --grey:#6b7787; --teal:#0f766e;
+  --line2:#aeb9c9; --panel2:#eef3f9; --node:#f2f6fb; --grid:#dbe3ee; --legend-bg:rgba(255,255,255,.92);
+}
+body.dark{
+  --bg:#0b1220; --panel:#111a2c; --line:#22304a; --fg:#e6edf7; --fg2:#9fb0c9;
+  --green:#3ddc84; --red:#ff5f56; --amber:#ffc857; --blue:#5aa9ff;
+  --violet:#b08cff; --grey:#7c8aa0; --teal:#2dd4bf;
+  --line2:#3a4d70; --panel2:#16223a; --node:#131d31; --grid:#1b2740; --legend-bg:rgba(11,18,32,.9);
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.6 ui-monospace,Consolas,monospace}
 header{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line)}
 h1{font-size:13px;margin:0;font-weight:600}
 button{background:var(--panel);color:var(--fg2);border:1px solid var(--line);border-radius:5px;padding:3px 9px;font:inherit;cursor:pointer}
-button.on{color:var(--fg);border-color:#3a4d70;background:#16223a}
+button.on{color:var(--fg);border-color:var(--line2);background:var(--panel2)}
 .tag{font-size:11px;color:var(--fg2);border:1px solid var(--line);padding:1px 6px;border-radius:4px}
 main{display:grid;grid-template-columns:230px 1fr 400px;height:calc(100vh - 43px)}
 .col{border-right:1px solid var(--line);overflow:auto;padding:9px}
@@ -33,10 +43,10 @@ main{display:grid;grid-template-columns:230px 1fr 400px;height:calc(100vh - 43px
 .pulse.on{background:var(--green);animation:p 1.2s infinite}
 @keyframes p{0%,100%{opacity:1}50%{opacity:.25}}
 input{width:100%;background:var(--panel);border:1px solid var(--line);color:var(--fg);padding:4px 7px;border-radius:5px;font:inherit;margin-bottom:6px}
-#canvas{width:100%;height:100%;background:
-  radial-gradient(circle at 1px 1px, #1b2740 1px, transparent 0) 0 0/22px 22px}
+#canvas{width:100%;height:100%;transform-origin:0 0;cursor:grab;user-select:none;background:
+  radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 0) 0 0/22px 22px}
 .pane{display:none} .pane.on{display:block}
-.legend{position:absolute;right:12px;bottom:10px;background:rgba(11,18,32,.9);border:1px solid var(--line);
+.legend{position:absolute;right:12px;bottom:10px;background:var(--legend-bg);border:1px solid var(--line);
 border-radius:6px;padding:6px 9px;font-size:11px;color:var(--fg2)}
 .chip{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
 .detail{border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--panel);margin-bottom:8px}
@@ -44,17 +54,18 @@ border-radius:6px;padding:6px 9px;font-size:11px;color:var(--fg2)}
 
 .filterbar{display:flex;gap:14px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--fg2)}
 .filterbar select{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:4px;font:inherit}
-.filterbar input[type=checkbox]{accent-color:#5aa9ff}
+.filterbar input[type=checkbox]{accent-color:var(--blue)}
 body.focusmode main{grid-template-columns:0 1fr 0}
 body.focusmode main .col:first-child, body.focusmode main .col:last-child{display:none}
 .card{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:10px;margin-bottom:10px}
 .card h3{margin:0 0 6px;font-size:12px;color:var(--fg2);font-weight:600}
 .big{font-size:20px}
-.pill{display:inline-block;background:#16223a;border:1px solid var(--line);border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0}
+.pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0}
 </style></head><body>
 <header>
   <h1>摩羯 · 调试台</h1>
-  <div aria-label="视图"><button data-view="tree" class="on">推理树</button><button data-view="overview">总览</button><button data-view="current">当前方向</button><button data-view="full">全量推导图</button><button data-view="lanes">泳道</button><button data-view="board">黑板</button><button id="btnFocus" title="画布铺满窗口（Esc 退出）">画布专注</button></div>
+  <div aria-label="视图"><button data-view="tree" class="on">推理树</button><button data-view="overview">总览</button><button data-view="current">当前方向</button><button data-view="full">全量推导图</button><button data-view="lanes">泳道</button><button data-view="board">黑板</button><button data-view="assets">资产图</button><button data-view="chat">通信</button><button id="btnFocus" title="画布铺满窗口（Esc 退出）">画布专注</button></div>
+  <button id="btnTheme" title="切换日间/夜间">🌙 夜间</button>
   <span class="tag" id="status">连接中…</span><span class="tag" id="counters"></span><span class="tag" id="timers"></span>
   <span class="meta" id="stats"></span>
   <span class="meta" id="clock" style="margin-left:auto"></span>
@@ -65,14 +76,16 @@ body.focusmode main .col:first-child, body.focusmode main .col:last-child{displa
     <div class="sec">运行记录</div><div id="runs"></div>
   </div>
   <div class="col" style="position:relative;padding:0;overflow:hidden">
-    <div class="filterbar" id="filterbar"><label>状态 <select id="f-status"><option value="all">全部</option><option value="active">在跑/待认领/失联</option><option value="done">已收敛</option><option value="failed">已失败</option><option value="merged">已合并</option></select></label><label><input type="checkbox" id="f-notes"> 隐藏工具说明</label><label>缩放 <select id="f-zoom"><option value="auto">横向精读</option><option value="fit">整图总览</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.25">125%</option></select></label></div><div class="pane on" id="pane-tree" style="width:100%;height:100%"><svg id="canvas"></svg></div><div class="pane" id="pane-overview" style="padding:10px"></div>
+    <div class="filterbar" id="filterbar"><label>状态 <select id="f-status"><option value="all">全部</option><option value="active">在跑/待认领/失联</option><option value="done">已收敛</option><option value="failed">已失败</option><option value="merged">已合并</option></select></label><label><input type="checkbox" id="f-notes"> 隐藏工具说明</label><label>缩放 <select id="f-zoom"><option value="auto">横向精读</option><option value="fit">整图总览</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.25">125%</option></select></label><label>泳道缩放 <input type="range" id="lane-zoom" min="0.5" max="3" step="0.1" value="1.2" style="width:90px;vertical-align:middle;padding:0"><span id="lane-zoom-val">120%</span></label><label title="滚轮缩放，Shift+拖动平移">树缩放 <button id="tree-zoom-out">−</button><button id="tree-zoom-in">+</button><button id="tree-zoom-reset">重置</button></label></div><div class="pane on" id="pane-tree" style="width:100%;height:100%"><svg id="canvas"></svg></div><div class="pane" id="pane-overview" style="padding:10px"></div>
     <div class="pane" id="pane-lanes" style="padding:9px"></div>
     <div class="pane" id="pane-board" style="padding:9px"><input id="q" placeholder="过滤黑板…"><div id="board"></div></div>
+    <div class="pane" id="pane-assets" style="padding:9px;overflow:auto"><div id="assets"></div></div>
+    <div class="pane" id="pane-chat" style="padding:9px;overflow:auto"><div id="chat"></div></div>
     <div class="legend">
-      <div><span class="chip" style="background:#5aa9ff"></span>事实</div>
-      <div><span class="chip" style="background:#3ddc84"></span>任务已完成</div>
-      <div><span class="chip" style="background:#ffc857"></span>任务进行中</div>
-      <div><span class="chip" style="background:#ff5f56"></span>任务失败</div>
+      <div><span class="chip" style="background:var(--blue)"></span>事实</div>
+      <div><span class="chip" style="background:var(--green)"></span>任务已完成</div>
+      <div><span class="chip" style="background:var(--amber)"></span>任务进行中</div>
+      <div><span class="chip" style="background:var(--red)"></span>任务失败</div>
     </div>
   </div>
   <div class="col">
@@ -87,11 +100,11 @@ body.focusmode main .col:first-child, body.focusmode main .col:last-child{displa
 window.onerror = function(m, src, line){
   try{
     const c = document.getElementById('canvas');
-    if(c) c.innerHTML = '<text x="20" y="40" fill="#ff5f56" font-size="12">JS 出错：' + (m||'') + ' （第 ' + line + ' 行）</text>';
+    if(c) c.innerHTML = '<text x="20" y="40" fill="var(--red)" font-size="12">JS 出错：' + (m||'') + ' （第 ' + line + ' 行）</text>';
     document.getElementById('status').textContent = '出错';
   }catch(e){}
 };
-let state = { runs: [], live: [], graph: {nodes:[],edges:[]}, board: [], selTask:null, selWork:null, view:'tree', sel:null, lastLanes: [], filter:{status:'all', hideNotes:false, zoom:'auto'} };
+let state = { runs: [], live: [], graph: {nodes:[],edges:[]}, board: [], assets:{}, chat:[], assetMode:'folder', selTask:null, selWork:null, view:'tree', sel:null, lastLanes: [], filter:{status:'all', hideNotes:false, zoom:'auto'}, laneScale:1.2, treeZoom:1, treePan:{x:0,y:0} };
 
 const fmt = s => s == null ? '-' : (s >= 1000 ? (s/1000).toFixed(1)+'k' : s);
 const esc = s => String(s||'').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -103,8 +116,8 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
   state.view = b.dataset.view; location.hash = state.view;
   document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('on', x === b));
   // current / full 复用同一个画布面板（pane-tree），否则切过去是空白
-  const paneOf = {tree:'tree', current:'tree', full:'tree', overview:'overview', lanes:'lanes', board:'board'};
-  ['tree','overview','lanes','board'].forEach(v => {
+  const paneOf = {tree:'tree', current:'tree', full:'tree', overview:'overview', lanes:'lanes', board:'board', assets:'assets', chat:'chat'};
+  ['tree','overview','lanes','board','assets','chat'].forEach(v => {
     const el = document.getElementById('pane-'+v); if(el) el.classList.toggle('on', v === paneOf[state.view]);
   });
   document.getElementById('filterbar').style.display = (state.view==='tree'||state.view==='current'||state.view==='full') ? 'flex' : 'none';
@@ -133,11 +146,21 @@ function renderLive(list){
 function renderRuns(runs){
   const el = document.getElementById('runs');
   if(!runs || !runs.length){ el.innerHTML = '<div class="meta">(没有记录)</div>'; return; }
-  el.innerHTML = runs.map(r => (r.tasks||[]).map(t =>
-    '<div class="item '+(state.selTask===t.task?'sel':'')+'" data-task="'+esc(t.task)+'" data-work="'+esc(t.work)+'">'
-    + '<div><span class="'+(t.solved?'ok':'bad')+'">'+(t.solved?'✓':'✗')+'</span> '+esc(t.task)+'</div>'
-    + '<div class="meta">'+fmt(t.elapsed_s)+'s · '+fmt(t.tokens)+' tok · '+(t.steps||0)+' 步</div></div>').join('')
-  ).join('');
+  el.innerHTML = runs.map(r => {
+    const first = (r.tasks||[])[0] || {};
+    const dir = first.work || '';
+    const head = '<div class="sec" style="margin-top:8px;cursor:pointer" title="'+esc(dir)+'" data-work="'+esc(dir)+'" data-task="'+esc(first.task||'')+'">📁 '+esc(r.run)+'</div>';
+    const items = (r.tasks||[]).map(t =>
+      '<div class="item '+(state.selTask===t.task?'sel':'')+'" data-task="'+esc(t.task)+'" data-work="'+esc(t.work)+'">'
+      + '<div><span class="'+(t.solved?'ok':'bad')+'">'+(t.solved?'✓':'✗')+'</span> '+esc(t.task)+'</div>'
+      + '<div class="meta">'+fmt(t.elapsed_s)+'s · '+fmt(t.tokens)+' tok · '+(t.steps||0)+' 步</div></div>').join('');
+    return head + items;
+  }).join('');
+  el.querySelectorAll('.sec[data-work]').forEach(n => n.onclick = () => {
+    if(!n.dataset.work) return;
+    state.selTask = n.dataset.task; state.selWork = n.dataset.work;
+    renderRuns(state.runs); refresh();
+  });
   el.querySelectorAll('.item').forEach(n => n.onclick = () => {
     state.selTask = n.dataset.task; state.selWork = n.dataset.work;
     renderRuns(state.runs); refresh();
@@ -204,7 +227,7 @@ function renderOverview(){
     + '<div class="card"><h3>证据等级</h3><div>'+(rows(byEvidence)||'<span class="meta">(空)</span>')+'</div></div>'
     + '<div class="card"><h3>需要盯的</h3>'
     + (running.length ? '<div class="meta">在跑：'+running.map(t=>esc(t.id)+' '+esc(t.title)+'（'+fmtDur((t.view.run||0))+'）').join('；')+'</div>' : '<div class="meta">没有在跑的任务</div>')
-    + (stuck.length ? '<div style="color:#ff5f56">失联：'+stuck.map(t=>esc(t.id)+' '+esc(t.title)).join('；')+'</div>' : '')
+    + (stuck.length ? '<div style="color:var(--red)">失联：'+stuck.map(t=>esc(t.id)+' '+esc(t.title)).join('；')+'</div>' : '')
     + '</div>';
 }
 
@@ -239,7 +262,7 @@ function drawTree(force){
   while(svg.firstChild) svg.removeChild(svg.firstChild);
 
   if(!g.nodes.length){
-    var dbg = 'view='+state.view+' nodes='+(g.nodes||[]).length+' edges='+(g.edges||[]).length+' all='+(state.graph.nodes||[]).length+' err='+(state.lastErr||'');svg.innerHTML = '<text x="20" y="40" fill="#7c8aa0" font-size="12">（没有数据：' + dbg + '）</text>';
+    var dbg = 'view='+state.view+' nodes='+(g.nodes||[]).length+' edges='+(g.edges||[]).length+' all='+(state.graph.nodes||[]).length+' err='+(state.lastErr||'');svg.innerHTML = '<text x="20" y="40" fill="var(--grey)" font-size="12">（没有数据：' + dbg + '）</text>';
     return;
   }
 
@@ -291,7 +314,7 @@ function drawTree(force){
   const H2 = Math.max(H, yCursor + 24);
 
   const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
-  defs.innerHTML = '<marker id="arw" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#3a4d70"/></marker>';
+  defs.innerHTML = '<marker id="arw" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--line2)"/></marker>';
   svg.appendChild(defs);
 
 
@@ -299,7 +322,7 @@ function drawTree(force){
   g.edges.forEach(e => {
     const a = pos[e.from], b = pos[e.to];
     if(!a || !b) return;
-    const color = e.kind === 'produce' ? '#b08cff' : (e.kind === 'support' ? '#3a4d70' : (e.kind === 'merge' ? '#7c8aa0' : '#ffc857'));
+    const color = e.kind === 'produce' ? 'var(--violet)' : (e.kind === 'support' ? 'var(--line2)' : (e.kind === 'merge' ? 'var(--grey)' : 'var(--amber)'));
     const x1 = a.x + NW, y1 = a.y + 14, x2 = b.x, y2 = b.y + 14;
     const mid = (x1 + x2) / 2;
     const path = document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -312,26 +335,26 @@ function drawTree(force){
   });
 
   // 节点
-  const TONE = {green:'#3ddc84', red:'#ff5f56', amber:'#ffc857', blue:'#5aa9ff', violet:'#b08cff', grey:'#7c8aa0'};
+  const TONE = {green:'var(--green)', red:'var(--red)', amber:'var(--amber)', blue:'var(--blue)', violet:'var(--violet)', grey:'var(--grey)'};
   g.nodes.forEach(n => {
     const p = pos[n.id]; if(!p) return;
     const isTask = n.type === 'task';
     const color = isTask
-      ? (TONE[(n.view && n.view.tone) || 'grey'] || '#7c8aa0')
-      : ({host:'#5aa9ff',service:'#2dd4bf',vuln:'#ff5f56',cred:'#ffc857',loot:'#b08cff',flag:'#3ddc84'}[n.kind] || '#7c8aa0');
+      ? (TONE[(n.view && n.view.tone) || 'grey'] || 'var(--grey)')
+      : ({host:'var(--blue)',service:'var(--teal)',vuln:'var(--red)',cred:'var(--amber)',loot:'var(--violet)',flag:'var(--green)'}[n.kind] || 'var(--grey)');
     const grp = document.createElementNS('http://www.w3.org/2000/svg','g');
     grp.setAttribute('cursor','pointer');
     const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
     rect.setAttribute('x', p.x); rect.setAttribute('y', p.y);
     rect.setAttribute('width', NW); rect.setAttribute('height', isTask ? NH_TASK : NH_FACT); rect.setAttribute('rx', 4);
-    rect.setAttribute('fill', '#131d31'); rect.setAttribute('stroke', color);
+    rect.setAttribute('fill', 'var(--node)'); rect.setAttribute('stroke', color);
     rect.setAttribute('stroke-width', state.sel === n.id ? 2.2 : 1);
     if(n.view && n.view.state === 'merged') rect.setAttribute('opacity', '0.5');
     grp.appendChild(rect);
 
     const label = document.createElementNS('http://www.w3.org/2000/svg','text');
     label.setAttribute('x', p.x + 7); label.setAttribute('y', p.y + 15);
-    label.setAttribute('fill', '#e6edf7'); label.setAttribute('font-size', '10.5');
+    label.setAttribute('fill', 'var(--fg)'); label.setAttribute('font-size', '10.5');
     const text = isTask ? ('T '+n.id+' '+n.title) : (n.id+' '+(n.content||''));
     label.textContent = text.length > 26 ? text.slice(0,25)+'…' : text;
     grp.appendChild(label);
@@ -346,7 +369,7 @@ function drawTree(force){
     } else if(!isTask){
       const ev = document.createElementNS('http://www.w3.org/2000/svg','text');
       ev.setAttribute('x', p.x + NW - 46); ev.setAttribute('y', p.y + 15);
-      ev.setAttribute('fill', TONE[{accepted:'green',candidate:'amber',rejected:'red',negated:'grey',unverified:'blue'}[n.evidence_status] || 'grey'] || '#7c8aa0');
+      ev.setAttribute('fill', TONE[{accepted:'green',candidate:'amber',rejected:'red',negated:'grey',unverified:'blue'}[n.evidence_status] || 'grey'] || 'var(--grey)');
       ev.setAttribute('font-size', '9');
       ev.textContent = n.evidence_status === 'unverified' ? '' : n.evidence_status;
       grp.appendChild(ev);
@@ -384,9 +407,9 @@ function updateCounters(){
   const stalled = tasks.filter(t => st(t) === 'stalled').length;
   const facts = nodes.filter(n => n.type === 'fact').length;
   const el = document.getElementById('counters');
-  if(el) el.innerHTML = '<span style="color:#ffc857">验证中 ' + running + '</span> · '
-    + '<span style="color:#7c8aa0">待认领 ' + waiting + '</span> · '
-    + '<span style="color:#ff5f56">异常 ' + stalled + '</span> · '
+  if(el) el.innerHTML = '<span style="color:var(--amber)">验证中 ' + running + '</span> · '
+    + '<span style="color:var(--grey)">待认领 ' + waiting + '</span> · '
+    + '<span style="color:var(--red)">异常 ' + stalled + '</span> · '
     + '事实 ' + facts;
 
   // 计时：项目总用时 = 所有任务 (ended|now) - created 之和；本次运行 = 最早开始到现在
@@ -418,21 +441,21 @@ function updateTimers(){
 
 function renderDetail(n){
   document.getElementById('detailHint').textContent = n.id;
-  const TONE = {green:'#3ddc84', red:'#ff5f56', amber:'#ffc857', grey:'#7c8aa0', violet:'#b08cff', blue:'#5aa9ff'};
+  const TONE = {green:'var(--green)', red:'var(--red)', amber:'var(--amber)', grey:'var(--grey)', violet:'var(--violet)', blue:'var(--blue)'};
   const rows = [];
   if(n.type === 'task'){
     const v = n.view || {};
     rows.push('<div class="detail"><h3>'+esc(n.id)+' · 任务</h3>');
-    rows.push('<div style="color:'+(TONE[v.tone]||'#9fb0c9')+';margin:2px 0 6px">'+esc(v.label||n.status)+'</div>');
+    rows.push('<div style="color:'+(TONE[v.tone]||'var(--fg2)')+';margin:2px 0 6px">'+esc(v.label||n.status)+'</div>');
     rows.push('<div>'+esc(n.title)+'</div>');
     rows.push('<div class="meta" style="margin-top:4px">'+esc(n.detail||'')+'</div>');
     rows.push('<div class="meta" style="margin-top:6px">等 '+dur(v.wait||0)+' · 跑 '+dur(v.run||0)+' · 共 '+dur(v.total||0)+(n.worker?' · 执行者 '+esc(n.worker):'')+'</div>');
     rows.push('<div class="meta">依据 '+((n.from_facts||[]).map(f=>'<a href="#" data-goto="'+esc(f)+'">'+esc(f)+'</a>').join(' ')||'(无)'));
     rows.push(' → 产出 '+((n.produced||[]).map(f=>'<a href="#" data-goto="'+esc(f)+'">'+esc(f)+'</a>').join(' ')||'(无)')+'</div>');
     if(n.merged_into) rows.push('<div class="meta">已合并到 <a href="#" data-goto="'+esc(n.merged_into)+'">'+esc(n.merged_into)+'</a></div>');
-    if(n.result) rows.push('<div class="meta" style="margin-top:6px;color:#9fb0c9">结论：'+esc(n.result)+'</div>');
+    if(n.result) rows.push('<div class="meta" style="margin-top:6px;color:var(--fg2)">结论：'+esc(n.result)+'</div>');
   } else {
-    const evc = {accepted:'#3ddc84',candidate:'#ffc857',rejected:'#ff5f56',negated:'#7c8aa0',unverified:'#5aa9ff'}[n.evidence_status]||'#7c8aa0';
+    const evc = {accepted:'var(--green)',candidate:'var(--amber)',rejected:'var(--red)',negated:'var(--grey)',unverified:'var(--blue)'}[n.evidence_status]||'var(--grey)';
     rows.push('<div class="detail"><h3>'+esc(n.id)+' · 事实</h3>');
     rows.push('<div class="meta">类型 '+esc(n.kind)+' · 证据 <span style="color:'+evc+'">'+esc(n.evidence_status||'unverified')+'</span></div>');
     rows.push('<div style="margin-top:4px">'+esc(n.content)+'</div>');
@@ -454,21 +477,133 @@ function renderDetail(n){
 function drawLanes(lanes){
   const el = document.getElementById('pane-lanes');
   if(!lanes || !lanes.length){ el.innerHTML = '<div class="meta">(没有事件)</div>'; return; }
-  const rowH = 30, blockW = 24, maxSteps = Math.max(1, ...lanes.map(l => Math.max(...l.events.filter(e=>e.kind==='tool').map(e=>e.step||1), 1)));
-  let svg = '<svg width="100%" height="'+(lanes.length*rowH+10)+'" viewBox="0 0 '+(maxSteps*blockW+20)+' '+(lanes.length*rowH+10)+'">';
+  const s = state.laneScale || 1.2;
+  const rowH = Math.max(34, 30 * s);
+  const blockW = 22 * s;
+  const labelW = 150;
+  const maxSteps = Math.max(1, ...lanes.map(l => Math.max(...l.events.filter(e=>e.kind==='tool').map(e=>e.step||1), 1)));
+  const W = labelW + maxSteps * blockW + 20;
+  const H = lanes.length * rowH + 12;
+  let svg = '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">';
   lanes.forEach((lane,i) => {
-    const y = i*rowH + 5;
+    const y = i*rowH + 6;
+    svg += '<text x="6" y="'+(y+14)+'" fill="var(--fg2)" font-size="10">'+esc((lane.name||'').slice(0,26))+'</text>';
     lane.events.filter(e=>e.kind==='tool').forEach(e => {
-      const x = ((e.step||1)-1)*blockW;
-      const fill = e.risk==='exec' ? '#ffc857' : (e.risk==='write' ? '#b08cff' : '#5aa9ff');
-      svg += '<rect x="'+x+'" y="'+y+'" width="'+(blockW-3)+'" height="16" rx="3" fill="'+fill+'" opacity="0.85"><title>第'+e.step+'步 '+esc(e.name)+'</title></rect>';
+      const x = labelW + ((e.step||1)-1)*blockW;
+      const fill = e.risk==='exec' ? 'var(--amber)' : (e.risk==='write' ? 'var(--violet)' : 'var(--blue)');
+      svg += '<rect x="'+x+'" y="'+y+'" width="'+Math.max(4, blockW-3)+'" height="16" rx="3" fill="'+fill+'" opacity="0.85"><title>第'+e.step+'步 '+esc(e.name)+'</title></rect>';
     });
   });
   svg += '</svg>';
-  el.innerHTML = svg;
+  el.innerHTML = '<div style="overflow:auto;height:100%">'+svg+'</div>';
+}
+
+function syncLaneZoom(){
+  const s = state.laneScale || 1.2;
+  const el = document.getElementById('lane-zoom');
+  const lab = document.getElementById('lane-zoom-val');
+  if(el) el.value = String(s);
+  if(lab) lab.textContent = Math.round(s*100)+'%';
 }
 
 // ── 中：黑板 ────────────────────────────────────────────────
+function drawChat(){
+  const ms = state.chat || [];
+  const el = document.getElementById('chat');
+  el.innerHTML = ms.length ? ms.map(m => {
+    const k = m.produced_by === 'A' ? 'a' : (m.produced_by === 'B' ? 'b' : 'c');
+    return '<div class="fact k-'+(m.kind||'message')+'"><span class="fid">'+esc(m.id)+'</span> <b>Agent '+esc(m.produced_by)+'</b> '+esc(m.content)+'</div>';
+  }).join('') : '<div class="meta">(通信黑板为空)</div>';
+}
+function assetNode(n){
+  let h = '<div style="margin-left:12px;padding-left:10px;border-left:1px solid var(--line);margin-top:3px">'
+    + '<div style="padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--panel)"><b>'+esc(n.name)+'</b>'
+    + ' <span class="meta">'+esc(n.type)+'</span> <span class="meta">'+esc(n.id)+'</span>';
+  const props = n.properties || {};
+  if(Object.keys(props).length) h += '<div class="meta">'+Object.entries(props).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>';
+  h += '</div>';
+  for(const c of (n.children||[])) h += assetNode(c);
+  return h + '</div>';
+}
+function buildAssetTree(g){
+  const ents = g.entities || [], rels = g.relations || [];
+  const parentPred = new Set(['runs_on','contains','part_of','hosted_on','listens_on','mounted_on']);
+  const byId = {}; ents.forEach(e=>byId[e.id]=e);
+  const children = {}; ents.forEach(e=>children[e.id]=[]);
+  const hasParent = new Set();
+  rels.forEach(r=>{ if(parentPred.has(r.predicate) && byId[r.source] && byId[r.target]){ children[r.target].push(r.source); hasParent.add(r.source); } });
+  const made = new Set();
+  function node(id){
+    if(made.has(id) || !byId[id]) return '';
+    made.add(id);
+    const e = byId[id];
+    let h = '<div style="margin-left:12px;padding-left:10px;border-left:1px solid var(--line);margin-top:3px"><div style="padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--panel)"><b>'+esc(e.name)+'</b> <span class="meta">'+esc(e.type)+'</span> <span class="meta">'+esc(e.id)+'</span>';
+    const props = e.properties || {};
+    if(Object.keys(props).length) h += '<div class="meta">'+Object.entries(props).map(([k,v])=>esc(k)+': '+esc(v)).join(' · ')+'</div>';
+    h += '</div>';
+    for(const c of children[id]||[]) h += node(c);
+    return h + '</div>';
+  }
+  return ents.filter(e=>!hasParent.has(e.id)).map(e=>node(e.id)).join('') || '<div class="meta">(资产图为空)</div>';
+}
+function assetTypeDir(t){
+  const m = {host:'hosts',service:'services',web_application:'web_applications',web_endpoint:'web_endpoints',credential:'credentials',identity:'identities',secret:'secrets',artifact:'artifacts',network:'networks',storage:'storage',file:'files'};
+  return m[t] || 'other';
+}
+function assetName(ents,id){const e=ents.find(x=>x.id===id);return e?e.name:id;}
+function assetFolderView(g){
+  const ents = g.entities || [], rels = g.relations || [];
+  const cats = {};
+  ents.forEach(e=>{const c=assetTypeDir(e.type); (cats[c]||(cats[c]=[])).push(e);});
+  let h = '<div class="sec">资产目录 · Linux filesystem 视图</div>';
+  h += '<div style="border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--panel);overflow:auto;line-height:1.7">';
+  h += '<div style="font-family:ui-monospace,Consolas,monospace">📁 asset_graph/ <span class="meta">'+ents.length+' entities · '+rels.length+' relations</span></div>';
+  Object.keys(cats).sort().forEach(c=>{
+    h += '<details open style="margin-left:16px"><summary style="cursor:pointer"><span style="font-family:ui-monospace,Consolas,monospace">📁 '+esc(c)+'/</span> <span class="meta">'+cats[c].length+'</span></summary>';
+    cats[c].forEach(e=>{
+      h += '<details open style="margin-left:20px"><summary style="cursor:pointer"><span style="font-family:ui-monospace,Consolas,monospace">📁 '+esc(e.name)+'/</span> <span class="meta">'+esc(e.type)+' · '+esc(e.id)+'</span></summary>';
+      if(e.description) h += '<div style="margin-left:34px" class="meta">📄 description.txt: '+esc(e.description)+'</div>';
+      if(e.identifiers && e.identifiers.length) h += '<div style="margin-left:34px" class="meta">📄 identifiers.txt: '+esc(e.identifiers.join(', '))+'</div>';
+      Object.entries(e.properties || {}).forEach(([k,v])=>{ h += '<div style="margin-left:34px" class="meta">📄 '+esc(k)+'.txt: '+esc(v)+'</div>'; });
+      h += '</details>';
+    });
+    h += '</details>';
+  });
+  if(rels.length){
+    h += '<details open style="margin-left:16px"><summary style="cursor:pointer"><span style="font-family:ui-monospace,Consolas,monospace">📁 relations/</span> <span class="meta">'+rels.length+'</span></summary>';
+    rels.forEach(r=>{h += '<div style="margin-left:20px" class="meta">📄 '+esc(r.id)+'.rel: '+esc(assetName(ents,r.source))+' --'+esc(r.predicate)+'--> '+esc(assetName(ents,r.target))+(r.description?'  # '+esc(r.description):'')+'</div>';});
+    h += '</details>';
+  }
+  h += '</div>';
+  return h;
+}
+function assetGraphView(g){
+  const ents = g.entities || [], rels = g.relations || [];
+  const types = [...new Set(ents.map(e=>e.type || 'other'))];
+  const byType = {}; ents.forEach(e=>{(byType[e.type||'other']||(byType[e.type||'other']=[])).push(e);});
+  const W = Math.max(700, types.length * 190 + 80); let H = 120;
+  const pos = {}; types.forEach((t,ci)=>{const rows=byType[t]; rows.forEach((e,ri)=>{pos[e.id]={x:60+ci*190,y:60+ri*85}; H=Math.max(H,140+ri*85);});});
+  let s = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;max-height:70vh;background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-top:8px">';
+  s += '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--grey)"/></marker></defs>';
+  rels.forEach(r=>{const a=pos[r.source], b=pos[r.target]; if(!a||!b) return; const x1=a.x+72,y1=a.y+26,x2=b.x+72,y2=b.y+26; s+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="var(--grey)" stroke-width="1.3" marker-end="url(#ar)"/>'; s+='<text x="'+((x1+x2)/2)+'" y="'+((y1+y2)/2-6)+'" fill="var(--grey)" font-size="10" text-anchor="middle">'+esc(r.predicate)+'</text>';});
+  ents.forEach(e=>{const p=pos[e.id]; s+='<rect x="'+p.x+'" y="'+p.y+'" width="144" height="52" rx="6" fill="var(--panel2)" stroke="var(--blue)"/>'; s+='<text x="'+(p.x+72)+'" y="'+(p.y+21)+'" fill="var(--fg)" font-size="11" text-anchor="middle">'+esc((e.name||'').slice(0,18))+'</text>'; s+='<text x="'+(p.x+72)+'" y="'+(p.y+37)+'" fill="var(--grey)" font-size="9" text-anchor="middle">'+esc(e.type)+'</text>';});
+  s += '</svg>';
+  return '<div class="sec">资产关系图</div>'+s;
+}
+function drawAssets(){
+  const g = state.assets || {};
+  const el = document.getElementById('assets');
+  let h = '<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">';
+  h += '<button id="assetModeFolder" class="'+(state.assetMode==='graph'?'':'on')+'">📁 目录</button>';
+  h += '<button id="assetModeGraph" class="'+(state.assetMode==='graph'?'on':'')+'">🕸 关系图</button>';
+  h += '<span class="meta">'+(g.claims||[]).length+' claims</span></div>';
+  h += state.assetMode === 'graph' ? assetGraphView(g) : assetFolderView(g);
+  el.innerHTML = h;
+  const bf = document.getElementById('assetModeFolder'), bg = document.getElementById('assetModeGraph');
+  if(bf) bf.onclick = ()=>{state.assetMode='folder';drawAssets();};
+  if(bg) bg.onclick = ()=>{state.assetMode='graph';drawAssets();};
+}
+
 function drawBoard(){
   const q = document.getElementById('q').value.toLowerCase();
   const facts = state.board.filter(f => !q || JSON.stringify(f).toLowerCase().includes(q));
@@ -495,7 +630,7 @@ function renderTrace(lanes){
       if(e.kind === 'tool'){
         return '<div class="ev"><div><span class="meta">第 '+e.step+' 步</span> <b class="warn">'+esc(e.name)+'</b></div>'
           + '<pre>'+esc(JSON.stringify(e.args||{}).slice(0,300))+'</pre>'
-          + '<pre style="color:#7c8aa0">'+esc((e.observation||'').slice(0,300))+'</pre></div>';
+          + '<pre style="color:var(--grey)">'+esc((e.observation||'').slice(0,300))+'</pre></div>';
       }
       return '';
     }).join('') + '</details>').join('');
@@ -503,13 +638,17 @@ function renderTrace(lanes){
 
 async function refresh(){
   if(state.selTask){
-    state.board = await getJson('/api/board?task='+encodeURIComponent(state.selTask)) || [];
+    state.board = await getJson('/api/board?task='+encodeURIComponent(state.selTask)+'&work='+encodeURIComponent(state.selWork)+'&channel=share') || [];
+    state.chat = await getJson('/api/chat?work='+encodeURIComponent(state.selWork)) || [];
+    state.assets = await getJson('/api/assetgraph?work='+encodeURIComponent(state.selWork)) || {};
     state.graph = await getJson('/api/graph?work='+encodeURIComponent(state.selWork)) || {nodes:[],edges:[]};
     const lanes = await getJson('/api/trace?work='+encodeURIComponent(state.selWork)) || [];
     state.lastLanes = lanes; renderTrace(lanes); drawLanes(lanes);
   }
   if(state.view === 'tree') drawTree();
   if(state.view === 'board') drawBoard();
+  if(state.view === 'chat') drawChat();
+  if(state.view === 'assets') drawAssets();
 }
 
 async function tick(){
@@ -540,6 +679,68 @@ document.getElementById('f-status').onchange = (e) => { state.filter.status = e.
 document.getElementById('f-notes').onchange = (e) => { state.filter.hideNotes = e.target.checked; renderView(true); };
 document.getElementById('f-zoom').onchange = (e) => { state.filter.zoom = e.target.value; renderView(true); };
 
+// ── 推理树：滚轮缩放 + Shift 拖动平移 ──────────────────────
+function applyTreeTransform(){
+  const svg = document.getElementById('canvas');
+  svg.style.transformOrigin = '0 0';
+  svg.style.transform = 'translate('+state.treePan.x+'px,'+state.treePan.y+'px) scale('+state.treeZoom+')';
+}
+function treeZoomBy(factor, cx, cy){
+  const svg = document.getElementById('canvas');
+  const mx = (cx == null) ? (svg.clientWidth||600)/2 : cx;
+  const my = (cy == null) ? (svg.clientHeight||400)/2 : cy;
+  const old = state.treeZoom;
+  const ns = Math.min(3, Math.max(0.3, old * factor));
+  state.treePan.x = mx - (mx - state.treePan.x) * (ns / old);
+  state.treePan.y = my - (my - state.treePan.y) * (ns / old);
+  state.treeZoom = ns;
+  applyTreeTransform();
+}
+document.getElementById('canvas').addEventListener('wheel', (e) => {
+  if(!['tree','current','full'].includes(state.view)) return;
+  e.preventDefault();
+  treeZoomBy(e.deltaY < 0 ? 1.1 : 0.9, e.offsetX, e.offsetY);
+}, {passive:false});
+document.getElementById('tree-zoom-in').onclick = () => treeZoomBy(1.2);
+document.getElementById('tree-zoom-out').onclick = () => treeZoomBy(0.8);
+document.getElementById('tree-zoom-reset').onclick = () => { state.treeZoom=1; state.treePan={x:0,y:0}; applyTreeTransform(); };
+let treeDrag = null;
+const canv = document.getElementById('canvas');
+canv.addEventListener('mousedown', (e) => {
+  if(e.button !== 0) return;
+  state._suppressClick = false;
+  treeDrag = {x:e.clientX, y:e.clientY, px:state.treePan.x, py:state.treePan.y, moved:false};
+});
+window.addEventListener('mousemove', (e) => {
+  if(!treeDrag) return;
+  const dx = e.clientX - treeDrag.x, dy = e.clientY - treeDrag.y;
+  if(!treeDrag.moved && Math.hypot(dx, dy) < 4) return;   // 小于 4px 当点击，不当拖动
+  treeDrag.moved = true;
+  state.treePan.x = treeDrag.px + dx;
+  state.treePan.y = treeDrag.py + dy;
+  canv.style.cursor = 'grabbing';
+  applyTreeTransform();
+});
+window.addEventListener('mouseup', () => {
+  if(!treeDrag) return;
+  if(treeDrag.moved) state._suppressClick = true;          // 拖完别触发节点选中
+  treeDrag = null;
+  canv.style.cursor = 'grab';
+});
+canv.addEventListener('click', (e) => {
+  if(state._suppressClick){ e.stopPropagation(); e.preventDefault(); state._suppressClick = false; }
+}, true);
+document.getElementById('lane-zoom').oninput = (e) => {
+  state.laneScale = parseFloat(e.target.value) || 1.2;
+  syncLaneZoom(); drawLanes(state.lastLanes||[]);
+};
+document.getElementById('pane-lanes').addEventListener('wheel', (e) => {
+  if(state.view !== 'lanes') return;
+  e.preventDefault();
+  state.laneScale = Math.min(3, Math.max(0.5, (state.laneScale||1.2) + (e.deltaY < 0 ? 0.1 : -0.1)));
+  syncLaneZoom(); drawLanes(state.lastLanes||[]);
+}, {passive:false});
+
 window.addEventListener('resize', () => renderView(false));
 document.getElementById('btnFocus').onclick = () => {
   document.body.classList.toggle('focusmode');
@@ -549,6 +750,17 @@ window.addEventListener('keydown', (e) => {
   if(e.key === 'Escape' && document.body.classList.contains('focusmode')){ document.body.classList.remove('focusmode'); renderView(true); }
   if(e.key === 'f' || e.key === 'F'){ document.getElementById('btnFocus').click(); }
 });
+// ── 主题：默认日间；记住上次选择 ────────────────────────────
+const btnTheme = document.getElementById('btnTheme');
+function applyTheme(dark){
+  document.body.classList.toggle('dark', !!dark);
+  btnTheme.textContent = dark ? '☀ 日间' : '🌙 夜间';
+  try { localStorage.setItem('agentlab-theme', dark ? 'dark' : 'light'); } catch(e) {}
+  try { renderView(true); } catch(e) {}
+}
+btnTheme.onclick = () => applyTheme(!document.body.classList.contains('dark'));
+try { applyTheme(localStorage.getItem('agentlab-theme') === 'dark'); } catch(e) { applyTheme(false); }
+
 tick();
 setInterval(tick, 2000);
 setInterval(updateTimers, 1000);   // 计时器本地走字，不等服务器

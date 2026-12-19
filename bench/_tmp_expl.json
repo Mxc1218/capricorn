@@ -1,0 +1,58 @@
+{
+  "schema_version": "0.1",
+  "run_id": "x",
+  "target": "t",
+  "goal": "root",
+  "nodes": [
+    {
+      "id": "goal",
+      "type": "Goal",
+      "label": "root",
+      "status": "open",
+      "confidence": 1.0,
+      "attributes": {
+        "goal": "root",
+        "target": "t"
+      },
+      "evidence": [],
+      "state": "open"
+    },
+    {
+      "id": "hyp001",
+      "type": "Hypothesis",
+      "label": "h",
+      "status": "proposed",
+      "confidence": 0.5,
+      "attributes": {
+        "hypothesis": "h",
+        "step": 1
+      },
+      "evidence": [],
+      "state": "open"
+    },
+    {
+      "id": "intent001",
+      "type": "Intent",
+      "label": "t",
+      "status": "running",
+      "confidence": 0.5,
+      "attributes": {
+        "task": "t",
+        "verification": "v",
+        "step": 1
+      },
+      "evidence": [],
+      "state": "running"
+    }
+  ],
+  "edges": [],
+  "stats": {
+    "nodes": 3,
+    "edges": 0,
+    "by_type": {
+      "Goal": 1,
+      "Hypothesis": 1,
+      "Intent": 1
+    }
+  }
+}

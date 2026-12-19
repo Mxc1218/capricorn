@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具管理</title>
+<link rel="stylesheet" href="/panel.css">
+<style>
+  #list{max-height:74vh;overflow:auto}
+  details.tool{margin:4px 0;padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  details.tool>summary{font-size:12.5px}
+  .tdesc{font-size:12px;margin:3px 0;color:#374151}
+  table.params{border-collapse:collapse;font-size:11.5px;margin-top:4px}
+  table.params td,table.params th{border:1px solid var(--line);padding:2px 6px;text-align:left;vertical-align:top}
+  .usage{font-size:11.5px;margin-top:4px}
+  .q{width:170px}
+</style>
+</head>
+<aside class="side">
+  <div class="brand">Capricorn</div>
+  <nav class="side-nav">
+    <a class="navitem" href="/hypotheses">推理图</a>
+    <a class="navitem" href="/agents">Agent 监控</a>
+    <a class="navitem" href="/messages">消息传递</a>
+    <a class="navitem on" href="/tools">工具管理</a>
+  </nav>
+  <div class="side-sec">
+    <div class="side-label">项目</div>
+    <select id="proj" title="选择项目"></select>
+  </div>
+  <div class="side-foot">
+    <a href="/console" target="_blank">旧调试台</a><br>
+    <a href="/prompts" target="_blank">Prompts</a>
+  </div>
+</aside>
+<div class="content">
+<header>
+  <h1>工具管理</h1>
+  <div class="spacer"></div>
+  <span class="pill">只读 · 目录 + 用量</span>
+  <select id="regF" title="按注册表过滤"><option value="">全部注册表</option></select>
+  <input class="q" id="q" placeholder="过滤工具名 / 说明">
+  <label class="factor"><input type="checkbox" id="auto"> 自动刷新(10s)</label>
+  <span class="pill" id="updated">—</span>
+</header>
+<main>
+  <div id="error" class="err"></div>
+  <div id="summary" class="chips"></div>
+  <div class="panel">
+    <div class="plabel">工具定义（点开看说明、参数表、完整 JSON Schema、所属注册表与当前项目用量）</div>
+    <div id="list"></div>
+  </div>
+</main>
+<script>
+const qs = new URLSearchParams(location.search);
+let selected = qs.get('project') || '';
+let data = null, regF = '', qText = '', projects = [];
+const openKeys = new Set();
+const RISK = {read:'m', write:'a', exec:'r', none:'g'};
+const REGNAME = {default:'默认', board:'黑板', main:'主线', gateway:'网关', asset:'资产'};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtTime = ts => ts ? new Date(ts * 1000).toLocaleTimeString('zh-CN', {hour12:false}) : '—';
+const short = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
+function showError(msg){ const el=document.getElementById('error'); el.style.display='block'; el.textContent=msg; }
+function rememberOpen(){ document.querySelectorAll('details[data-k]').forEach(d => { if (d.open) openKeys.add(d.dataset.k); else openKeys.delete(d.dataset.k); }); }
+
+async function loadProjects(){
+  try {
+    projects = await (await fetch('/tree/projects', {cache:'no-store'})).json() || [];
+    const sel = document.getElementById('proj');
+    sel.innerHTML = '<option value="">（只看目录，不看用量）</option>';
+    for (const p of projects) {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.id;
+      sel.appendChild(o);
+    }
+    if (!selected || !projects.some(p => p.id === selected)) {
+      const cand = projects.find(p => (p.id||'').includes('reasoning')) || projects[0];
+      selected = cand ? cand.id : '';
+    }
+    sel.value = selected;
+  } catch (e) { showError('项目列表加载失败：' + e.message); }
+}
+function typeOf(prop){ if (!prop) return 'any'; if (prop.type) return Array.isArray(prop.type) ? prop.type.join('|') : prop.type; if (prop.enum) return 'enum'; return 'any'; }
+function render(){
+  const tools = data.tools || [], usage = data.usage || {}, regs = data.registries || [];
+  const q = qText.trim().toLowerCase();
+  const regLabels = {}; regs.forEach(r => regLabels[r.key] = r.label);
+  document.getElementById('summary').innerHTML =
+    '<span class="chip">工具定义 ' + tools.length + '</span>' +
+    regs.map(r => '<span class="chip b" title="' + esc(r.label) + '">' + esc(REGNAME[r.key] || r.key) + ' ' + r.count + '</span>').join('') +
+    (data.project ? '<span class="chip">当前项目 ' + esc(data.project) + '</span><span class="chip">调用 ' + ((data.totals||{}).calls || 0) + ' 次</span>' : '') +
+    ((data.errors || []).length ? '<span class="chip r">目录构建错误 ' + data.errors.length + '</span>' : '');
+  const regSel = document.getElementById('regF');
+  const curReg = regSel.value;
+  regSel.innerHTML = '<option value="">全部注册表</option>' + regs.map(r => '<option value="' + esc(r.key) + '">' + esc(REGNAME[r.key] || r.key) + ' · ' + r.count + '</option>').join('');
+  regSel.value = curReg;
+  const rows = tools.filter(t => {
+    if (regF && !(t.registries || []).includes(regF)) return false;
+    if (q && !((t.name + ' ' + t.description).toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('list').innerHTML = rows.map(t => {
+    const key = 'tool-' + t.name, open = openKeys.has(key) ? ' open' : '';
+    const props = (t.parameters || {}).properties || {};
+    const req = (t.parameters || {}).required || [];
+    const u = usage[t.name];
+    const paramRows = Object.keys(props).length ? '<table class="params"><thead><tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr></thead><tbody>' +
+      Object.entries(props).map(([k, p]) => '<tr><td><span class="mono">' + esc(k) + '</span></td><td>' + esc(typeOf(p)) + '</td><td>' + (req.includes(k) ? '是' : '') + '</td><td>' + esc(p.description || (p.enum ? '可选值：' + p.enum.join(', ') : '')) + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="factor">无参数</div>';
+    const usageHtml = u ? ('调用 ' + u.calls + ' 次' + (u.errors ? '（其中 ' + u.errors + ' 次返回错误/被拒）' : '') +
+        ' · 最近 ' + fmtTime(u.last_ts) + ' · 按 agent: ' + Object.entries(u.agents || {}).map(([a, n]) => a + ' ' + n).join(', '))
+      : (data.project ? '当前项目本轮没有调用过' : '未选择项目（不显示用量）');
+    return '<details class="tool" data-k="' + esc(key) + '"' + open + '>' +
+      '<summary><b class="mono">' + esc(t.name) + '</b> <span class="chip ' + (RISK[t.risk] || 'm') + '">' + esc(t.risk || '—') + '</span> ' +
+      (t.registries || []).map(k => '<span class="chip m">' + esc(REGNAME[k] || k) + '</span>').join(' ') +
+      ' <span class="factor">' + (u ? '调用 ' + u.calls + ' 次' : '') + '</span></summary>' +
+      '<div class="tdesc wrap">' + esc(t.description || '') + '</div>' +
+      '<div class="factor">所属注册表：' + esc((t.registries || []).map(k => regLabels[k] || k).join('、')) + '</div>' +
+      paramRows +
+      '<details><summary class="factor">完整 JSON Schema</summary><pre>' + esc(JSON.stringify(t.parameters || {}, null, 2)) + '</pre></details>' +
+      '<div class="usage factor">当前项目用量：' + esc(usageHtml) + '</div>' +
+      '</details>';
+  }).join('') || '<div class="empty">没有匹配的工具</div>';
+}
+async function refresh(){
+  if (!selected) { await loadProjects(); }
+  rememberOpen();
+  try {
+    const url = '/api/tools' + (selected ? '?project=' + encodeURIComponent(selected) : '');
+    const r = await fetch(url, {cache:'no-store'});
+    const d = await r.json();
+    data = d;
+    document.getElementById('error').style.display = 'none';
+    document.getElementById('updated').textContent = '生成于 ' + new Date().toLocaleTimeString('zh-CN', {hour12:false});
+    render();
+  } catch (e) { showError('加载失败：' + e.message); }
+}
+document.getElementById('proj').addEventListener('change', e => {
+  selected = e.target.value;
+  const url = new URL(location.href);
+  if (selected) url.searchParams.set('project', selected); else url.searchParams.delete('project');
+  history.replaceState(null, '', url);
+  refresh();
+});
+document.getElementById('regF').addEventListener('change', e => { regF = e.target.value; render(); });
+document.getElementById('q').addEventListener('input', e => { qText = e.target.value || ''; render(); });
+setInterval(() => { if (document.getElementById('auto').checked) refresh(); }, 10000);
+(async function boot(){ await loadProjects(); await refresh(); })();
+</script>
+</div>
+</body>
+</html>

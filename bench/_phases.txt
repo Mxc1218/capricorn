@@ -1,0 +1,55 @@
+const PH = [];
+const push = o => { o.t0 = 0; PH.push(o); return o; };
+
+push({ id:'overview', dur:8.0, tag:'对比', chip:'全景', cam:'full',
+  title:'同一份侦察输入，<em>两种 Planner 交付</em>',
+  cap:'上层是原始链路：Board 只把文本交给 Planner；下层是增强链路：动作成为可执行、可验证、可回传的对象。',
+  tip:'从左到右＝推进方向 · 差别不在模型，而在接口',
+  nodes:['c1','b1','p1','o1','t1','p2','o2','t2','k2'],
+  links:['c1>b1','b1>p1','p1>o1','o1>t1','p2>o2','o2>t2','t2>k2'],
+  packets:[ {a:'c1',b:'b1',t:0.5,n:3,k:'atk'}, {a:'b1',b:'p1',t:1.5,n:3,k:'main'},
+            {a:'p2',b:'o2',t:3.0,n:3,k:'main'}, {a:'t2',b:'k2',t:4.0,n:3,k:'esc'} ] });
+
+push({ id:'before_plan', dur:8.0, tag:'现在', chip:'文本', cam:'auto', maxS:1.45,
+  title:'现在：Planner 只拿到<em>一段文本</em>',
+  cap:'Board 给的是事实摘要。Planner 没有动作清单、没有预期观察、没有副作用边界；它只能写一段自由文本任务。',
+  tip:'缺的不是信息，是“动作怎么表达”',
+  nodes:['c1','b1','p1'], links:['c1>b1','b1>p1'],
+  packets:[ {a:'c1',b:'b1',t:0.5,n:4,k:'atk'}, {a:'b1',b:'p1',t:1.8,n:4,k:'main'} ] });
+
+push({ id:'before_exec', dur:8.0, tag:'现在', chip:'执行', cam:'auto', maxS:1.45,
+  title:'现在：执行完，只回<em>一段描述</em>',
+  cap:'Operator 执行 task；结果写成 note。Planner 下一轮看不到 expected/actual 的结构化对照，也很难知道该给哪个动作降权。',
+  tip:'结果不回到动作，只回到黑板',
+  nodes:['p1','o1','t1'], links:['p1>o1','o1>t1'],
+  packets:[ {a:'p1',b:'o1',t:0.5,n:4,k:'main'}, {a:'o1',b:'t1',t:1.8,n:4,k:'main'} ] });
+
+push({ id:'after_plan', dur:9.0, tag:'增强', chip:'动作', cam:'auto', maxS:1.45,
+  title:'增强：Planner 拿到<em>开放动作</em>',
+  cap:'同一个 Board 之后，Planner 得到的是动作 schema：executor、description、args、expected_observation、mutation、stop。表单只是其中一种模型合成结果，不是枚举项。',
+  tip:'动作空间 = 少量原语 + 开放 schema',
+  nodes:['p2','o2'], links:['p2>o2'],
+  packets:[ {a:'p2',b:'o2',t:0.8,n:4,k:'main'} ] });
+
+push({ id:'after_exec', dur:9.0, tag:'增强', chip:'执行', cam:'auto', maxS:1.45,
+  title:'增强：结构化 action 被<em>执行</em>',
+  cap:'Operator 按 action 的 executor 和 args 执行；不再只靠一句自然语言猜要调什么。',
+  tip:'同一套 shell / http / browser 原语，表达任意动作',
+  nodes:['o2','t2'], links:['o2>t2'],
+  packets:[ {a:'o2',b:'t2',t:0.8,n:4,k:'main'} ] });
+
+push({ id:'after_feedback', dur:9.0, tag:'增强', chip:'反馈', cam:'auto', maxS:1.45,
+  title:'增强：结果变成<em>结构化反馈</em>',
+  cap:'Check 比较 expected_observation 和 actual_observation，输出 success/fail/unknown、mutation、new_evidence；再回写黑板，Planner 下一轮可调整优先级。',
+  tip:'这是原来没有的闭环：选动作 → 观察 → 对比 → 改策略',
+  nodes:['t2','k2'], links:['t2>k2'],
+  packets:[ {a:'t2',b:'k2',t:1.0,n:5,k:'esc'} ] });
+
+push({ id:'summary', dur:8.0, tag:'结论', chip:'增强点', cam:'full',
+  title:'增强不在提示词，在<em>三个接口</em>',
+  cap:'看得到动作：Planner 收到动作 schema；交得出结构：Operator 返回 action result；收得回结果：Check 把 expected/actual 变成下一轮的依据。',
+  tip:'动作不必穷举；固定的是原语和元数据',
+  nodes:['c1','b1','p1','o1','t1','p2','o2','t2','k2'],
+  links:['c1>b1','b1>p1','p1>o1','o1>t1','p2>o2','o2>t2','t2>k2'],
+  packets:[ {a:'b1',b:'p1',t:0.5,n:3,k:'main'}, {a:'p2',b:'o2',t:1.2,n:4,k:'main'},
+            {a:'t2',b:'k2',t:1.9,n:4,k:'esc'} ] });

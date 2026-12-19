@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>消息传递 · 共享推理图</title>
+<link rel="stylesheet" href="/panel.css">
+<style>
+  details.msg{margin:4px 0;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  details.msg>summary{font-size:12.5px}
+  details.msg .body{font-size:12px;margin-top:4px}
+  #feed{max-height:74vh;overflow:auto}
+  table.matrix{border-collapse:collapse;font-size:12px;margin-top:4px}
+  table.matrix td,table.matrix th{border:1px solid var(--line);padding:3px 8px;text-align:left}
+  .ref{margin-top:4px}
+  .q{width:150px}
+</style>
+</head>
+<aside class="side">
+  <div class="brand">Capricorn</div>
+  <nav class="side-nav">
+    <a class="navitem" href="/hypotheses">推理图</a>
+    <a class="navitem" href="/agents">Agent 监控</a>
+    <a class="navitem on" href="/messages">消息传递</a>
+    <a class="navitem" href="/tools">工具管理</a>
+  </nav>
+  <div class="side-sec">
+    <div class="side-label">项目</div>
+    <select id="proj" title="选择项目"></select>
+  </div>
+  <div class="side-foot">
+    <a href="/console" target="_blank">旧调试台</a><br>
+    <a href="/prompts" target="_blank">Prompts</a>
+  </div>
+</aside>
+<div class="content">
+<header>
+  <h1>消息传递</h1>
+  <div class="spacer"></div>
+  <select id="agentF" title="按发送者过滤"><option value="">全部 agent</option></select>
+  <select id="actionF" title="按动作过滤">
+    <option value="">全部动作</option>
+    <option value="note">写事实</option>
+    <option value="claim">认领意图</option>
+    <option value="close">收尾意图</option>
+    <option value="propose">提出猜想</option>
+    <option value="update">更新猜想</option>
+  </select>
+  <input class="q" id="q" placeholder="过滤内容 / 目标">
+  <label class="factor"><input type="checkbox" id="auto" checked> 自动刷新</label>
+  <span class="pill" id="updated">—</span>
+</header>
+<main>
+  <div id="error" class="err"></div>
+  <div id="summary" class="chips"></div>
+  <details class="panel" id="matrixBox" style="margin-bottom:10px">
+    <summary>跨 agent 引用（通信矩阵）</summary>
+    <div id="matrix"></div>
+  </details>
+  <div class="panel">
+    <div class="plabel">共享图消息流（新的在上面；点一条展开原始内容。写事实 / 认领意图 / 收尾意图 / 提出猜想 / 更新猜想）</div>
+    <div id="feed"></div>
+  </div>
+</main>
+<script>
+const qs = new URLSearchParams(location.search);
+let selected = qs.get('project') || '';
+let data = null, agentF = '', actionF = '', qText = '';
+const openKeys = new Set();
+const ACT = {note:['写事实','m'], claim:['认领意图','b'], close:['收尾意图','b'], propose:['提出猜想','v'], update:['更新猜想','v']};
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtTime = ts => ts ? new Date(ts * 1000).toLocaleTimeString('zh-CN', {hour12:false}) : '—';
+const short = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
+function showError(msg){ const el=document.getElementById('error'); el.style.display='block'; el.textContent=msg; }
+function rememberOpen(){ document.querySelectorAll('details[data-k]').forEach(d => { if (d.open) openKeys.add(d.dataset.k); else openKeys.delete(d.dataset.k); }); }
+function evKey(e){ return 'msg|' + [e.ts, e.agent, e.action, e.target, e.title].join('|'); }
+
+async function loadProjects(){
+  try {
+    const projects = await (await fetch('/tree/projects', {cache:'no-store'})).json();
+    const sel = document.getElementById('proj');
+    sel.innerHTML = '';
+    for (const p of projects || []) {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.id + '  (' + (p.fact_count||0) + ' 事实 / ' + (p.intent_count||0) + ' 意图)';
+      sel.appendChild(o);
+    }
+    if (!selected || !(projects || []).some(p => p.id === selected)) {
+      const cand = (projects || []).find(p => (p.id||'').includes('reasoning')) || (projects || [])[0];
+      selected = cand ? cand.id : '';
+    }
+    sel.value = selected;
+  } catch (e) { showError('项目列表加载失败：' + e.message); }
+}
+function refsHtml(e){
+  const refs = e.refs || [];
+  if (!refs.length) return '';
+  const owners = data.fact_owners || {};
+  return '<div class="ref factor">引用：' + refs.map(r => {
+    const o = owners[r];
+    return '<span class="chip m">' + esc(r) + (o ? ' · ' + esc(o) : '') + '</span>';
+  }).join(' ') + '</div>';
+}
+function renderMatrix(){
+  const box = document.getElementById('matrix');
+  const m = data.matrix || [];
+  document.getElementById('matrixBox').style.display = m.length ? '' : 'none';
+  if (!m.length) { box.innerHTML = '<div class="factor">没有跨 agent 引用（或旧数据没有归属信息）</div>'; return; }
+  box.innerHTML = '<table class="matrix"><thead><tr><th>引用者 →</th><th>被引用者</th><th>次数</th></tr></thead><tbody>' +
+    m.map(x => '<tr><td>' + esc(x.from) + '</td><td>' + esc(x.to) + '</td><td>' + x.count + '</td></tr>').join('') + '</tbody></table>';
+}
+function renderSummary(){
+  const c = data.counts || {};
+  document.getElementById('summary').innerHTML =
+    '<span class="chip">项目 ' + esc(data.project) + '</span>' +
+    (data.target ? '<span class="chip">靶机 ' + esc(data.target) + '</span>' : '') +
+    (data.goal ? '<span class="chip">目标 ' + esc(data.goal) + '</span>' : '') +
+    '<span class="chip">事件 ' + (c.total || 0) + '</span>' +
+    Object.entries(c.by_action || {}).map(([k, v]) => '<span class="chip ' + ((ACT[k]||['','m'])[1]) + '">' + esc((ACT[k]||[k])[0]) + ' ' + v + '</span>').join('') +
+    Object.entries(c.by_agent || {}).map(([k, v]) => '<span class="chip">' + esc(k) + ' ' + v + '</span>').join('');
+}
+function renderAgentSelect(){
+  const sel = document.getElementById('agentF');
+  const cur = sel.value;
+  const agents = Object.keys((data.counts || {}).by_agent || {});
+  sel.innerHTML = '<option value="">全部 agent</option>' + agents.map(a => '<option value="' + esc(a) + '">' + esc(a) + '</option>').join('');
+  if (agents.includes(cur)) sel.value = cur;
+}
+function renderFeed(){
+  const all = (data.events || []).slice().reverse();
+  const q = qText.trim().toLowerCase();
+  const rows = all.filter(e => {
+    if (agentF && e.agent !== agentF) return false;
+    if (actionF && e.action !== actionF) return false;
+    if (q && !([e.title, e.body, e.target, e.agent].join(' ').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('feed').innerHTML = rows.map(e => {
+    const key = evKey(e), open = openKeys.has(key) ? ' open' : '';
+    const a = ACT[e.action] || [e.action || '', 'm'];
+    const meta = Object.entries(e.meta || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => k + ': ' + v).join(' · ');
+    return '<details class="msg" data-k="' + esc(key) + '"' + open + '>' +
+      '<summary><span class="mono">' + fmtTime(e.ts) + '</span> <span class="chip b">' + esc(e.agent) + '</span> <span class="chip ' + a[1] + '">' + esc(a[0]) + '</span> <span class="mono">' + esc(e.target || '') + '</span> <span class="sum">' + esc(short(e.title, 130)) + '</span></summary>' +
+      '<div class="body"><div class="wrap">' + esc(e.body || '') + '</div>' + refsHtml(e) +
+      (meta ? '<div class="factor" style="margin-top:3px">' + esc(meta) + '</div>' : '') + '</div>' +
+      '</details>';
+  }).join('') || '<div class="empty">没有匹配的消息</div>';
+}
+function render(){
+  renderSummary(); renderAgentSelect(); renderMatrix(); renderFeed();
+}
+async function refresh(){
+  if (!selected) { await loadProjects(); }
+  if (!selected) return;
+  rememberOpen();
+  try {
+    const r = await fetch('/api/messages?project=' + encodeURIComponent(selected), {cache:'no-store'});
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    data = d;
+    document.getElementById('error').style.display = 'none';
+    document.getElementById('updated').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', {hour12:false});
+    render();
+  } catch (e) { showError('加载失败：' + e.message); }
+}
+document.getElementById('proj').addEventListener('change', e => {
+  selected = e.target.value;
+  const url = new URL(location.href); url.searchParams.set('project', selected); history.replaceState(null, '', url);
+  agentF = ''; actionF = ''; document.getElementById('actionF').value = '';
+  refresh();
+});
+document.getElementById('agentF').addEventListener('change', e => { agentF = e.target.value; renderFeed(); });
+document.getElementById('actionF').addEventListener('change', e => { actionF = e.target.value; renderFeed(); });
+document.getElementById('q').addEventListener('input', e => { qText = e.target.value || ''; renderFeed(); });
+setInterval(() => { if (document.getElementById('auto').checked) refresh(); }, 5000);
+(async function boot(){ await loadProjects(); await refresh(); })();
+</script>
+</div>
+</body>
+</html>

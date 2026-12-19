@@ -1,0 +1,133 @@
+{
+  "rows": [
+    {
+      "name": "现在：Planner 只得到文本",
+      "nodes": [
+        {
+          "id": "c1",
+          "label": "Collector",
+          "ic": "term",
+          "c": "ext"
+        },
+        {
+          "id": "b1",
+          "label": "Board 黑板",
+          "ic": "board",
+          "c": "ext"
+        },
+        {
+          "id": "p1",
+          "label": "Planner 文本",
+          "ic": "box",
+          "c": "ext"
+        },
+        {
+          "id": "o1",
+          "label": "Operator",
+          "ic": "term",
+          "c": "ext"
+        },
+        {
+          "id": "t1",
+          "label": "目标",
+          "ic": "server",
+          "c": "ext"
+        }
+      ]
+    },
+    {
+      "name": "增强：Planner 得到动作与结果",
+      "nodes": [
+        {
+          "id": "p2",
+          "label": "Planner 动作",
+          "ic": "box",
+          "c": "back"
+        },
+        {
+          "id": "o2",
+          "label": "Operator + 工具",
+          "ic": "term",
+          "c": "back"
+        },
+        {
+          "id": "t2",
+          "label": "目标",
+          "ic": "server",
+          "c": "back"
+        },
+        {
+          "id": "k2",
+          "label": "Check 反馈",
+          "ic": "lock",
+          "c": "back"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "a": "c1",
+      "b": "b1",
+      "k": "atk",
+      "m": "写事实"
+    },
+    {
+      "a": "b1",
+      "b": "p1",
+      "k": "main",
+      "m": "只给文本"
+    },
+    {
+      "a": "p1",
+      "b": "o1",
+      "k": "main",
+      "m": "自由文本任务"
+    },
+    {
+      "a": "o1",
+      "b": "t1",
+      "k": "main",
+      "m": "执行"
+    },
+    {
+      "a": "p2",
+      "b": "o2",
+      "k": "main",
+      "m": "结构化 action"
+    },
+    {
+      "a": "o2",
+      "b": "t2",
+      "k": "main",
+      "m": "执行"
+    },
+    {
+      "a": "t2",
+      "b": "k2",
+      "k": "esc",
+      "m": "预期 vs 实际"
+    }
+  ],
+  "zones": [
+    {
+      "name": "原流程：Planner 只看到文本",
+      "nodes": [
+        "c1",
+        "b1",
+        "p1",
+        "o1",
+        "t1"
+      ]
+    },
+    {
+      "name": "增强：Planner 看到动作与结果",
+      "nodes": [
+        "p2",
+        "o2",
+        "t2",
+        "k2"
+      ]
+    }
+  ]
+}

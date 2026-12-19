@@ -1,0 +1,204 @@
+{
+  "title": "机器 A · 批处理突然超时",
+  "goal": "symptom",
+  "nodes": [
+    {
+      "id": "cause0_0",
+      "label": "批量转换任务争用计算时间",
+      "area": "处理器",
+      "cost": 1
+    },
+    {
+      "id": "cause0_1",
+      "label": "并行编译进程过多",
+      "area": "处理器",
+      "cost": 2
+    },
+    {
+      "id": "cause0_2",
+      "label": "虚拟机计算配额下降",
+      "area": "处理器",
+      "cost": 1
+    },
+    {
+      "id": "stage0",
+      "label": "计算排队",
+      "parents": [
+        "cause0_0",
+        "cause0_1",
+        "cause0_2"
+      ],
+      "area": "处理器"
+    },
+    {
+      "id": "cause1_0",
+      "label": "缓存长期未回收",
+      "area": "内存",
+      "cost": 1
+    },
+    {
+      "id": "cause1_1",
+      "label": "批次数据超过内存容量",
+      "area": "内存",
+      "cost": 2
+    },
+    {
+      "id": "cause1_2",
+      "label": "常驻作业占用增加",
+      "area": "内存",
+      "cost": 1
+    },
+    {
+      "id": "stage1",
+      "label": "工作集反复换入",
+      "parents": [
+        "cause1_0",
+        "cause1_1",
+        "cause1_2"
+      ],
+      "area": "内存"
+    },
+    {
+      "id": "cause2_0",
+      "label": "归档压缩争用磁盘",
+      "area": "磁盘",
+      "cost": 1
+    },
+    {
+      "id": "cause2_1",
+      "label": "日志刷新过于频繁",
+      "area": "磁盘",
+      "cost": 2
+    },
+    {
+      "id": "cause2_2",
+      "label": "快照任务与写入重叠",
+      "area": "磁盘",
+      "cost": 1
+    },
+    {
+      "id": "stage2",
+      "label": "写入等待增加",
+      "parents": [
+        "cause2_0",
+        "cause2_1",
+        "cause2_2"
+      ],
+      "area": "磁盘"
+    },
+    {
+      "id": "cause3_0",
+      "label": "消费线程暂停",
+      "area": "调度",
+      "cost": 1
+    },
+    {
+      "id": "cause3_1",
+      "label": "执行池并发上限降低",
+      "area": "调度",
+      "cost": 2
+    },
+    {
+      "id": "cause3_2",
+      "label": "定时作业集中启动",
+      "area": "调度",
+      "cost": 1
+    },
+    {
+      "id": "stage3",
+      "label": "任务等待执行",
+      "parents": [
+        "cause3_0",
+        "cause3_1",
+        "cause3_2"
+      ],
+      "area": "调度"
+    },
+    {
+      "id": "cause4_0",
+      "label": "输入记录重复",
+      "area": "数据",
+      "cost": 1
+    },
+    {
+      "id": "cause4_1",
+      "label": "解码回退到慢路径",
+      "area": "数据",
+      "cost": 2
+    },
+    {
+      "id": "cause4_2",
+      "label": "批量校验积压",
+      "area": "数据",
+      "cost": 1
+    },
+    {
+      "id": "stage4",
+      "label": "输入预处理变慢",
+      "parents": [
+        "cause4_0",
+        "cause4_1",
+        "cause4_2"
+      ],
+      "area": "数据"
+    },
+    {
+      "id": "cause5_0",
+      "label": "应用内部锁竞争",
+      "area": "应用",
+      "cost": 1
+    },
+    {
+      "id": "cause5_1",
+      "label": "工作进程初始化变慢",
+      "area": "应用",
+      "cost": 2
+    },
+    {
+      "id": "cause5_2",
+      "label": "应用重试间隔过长",
+      "area": "应用",
+      "cost": 1
+    },
+    {
+      "id": "stage5",
+      "label": "应用请求等待",
+      "parents": [
+        "cause5_0",
+        "cause5_1",
+        "cause5_2"
+      ],
+      "area": "应用"
+    },
+    {
+      "id": "group0",
+      "label": "处理链耗时过高",
+      "area": "汇聚",
+      "parents": [
+        "stage0",
+        "stage2",
+        "stage4"
+      ]
+    },
+    {
+      "id": "group1",
+      "label": "等待链耗时过高",
+      "area": "汇聚",
+      "parents": [
+        "stage1",
+        "stage3",
+        "stage5"
+      ]
+    },
+    {
+      "id": "symptom",
+      "label": "端到端工单延迟超过本机基线",
+      "area": "用户体验",
+      "parents": [
+        "group0",
+        "group1"
+      ]
+    }
+  ],
+  "max_faults": 2
+}

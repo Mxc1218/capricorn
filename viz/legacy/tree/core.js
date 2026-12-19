@@ -21,7 +21,7 @@ const state = {
   collapse: true,                       // ★ 默认折叠已收敛方向
   showChain: false,                      // ★ 默认在底部显示有效链路
   pins: new Set(),                      // ★ 手动置顶的链路节点（存 localStorage）
-  view: "reasoning", reasonMode: "success", reasonReceipt: "all", reasonZoom: "auto", traceMode: null, trace: null, recentAdded: new Set(), recentUntil: 0, refreshBusy: false,
+  view: "rounds", reasonMode: "success", reasonReceipt: "all", reasonZoom: "fit", traceMode: null, trace: null, recentAdded: new Set(), recentUntil: 0, refreshBusy: false,
   pid: null,                            // ★ 当前项目
   projQuery: "",                        // ★ 项目列表筛选词
   projOpen: {},                         // ★ 各分组展开状态

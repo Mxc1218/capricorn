@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent 监控</title>
+<link rel="stylesheet" href="/panel.css">
+<style>
+  #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px}
+  .acard{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+  .ahead{display:flex;align-items:center;gap:8px}
+  .letter{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #dbeafe;flex:0 0 auto}
+  .curintent{margin:6px 0;font-size:12.5px}
+  details.box{margin:5px 0;padding:3px 6px;border:1px solid var(--line);border-radius:7px;background:#fcfdff}
+  details.box>summary{font-size:12px;color:var(--dim)}
+  .wrap{font-size:12px;white-space:pre-wrap;word-break:break-word}
+  .ul{margin:0;padding:0;list-style:none}
+  .ul li{padding:2px 0;border-bottom:1px solid #f0f2f6;font-size:12px;word-break:break-word}
+  .ul li:last-child{border-bottom:0}
+</style>
+</head>
+<aside class="side">
+  <div class="brand">Capricorn</div>
+  <nav class="side-nav">
+    <a class="navitem" href="/hypotheses">推理图</a>
+    <a class="navitem on" href="/agents">Agent 监控</a>
+    <a class="navitem" href="/messages">消息传递</a>
+    <a class="navitem" href="/tools">工具管理</a>
+  </nav>
+  <div class="side-sec">
+    <div class="side-label">项目</div>
+    <select id="proj" title="选择项目"></select>
+  </div>
+  <div class="side-foot">
+    <a href="/console" target="_blank">旧调试台</a><br>
+    <a href="/prompts" target="_blank">Prompts</a>
+  </div>
+</aside>
+<div class="content">
+<header>
+  <h1>Agent 监控</h1>
+  <div class="spacer"></div>
+  <label class="factor"><input type="checkbox" id="auto" checked> 自动刷新(3s)</label>
+  <span class="pill" id="updated">—</span>
+</header>
+<main>
+  <div id="error" class="err"></div>
+  <div id="summary" class="chips"></div>
+  <div id="cards"><div class="empty">加载中…</div></div>
+</main>
+<script>
+const qs = new URLSearchParams(location.search);
+let selected = qs.get('project') || '';
+let data = null;
+const openKeys = new Set();
+const STCHIP = {thinking:'b', running:'b', waiting_turn:'a', starting:'a', idle:'m', between_sessions:'m', ended:'m', error:'r', stalled:'r'};
+const AGLABEL = {thinking:'思考/执行中', running:'运行中', waiting_turn:'等待图事务锁', starting:'起跑错峰中', idle:'空闲', between_sessions:'会话间隙', ended:'已结束', error:'出错重试', stalled:'可能卡住'};
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtTime = ts => ts ? new Date(ts * 1000).toLocaleTimeString('zh-CN', {hour12:false}) : '—';
+const fmtDur = s => { s = Math.max(0, Math.round(Number(s)||0)); const m=Math.floor(s/60), r=s%60; return m+':'+String(r).padStart(2,'0'); };
+const short = (s, n) => { s = String(s == null ? '' : s).replace(/\s+/g, ' '); return s.length > n ? s.slice(0, n) + '…' : s; };
+function showError(msg){ const el=document.getElementById('error'); el.style.display='block'; el.textContent=msg; }
+function rememberOpen(){ document.querySelectorAll('details[data-k]').forEach(d => { if (d.open) openKeys.add(d.dataset.k); else openKeys.delete(d.dataset.k); }); }
+
+async function loadProjects(){
+  try {
+    const projects = await (await fetch('/tree/projects', {cache:'no-store'})).json();
+    const sel = document.getElementById('proj');
+    sel.innerHTML = '';
+    for (const p of projects || []) {
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.id + '  (' + (p.fact_count||0) + ' 事实 / ' + (p.intent_count||0) + ' 意图)';
+      sel.appendChild(o);
+    }
+    if (!selected || !(projects || []).some(p => p.id === selected)) {
+      const cand = (projects || []).find(p => (p.id||'').includes('reasoning')) || (projects || [])[0];
+      selected = cand ? cand.id : '';
+    }
+    sel.value = selected;
+  } catch (e) { showError('项目列表加载失败：' + e.message); }
+}
+function recentUrl(kind){ return kind === 'tool' ? '工具' : (kind === 'model' ? '思考' : '事件'); }
+function renderCard(a, data){
+  const cls = STCHIP[a.state] || 'm';
+  const it = a.active_intent;
+  const c = a.counts || {};
+  const k = 'ag-' + a.name;
+  const open = key => openKeys.has(key) ? ' open' : '';
+  const recent = (a.recent || []).slice(0, 10);
+  const recentHtml = recent.map(r => {
+    if (r.kind === 'tool') return '<li><span class="mono">' + fmtTime(r.ts) + '</span> <span class="chip m">工具</span> <span class="mono">' + esc(r.name || '') + '</span> ' + esc(short(r.args || '', 140)) + (r.error ? '<div class="factor">' + esc(r.error) + '</div>' : '') + '</li>';
+    if (r.kind === 'model') return '<li><span class="mono">' + fmtTime(r.ts) + '</span> <span class="chip v">思考</span> ' + esc(short(r.thought || '', 160)) + '</li>';
+    return '<li><span class="mono">' + fmtTime(r.ts) + '</span> <span class="chip m">事件</span> ' + esc(r.text || r.name || '') + '</li>';
+  }).join('') || '<li class="factor">还没有执行记录</li>';
+  const intentsHtml = (a.intents || []).slice().reverse().map(t =>
+    '<li><span class="chip b">' + esc(t.id) + '</span> <span class="chip m">' + esc(t.status || '') + '</span> ' + esc(t.title || '') +
+    (t.result ? '<div class="factor">' + esc(short(t.result, 160)) + '</div>' : '') + '</li>').join('') || '<li class="factor">还没有意图</li>';
+  const act = (a.live && (a.tool || a.observation || a.args)) || a.tool || a.args || a.observation;
+  return '<article class="acard">' +
+    '<div class="ahead"><span class="letter">' + esc(a.name) + '</span>' +
+      '<div style="flex:1;min-width:0"><b>Agent ' + esc(a.name) + '</b><div class="factor">会话 #' + (a.session || 0) + ' · 步骤 ' + (a.step || 0) + ' · 最近活动 ' + fmtDur(Math.max(0, (data.server_now || 0) - (a.last_activity || 0))) + ' 前</div></div>' +
+      '<span class="chip ' + cls + '">' + esc(AGLABEL[a.state] || a.state_label || a.state || '') + '</span></div>' +
+    '<div class="curintent">' + (it
+      ? '<span class="chip b">' + esc(it.id) + '</span> <b>' + esc(it.title || '') + '</b> <span class="factor">依据 ' + esc((it.from_facts || []).join(',') || '—') + ' · 已跑 ' + fmtDur(data.server_now - (it.started_at || data.server_now)) + '</span>'
+      : '<span class="factor">当前没有进行中的意图（可能在等锁、会话间隙或已结束）</span>') + '</div>' +
+    '<details class="box" data-k="' + k + '-act"' + open(k + '-act') + '><summary>当前动作</summary>' +
+      (act ? '<div class="mono">' + esc(a.tool || '') + '</div>' + (a.args ? '<div class="wrap">' + esc(a.args) + '</div>' : '') +
+             (a.observation ? '<div class="wrap" style="margin-top:3px">' + esc(a.observation) + '</div>' : '') +
+             (a.thought ? '<div class="factor" style="margin-top:3px">思考：' + esc(a.thought) + '</div>' : '') +
+             '<div class="factor">阶段：' + esc(a.phase || '—') + (a.updated ? ' · 更新于 ' + fmtTime(a.updated) : '') + '</div>'
+           : '<div class="factor">还没有动作</div>') + '</details>' +
+    '<details class="box" data-k="' + k + '-recent"' + open(k + '-recent') + '><summary>最近记录（' + (a.recent || []).length + '）</summary><ul class="ul">' + recentHtml + '</ul></details>' +
+    '<details class="box" data-k="' + k + '-intents"' + open(k + '-intents') + '><summary>最近意图（' + (a.intents || []).length + '）</summary><ul class="ul">' + intentsHtml + '</ul></details>' +
+    '<details class="box" data-k="' + k + '-stats"' + open(k + '-stats') + '><summary>统计</summary><div class="kv">' +
+      '<div><span>产出事实</span><b>' + (c.facts || 0) + '</b></div>' +
+      '<div><span>完成意图</span><b>' + (c.intents_done || 0) + '</b></div>' +
+      '<div><span>失败意图</span><b>' + (c.intents_failed || 0) + '</b></div>' +
+      '<div><span>意图总数</span><b>' + (c.intents_total || 0) + '</b></div>' +
+      '<div><span>会话数</span><b>' + (c.sessions || 0) + '</b></div>' +
+      '<div><span>负责猜想</span><b>' + (c.hypotheses_owned || 0) + '</b></div>' +
+    '</div></details>' +
+    '</article>';
+}
+function render(data){
+  const run = data.run || {}, budget = run.budget || {}, totals = data.totals || {};
+  document.getElementById('summary').innerHTML =
+    '<span class="chip">项目 ' + esc(data.project) + '</span>' +
+    '<span class="chip">靶机 ' + esc(data.target || '—') + '</span>' +
+    '<span class="chip">目标 ' + esc(data.goal || '—') + '</span>' +
+    '<span class="chip ' + (run.active ? 'g' : 'm') + '">' + (run.active ? '运行中' : (run.finished ? '已结束 · 目标达成' : '已结束')) + '</span>' +
+    '<span class="chip">已用 ' + fmtDur(run.elapsed_s) + (run.active ? ' · 剩余 ' + fmtDur(run.remaining_s) : '') + '</span>' +
+    '<span class="chip">事实 ' + (totals.facts || 0) + '（有主 ' + (totals.owned_facts || 0) + '）</span>' +
+    '<span class="chip">意图 ' + (totals.intents || 0) + '</span>' +
+    '<span class="chip">猜想 ' + (totals.hypotheses || 0) + '（未结 ' + (totals.open_hypotheses || 0) + '）</span>' +
+    '<a class="link" href="/hypotheses?project=' + encodeURIComponent(data.project) + '">看猜想树 →</a>';
+  const agents = data.agents || [];
+  document.getElementById('cards').innerHTML = agents.length ? agents.map(a => renderCard(a, data)).join('') : '<div class="empty">这个项目没有 agent 数据</div>';
+}
+async function refresh(){
+  if (!selected) { await loadProjects(); }
+  if (!selected) return;
+  rememberOpen();
+  try {
+    const r = await fetch('/api/agents?project=' + encodeURIComponent(selected), {cache:'no-store'});
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    data = d;
+    document.getElementById('error').style.display = 'none';
+    document.getElementById('updated').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', {hour12:false});
+    render(d);
+  } catch (e) { showError('加载失败：' + e.message); }
+}
+document.getElementById('proj').addEventListener('change', e => {
+  selected = e.target.value;
+  const url = new URL(location.href); url.searchParams.set('project', selected); history.replaceState(null, '', url);
+  refresh();
+});
+setInterval(() => { if (document.getElementById('auto').checked) refresh(); }, 3000);
+(async function boot(){ await loadProjects(); await refresh(); })();
+</script>
+</div>
+</body>
+</html>

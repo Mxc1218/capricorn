@@ -210,6 +210,15 @@
     };
     const rank = node => node.kind !== 'fact' ? 3 : node.data.id === 'origin' ? 0 : node.data.id === 'goal' ? 2 : 1;
     for (const layer of layers) layer.sort((a, b) => rank(a) - rank(b) || cmpId(a, b));
+    /* ★ 终点（goal）固定放在最右一列。
+       它没有依赖边，按原规则会落在第 0 列 —— 但语义上它是"要达到的条件"，
+       应该出现在整张图的末端，比最新的事实/推断再隔一个槽位。 */
+    let goalNode = null;
+    for (const layer of layers) {
+      const gi = layer.findIndex(n => n.kind === 'fact' && n.data && n.data.id === 'goal');
+      if (gi >= 0) { goalNode = layer.splice(gi, 1)[0]; break; }
+    }
+    if (goalNode) layers.push([goalNode]);
     // Dependency ranks are columns: the reading direction is always left to right.
     // No wrapping into false extra depths. Wide sibling sets scroll vertically.
     const w=300,h=148,gapX=104,gapY=28,margin=36,gutter=110;

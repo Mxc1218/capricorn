@@ -1,0 +1,12 @@
+{
+  "roots": [
+    "cause1_1",
+    "cause2_0"
+  ],
+  "flip": [
+    "stage1:1"
+  ],
+  "lost": [
+    "stage2:1"
+  ]
+}
