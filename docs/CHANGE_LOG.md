@@ -27,7 +27,7 @@
 - 对 12y 的首轮审计：17 个 intent、9 个 dispositions、0 invalid calls；工具集中度最高的是 run_shell（21 次），graph_read/note/report_disposition 为 meta 工具；多条任务为 inconclusive，需要结合 tool catalog/权限/任务边界再做人工复核。
 - 尚未加入 `blockage/missing_capabilities`、CapabilityGap 聚合和 A/B；按 GPT 建议先拿可信基线。
 - 93 项测试通过。
-- **提交**：待提交
+- **提交**：da73a7e
 
 ## 2026-12-19 P0：有界 Intent + 结构化 Disposition
 
