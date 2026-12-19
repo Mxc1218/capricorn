@@ -178,9 +178,11 @@ class RunnerSmokeTests(unittest.IsolatedAsyncioTestCase):
                 "kind": "flag", "content": "user flag: " + USER_FLAG,
                 "status": "accepted"}}}
             declare = {"call": {"name": "graph_declare_goal", "arguments": {
-                "flag": USER_FLAG, "flag_kind": "user", "evidence_fact": "f001",
+                "flag": USER_FLAG, "flag_kind": "user", "evidence_fact": "f002",
                 "declared_by": "A"}}}
-            llm = FakeRuntimeLLM([json.dumps({"done": True}), json.dumps(note), json.dumps(declare)])
+            llm = FakeRuntimeLLM([json.dumps({"done": True}), json.dumps({"done": True}),
+                                  json.dumps({"done": True}), json.dumps(note),
+                                  json.dumps(declare)])
             rc = await run_fenliu(args, llm=llm)
             self.assertEqual(rc, 0)
             self.assertTrue((root / "result.json").exists())
