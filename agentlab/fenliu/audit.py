@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -18,6 +19,41 @@ META_TOOLS = {
     "recall", "read_fact",
 }
 
+
+
+SHELL_BUILTINS = {"cd", "echo", "printf", "export", "set", "source", "if", "then",
+                  "else", "fi", "for", "do", "done", "while", "true", "false", "test"}
+
+KNOWN_EXECUTABLES = {
+    "nmap", "curl", "wget", "unzip", "zip", "zipinfo", "fcrackzip", "ssh", "nc",
+    "ftp", "lftp", "dirb", "gobuster", "ffuf", "john", "hashcat", "hydra",
+    "redis-cli", "smbclient", "python3", "python", "git", "rg", "grep", "find",
+    "cat", "head", "tail", "ls", "pwd", "which", "file", "strings", "md5sum",
+    "sha1sum", "sha256sum", "mkdir", "cd", "echo", "sed", "awk", "sort", "uniq",
+    "base64", "xxd", "unzip", "tar", "sh", "bash", "openssl", "docker", "go",
+}
+RESOURCE_HINTS = ("wordlist", "字典", "词表", "rockyou", "seclists")
+
+
+def extract_executables(command: str) -> list[str]:
+    out = []
+    for segment in re.split(r"[;&|\n()]+", str(command or "")):
+        part = segment.strip()
+        if not part or part.startswith("#"):
+            continue
+        parts = part.split()
+        while parts and (parts[0] in ("sudo", "env", "timeout", "command", "nohup") or "=" in parts[0]):
+            parts = parts[1:]
+        if not parts:
+            continue
+        name = parts[0].strip("\"'").rsplit("/", 1)[-1]
+        if not name or name in SHELL_BUILTINS:
+            continue
+        if name not in KNOWN_EXECUTABLES:
+            continue
+        if re.match(r"^[A-Za-z0-9_.+-]+$", name) and name not in out:
+            out.append(name)
+    return out
 
 def _rows(path: Path):
     if not path.exists():
@@ -57,6 +93,8 @@ def audit(workdir: str | Path) -> dict:
     tokens_by_task = Counter()
     tool_by_task = defaultdict(Counter)
     action_calls_by_task = Counter()
+    executable_calls = Counter()
+    executables_by_task = defaultdict(Counter)
 
     for event in events:
         kind = str(event.get("kind") or "")
@@ -69,6 +107,12 @@ def audit(workdir: str | Path) -> dict:
                 if task:
                     tool_call_tasks[name].add(task)
                     tool_by_task[task][name] += 1
+                if name == "run_shell":
+                    args = event.get("value") if isinstance(event.get("value"), dict) else {}
+                    for exe in extract_executables(str(args.get("command") or "")):
+                        executable_calls[exe] += 1
+                        if task:
+                            executables_by_task[task][exe] += 1
         elif kind == "action" and isinstance(value, dict):
             call = value.get("call")
             if task:
@@ -80,6 +124,13 @@ def audit(workdir: str | Path) -> dict:
                     if name not in META_TOOLS:
                         business_actions_by_task[task] += 1
                     tool_call_tokens[name] += int(value.get("tokens") or 0)
+
+    resource_mentions = []
+    for d in dispositions:
+        text = str(d.get("reason") or "")
+        hits = [h for h in RESOURCE_HINTS if h.lower() in text.lower()]
+        if hits:
+            resource_mentions.append({"intent_id": d.get("intent"), "kind": d.get("kind"), "hits": hits, "reason": text[:300]})
 
     invalid_by_task = Counter(str(x.get("task") or "") for x in invalid)
     invalid_tools = Counter(str(x.get("tool") or "") for x in invalid)
@@ -163,6 +214,8 @@ def audit(workdir: str | Path) -> dict:
         "tools_used": len(tool_rows),
         "disposition_counts": dict(Counter(str(x.get("kind") or "") for x in dispositions)),
         "invalid_calls": len(invalid),
+        "underlying_executables": dict(executable_calls.most_common()),
+        "resource_mentions": resource_mentions,
         "tool_rows": tool_rows,
         "intent_rows": intent_rows,
         "repeated_sequences": [
@@ -200,6 +253,12 @@ def write_report(summary: dict) -> Path:
     for r in summary["tool_rows"]:
         lines.append("| %s | %s | %s | %s | %s |" % (
             r["tool"], r["calls"], r["tasks"], r["tokens_on_actions"], r["meta"]))
+    lines += ["", "## Underlying executables (from run_shell commands)", ""]
+    for name, n in sorted(summary.get("underlying_executables", {}).items(), key=lambda x: -x[1]):
+        lines.append("- %s x%s" % (name, n))
+    lines += ["", "## Possible resource mentions", ""]
+    for r in summary.get("resource_mentions", [])[:20]:
+        lines.append("- intent=%s kind=%s hits=%s" % (r["intent_id"], r["kind"], ",".join(r["hits"])))
     lines += ["", "## Repeated tool sequences", ""]
     for r in summary["repeated_sequences"][:10]:
         lines.append("- %s ×%s" % (r["sequence"], r["count"]))

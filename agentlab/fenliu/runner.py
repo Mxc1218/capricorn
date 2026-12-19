@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import shutil
 import os
 import pathlib
 import time
@@ -123,6 +124,24 @@ async def run(args, llm=None) -> int:
             "agents": names, "model": getattr(args, "model", ""),
             "max_actions": 2, "tool_catalog": "tool_catalog.json",
         }, ensure_ascii=False, indent=2), encoding="utf-8")
+        inventory = {
+            "binaries": {name: shutil.which(name) for name in [
+                "python3", "nmap", "curl", "wget", "unzip", "zip", "fcrackzip",
+                "ssh", "nc", "dirb", "gobuster", "ffuf", "john", "hashcat", "hydra",
+                "redis-cli", "smbclient", "ftp", "git", "rg"]},
+            "wordlist_paths": [],
+        }
+        for base in ["/usr/share/wordlists", "/usr/share/seclists", "/usr/share/dict"]:
+            try:
+                if __import__("os").path.isdir(base):
+                    inventory["wordlist_paths"].append({
+                        "path": base,
+                        "entries": sorted(__import__("os").listdir(base))[:80],
+                    })
+            except OSError:
+                pass
+        (work / "environment_inventory.json").write_text(
+            json.dumps(inventory, ensure_ascii=False, indent=2), encoding="utf-8")
     except OSError:
         pass
 
