@@ -42,7 +42,6 @@ class CapricornTaskSource:
         self.roles = frozenset(roles or {"executor"})
         self.scheduled_hypotheses: set[str] = set()
         self.materialized: set[str] = set()
-        self._bootstrapped: set[str] = set()
 
     # -- task factories ------------------------------------------------------
     def new_task(self, title: str, detail: str, *, from_facts=None,
@@ -51,6 +50,8 @@ class CapricornTaskSource:
         from_facts = [str(x) for x in (from_facts or []) if str(x).strip()]
         old = self.store.add(title, detail, from_facts)
         self.materialized.add(old.id)
+        old.requires_disposition = True
+        self.store.update(old)
         payload = {
             "title": title, "detail": detail, "from_facts": from_facts,
             "hypothesis": str(hypothesis or ""), "kind": kind,
@@ -61,15 +62,13 @@ class CapricornTaskSource:
 
     def initial_task(self, target: str, goal: str, label: str = "") -> Task:
         facts = self._recent_fact_ids(5)
-        title = "自主推理：初始基线 %s%s" % (target or "对象", (" " + label) if label else "")
+        title = "初始基线 intent %s%s" % (target or "对象", (" " + label) if label else "")
         detail = (
-            "你与另外两个对等 agent 共享一张推理图。这是初始基线任务：先 graph_read 看当前图；"
-            "然后用 graph_propose_intent 提交第一个具体的小意图（由调度器交给空闲 agent 执行）；"
-            "不要自己调用 run_shell；提交意图并写一条计划事实后结束。之后的工作由各 agent 在意图中完成。"
-            "不要提交“继续调查”这类空意图；一个意图只做一件小而具体的事。"
+            "这是正式 bootstrap intent。先 graph_read；最多执行少量有界行动并用 note 记录事实；"
+            "然后进入 review，用 report_disposition 提交结构化推理处置（提出 hypothesis 或具体 intent）。"
             "目标：%s。拿到目标证据后写 flag 并用 graph_declare_goal 声明。"
         ) % (goal or "")
-        return self.new_task(title, detail, from_facts=facts, kind="initial")
+        return self.new_task(title, detail, from_facts=facts, kind="bootstrap")
 
     def idle_task(self) -> Task:
         facts = self._recent_fact_ids(5)
@@ -93,20 +92,6 @@ class CapricornTaskSource:
             value = _parse(getattr(finding, "value", None))
             if kind == "hypothesis":
                 self._hypothesis_intent(value)
-        # If the bootstrap task ended without proposing an intent, create one
-        # generic baseline intent (never a scan-specific or "continue" loop).
-        parent_kind = str((parent.payload or {}).get("kind") or "")
-        if parent_kind == "initial" and parent.id not in self._bootstrapped:
-            self._bootstrapped.add(parent.id)
-            pending = [x for x in self.store.all()
-                       if not x.ended_at and x.status in ("pending", "running")]
-            if not pending:
-                ReasoningGraph(self.workdir).propose_intent(
-                    "agent", "首轮基线信息收集",
-                    "读取共享推理图，做一次有界基线检查；note 事实后提出/更新 hypothesis，"
-                    "并用 graph_propose_intent 提交下一步具体意图。",
-                    from_facts=self._recent_fact_ids(5),
-                )
         # Any tool may have proposed a pending intent.  Materialize all
         # unclaimed intents; never create a generic continuation.
         return self._materialize_pending()

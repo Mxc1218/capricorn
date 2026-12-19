@@ -336,6 +336,7 @@ class ReasoningGraph:
             t = self.store.add(title, detail or title, from_facts, priority=priority)
             t.status = "pending"
             t.worker = ""
+            t.requires_disposition = True
             self.store.update(t)
             if h is not None:
                 h.tasks = list(h.tasks) + [t.id]

@@ -26,6 +26,20 @@ from .findings import FindingBridge  # noqa: E402
 from .snapshot import build_capricorn_snapshot  # noqa: E402
 
 
+META_TOOLS = {"graph_read", "note", "graph_propose_hypothesis", "graph_update_hypothesis",
+              "graph_propose_intent", "report_disposition", "graph_declare_goal",
+              "recall", "read_fact"}
+MAX_ACTIONS = 2
+
+REVIEW_PROMPT = """现在进入 review 阶段。不要调用普通工具，只返回一个 JSON 对象：
+{"disposition": {"kind": "propose|strengthen|weaken|confirm|reject|inconclusive|exhausted", "reason": "...", "evidence_fact_ids": ["f001"], "target_hypothesis_id": "", "proposed_hypotheses": [], "proposed_intents": []}}
+规则：
+- 所有 basis / from_facts 必须是上下文中已存在的事实 id（如 f001），禁止把工具输出原文当作 basis；有事实依据时优先 propose 至少一条完整 hypothesis（claim/class/basis/consumer/test_plan/expected_channel/expected_match/success_criteria/kill_criteria）；
+- 验证已有猜想用 confirm/reject/inconclusive；加强/削弱用 strengthen/weaken；
+- 确实没有值得继续的方向才 exhausted，必须在 reason 中说明为什么；
+- 可同时填写 proposed_intents 提交下一步具体小意图；不要写“继续调查”这类空意图。
+只返回 JSON，不要输出其他内容。"""
+
 SYSTEM = """你是 Capricorn 的自主推理 agent，运行在一个通用多 Agent runtime 中。
 每次只做一个决定：调用一个工具，或者结束当前任务。不要编造工具输出。
 只返回一个 JSON 对象，不要用 Markdown 代码块，不要输出额外解释。
@@ -323,6 +337,80 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
             return Decision(tokens=tokens, done=True, hypothesis=htext)
         return None
 
+    def _has_disposition(self, ctx) -> bool:
+        for exchange in (getattr(ctx, "history", []) or []):
+            call = getattr(exchange, "call", None)
+            if call is None or str(getattr(call, "name", "")) != "report_disposition":
+                continue
+            obs = getattr(exchange, "observation", None)
+            value = getattr(obs, "value", "") if obs is not None else ""
+            if isinstance(value, dict):
+                ok = bool(value.get("ok"))
+            else:
+                try:
+                    ok = bool(json.loads(str(value)).get("ok"))
+                except Exception:
+                    ok = False
+            if ok:
+                return True
+        return False
+
+    def _business_actions(self, ctx) -> int:
+        n = 0
+        for exchange in (getattr(ctx, "history", []) or []):
+            call = getattr(exchange, "call", None)
+            if call is not None and str(getattr(call, "name", "")) not in META_TOOLS:
+                n += 1
+        return n
+
+    async def _review_decision(self, ctx, tokens: int):
+        messages = self.prompt(ctx) + [{"role": "user", "content": REVIEW_PROMPT}]
+        last = ""
+        for _ in range(2):
+            try:
+                reply = await asyncio.to_thread(self.llm.chat, messages)
+            except Exception as exc:
+                log_bridge_error(self.workdir, "model:review", exc)
+                return None
+            self._record_usage(reply)
+            tokens += _tokens(reply)
+            msg = getattr(reply, "message", None) or {}
+            raw = str(msg.get("content") or "")
+            try:
+                with (self.workdir / "review_responses.jsonl").open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps({"worker": getattr(ctx, "worker", ""), "task": getattr(ctx.task, "id", ""), "content": raw}, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
+            data = _extract_json(raw)
+            if not isinstance(data, dict):
+                last = "review 未返回 JSON 对象"
+            else:
+                call = data.get("call") if isinstance(data.get("call"), dict) else None
+                if call and str(call.get("name") or "") == "report_disposition":
+                    disp = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
+                else:
+                    disp = data.get("disposition") if isinstance(data.get("disposition"), dict) else data
+                kind = str(disp.get("kind") or "")
+                reason = str(disp.get("reason") or "").strip()
+                err = ""
+                if kind not in ("propose", "strengthen", "weaken", "confirm", "reject", "inconclusive", "exhausted"):
+                    err = "非法 disposition.kind"
+                elif not reason:
+                    err = "disposition.reason 不能为空"
+                elif kind == "propose" and not (disp.get("proposed_hypotheses") or []):
+                    err = "propose 需要至少一条 proposed_hypotheses"
+                elif kind in ("strengthen", "weaken", "confirm", "reject", "inconclusive") and not disp.get("target_hypothesis_id"):
+                    err = kind + " 需要 target_hypothesis_id"
+                if not err:
+                    disp = dict(disp)
+                    disp["worker"] = str(ctx.worker)
+                    disp["intent_id"] = str(ctx.task.id)
+                    return Decision(tokens=tokens, call=ToolCall(name="report_disposition", arguments=disp))
+                last = "disposition 不合法: " + err
+            messages = messages + [{"role": "user", "content": last + "。请修正后只返回合法 JSON。"}]
+        self._remember_error(ctx.worker, last or "review 失败")
+        return None
+
     async def decide(self, ctx) -> Decision:
         try:
             return await self._decide(ctx)
@@ -337,6 +425,18 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         self._record_usage(reply)
         message = getattr(reply, "message", None) or {}
         content = message.get("content") or ""
+        if self._has_disposition(ctx):
+            return Decision(tokens=tokens, done=True)
+        max_actions = int((getattr(ctx.task, "payload", {}) or {}).get("max_actions") or MAX_ACTIONS)
+        if self._business_actions(ctx) >= max_actions:
+            if not self._task_has_fact(ctx):
+                forced = self._force_output_note(ctx, "", tokens, None)
+                if forced is not None:
+                    return forced
+            review = await self._review_decision(ctx, tokens)
+            if review is not None:
+                return review
+            return Decision(tokens=tokens, done=True)
         if self._must_finish_after_intent_proposal(ctx):
             if not self._task_has_fact(ctx):
                 forced = self._force_output_note(
@@ -370,9 +470,9 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
             forced = self._force_output_note(ctx, str(content), tokens, None)
             if forced is not None:
                 return forced
-            handoff = await self._handoff_if_needed(ctx, messages, tokens, None)
-            if handoff is not None:
-                return handoff
+            review = await self._review_decision(ctx, tokens)
+            if review is not None:
+                return review
             return Decision(tokens=tokens, done=True)
 
         hypothesis_text = self._prepare_hypothesis(ctx, data)
@@ -402,9 +502,9 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
             forced = self._force_output_note(ctx, answer, tokens, hypothesis_text)
             if forced is not None:
                 return forced
-            handoff = await self._handoff_if_needed(ctx, messages, tokens, data)
-            if handoff is not None:
-                return handoff
+            review = await self._review_decision(ctx, tokens)
+            if review is not None:
+                return review
             return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
         forced = self._force_output_note(ctx, "", tokens, hypothesis_text)
         if forced is not None:

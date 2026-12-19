@@ -56,7 +56,11 @@ class EventMapper:
             if task:
                 task.ended_at = self._abs(getattr(event, "seconds", 0.0))
                 if task.id not in self._failed:
-                    task.status = "done"
+                    if getattr(task, "requires_disposition", False) and not task.disposition:
+                        task.status = "failed"
+                        task.result = "缺少结构化 disposition，执行实例不得标记为已完成"
+                    else:
+                        task.status = "done"
                 task.result = task.result or self._last_answer.get(task.id, "")
                 task.produced = list(dict.fromkeys(
                     self._produced(task.id) + self._produced_by_event.get(task.id, [])))

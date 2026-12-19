@@ -17,6 +17,21 @@
 - **结果**：单元测试通过；当前已启动的 10b 运行仍使用旧代码，结束后会正常回填；下一次运行起 live 图即可实时正确。
 - **提交**：873c9dc
 
+## 2026-12-19 P0：有界 Intent + 结构化 Disposition
+
+- **IntentController**：每个 intent 默认最多 2 个业务行动；达到上限或模型提前 done 时强制进入 review；review 只能调用 report_disposition；成功提交后下一次 decide 直接 done。
+- **report_disposition 工具**：支持 propose/strengthen/weaken/confirm/reject/inconclusive/exhausted；校验事实 id 与 hypothesis 字段；原子写入 hypotheses/intents/dispositions.jsonl；任务记录写入 disposition。
+- **生命周期分离**：Task 增加 requires_disposition/disposition 字段；EventMapper release 时，需要 disposition 但没有的任务标记 failed，而不是 done。
+- **bootstrap**：初始任务改为正式 bootstrap intent（max 2 行动，需要 disposition）；删除了模型失败后自动补“首轮基线”任务的兜底。
+- **修复**：propose_hypothesis 必须传 target；完成该修复后 12y 实跑成功：
+  - t001 A 初始 intent done，disp=propose，产出 f001；
+  - t002 B 匿名 FTP 下载，done，disp=propose；
+  - t003 C robots/禁止路径，done，disp=reject；
+  - t004 A、t005 B、t006 C 并行运行，t007 pending；
+  - 队列自然由 disposition 的 proposed_intents 和 hypothesis 验证驱动，C 被唤醒。
+- 93 项测试通过。
+- **提交**：待提交
+
 ## 2026-12-19 阶段一后续：bootstrap 兜底、图缓存与 exhausted 校验
 
 - 初始 bootstrap 如果模型没有提交 intent，TaskSource 会创建一条通用的“首轮基线信息收集”pending intent（不含具体扫描方向），避免队列直接空掉；

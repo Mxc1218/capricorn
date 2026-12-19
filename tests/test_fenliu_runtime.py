@@ -229,5 +229,57 @@ class GraphIntentMaterializerTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(data["intent"].startswith("t"))
 
 
+class DispositionToolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_report_disposition_commits_graph_and_marks_intent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_world(root, target_kind="root_txt", goal_state={})
+            Board(root / "board.jsonl").add("host", "observed host", source="test")
+            source = CapricornTaskSource(root, roles={"executor"})
+            parent = source.initial_task("192.0.2.10", "root flag")
+            tools, policies = build_capricorn_tools(root)
+            registry = ToolRegistry(tools, policies)
+            obs = await registry.execute("executor", ToolCall(name="report_disposition", arguments={
+                "kind": "propose", "reason": "observed host supports a newer direction",
+                "evidence_fact_ids": ["f001"], "worker": "A", "intent_id": parent.id,
+                "proposed_hypotheses": [{
+                    "claim": "host has a hidden route", "class": "other", "basis": ["f001"],
+                    "consumer": "worker", "expected_channel": "response",
+                    "expected_match": "marker", "test_plan": "one bounded check",
+                    "success_criteria": "observed marker", "kill_criteria": "timeout or no marker",
+                }],
+                "proposed_intents": [{
+                    "title": "one bounded follow-up", "detail": "check the hidden route",
+                    "from_facts": ["f001"],
+                }],
+            }))
+            self.assertEqual(obs.findings[0].key, "disposition")
+            data = json.loads(obs.value)
+            self.assertTrue(data["ok"], data)
+            old = TaskStore(root / "tasks.jsonl").get(parent.id)
+            self.assertEqual(old.disposition, "propose")
+            self.assertTrue(old.requires_disposition)
+            self.assertIn("h001", (root / "hypotheses.jsonl").read_text(encoding="utf-8"))
+            self.assertIn("t002", (root / "tasks.jsonl").read_text(encoding="utf-8"))
+
+
+class ReleaseDispositionTests(unittest.TestCase):
+    def test_release_without_disposition_does_not_resolve(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = TaskStore(root / "tasks.jsonl")
+            t = store.add("intent", "detail")
+            t.requires_disposition = True
+            t.worker = "A"
+            t.status = "running"
+            store.update(t)
+            mapper = EventMapper(root, started_at=100.0)
+            mapper.feed(SimpleNamespace(kind="release", worker="A", task=t.id,
+                                        seconds=1.0, value=False))
+            t2 = store.get(t.id)
+            self.assertEqual(t2.status, "failed")
+            self.assertIn("disposition", t2.result)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -25,6 +25,20 @@ from agentlab.tools import board_registry  # noqa: E402
 ROLES = ("researcher", "executor", "verifier")
 
 
+def _target_of(workdir: Path) -> str:
+    try:
+        data = json.loads((workdir / "run.json").read_text(encoding="utf-8"))
+        if data.get("target"):
+            return str(data["target"])
+    except Exception:
+        pass
+    try:
+        data = json.loads((workdir / "target.json").read_text(encoding="utf-8"))
+        return str(data.get("target") or "")
+    except Exception:
+        return ""
+
+
 def _clean_arguments(parameters: dict, arguments: dict[str, Any]) -> dict[str, Any]:
     props = (parameters or {}).get("properties") or {}
     if not isinstance(arguments, dict):
@@ -118,6 +132,7 @@ def _graph_tools(workdir: Path):
             basis = [x.strip() for x in basis.split(",") if x.strip()]
         out = g().propose_hypothesis(
             "agent", str(arguments.get("claim") or ""),
+            target=_target_of(workdir),
             klass=str(arguments.get("class") or "other"),
             basis=[str(x) for x in basis],
             consumer=str(arguments.get("consumer") or ""),
@@ -212,6 +227,155 @@ def _graph_tools(workdir: Path):
     ]
 
 
+def _disposition_tool(workdir: Path):
+    def compact_kill(value):
+        if isinstance(value, (list, tuple)):
+            return "; ".join(str(x) for x in value if str(x).strip())
+        return str(value or "")
+
+    def report(arguments: dict[str, Any]) -> str:
+        from agentlab.reasoning_graph import ReasoningGraph
+        graph = ReasoningGraph(workdir)
+        worker = str(arguments.get("worker") or "agent")
+        intent_id = str(arguments.get("intent_id") or "")
+        kind = str(arguments.get("kind") or "")
+        reason = str(arguments.get("reason") or "")
+        evidence = [str(x) for x in (arguments.get("evidence_fact_ids") or [])]
+        known = {f.id for f in graph.board.all()}
+        bad = [x for x in evidence if x not in known]
+        if bad:
+            return json.dumps({"ok": False, "error": "unknown evidence facts: " + ",".join(bad)}, ensure_ascii=False)
+        target = str(arguments.get("target_hypothesis_id") or "")
+        if kind in ("strengthen", "weaken", "confirm", "reject", "inconclusive") and not target:
+            return json.dumps({"ok": False, "error": "target_hypothesis_id required for " + kind}, ensure_ascii=False)
+        created_h = []
+        proposed = arguments.get("proposed_hypotheses") or []
+        if kind == "propose" and not proposed:
+            return json.dumps({"ok": False, "error": "propose requires at least one proposed_hypothesis"}, ensure_ascii=False)
+        for item in proposed:
+            if not isinstance(item, dict):
+                continue
+            claim = str(item.get("claim") or item.get("statement") or "").strip()
+            basis = item.get("basis") or item.get("from_facts") or []
+            if isinstance(basis, str):
+                basis = [x.strip() for x in basis.split(",") if x.strip()]
+            if not claim or not basis:
+                return json.dumps({"ok": False, "error": "hypothesis needs claim and basis"}, ensure_ascii=False)
+            out = graph.propose_hypothesis(
+                worker, claim, target=_target_of(workdir), klass=str(item.get("class") or "other"),
+                basis=[str(x) for x in basis],
+                consumer=str(item.get("consumer") or ""),
+                test_plan=str(item.get("test_plan") or ""),
+                expected_channel=str(item.get("expected_channel") or ""),
+                expected_match=str(item.get("expected_match") or ""),
+                window_s=int(item.get("window_s") or 0),
+                confidence=float(item.get("confidence") or 0.5),
+                success_criteria=str(item.get("success_criteria") or ""),
+                kill_criteria=compact_kill(item.get("kill_criteria")),
+            )
+            if not out.get("ok"):
+                return json.dumps({"ok": False, "error": "hypothesis rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)
+            created_h.append(out.get("hypothesis"))
+        if target:
+            h = graph.hypotheses.get(target)
+            if h is None:
+                return json.dumps({"ok": False, "error": "unknown hypothesis: " + target}, ensure_ascii=False)
+            if kind in ("confirm", "reject", "inconclusive"):
+                status = {"confirm": "confirmed", "reject": "rejected", "inconclusive": "inconclusive"}[kind]
+                out = graph.update_hypothesis(worker, target, status, evidence=evidence, note=reason)
+            elif kind in ("strengthen", "weaken", "exhausted"):
+                status = "dropped" if kind == "exhausted" else h.status
+                out = graph.update_hypothesis(worker, target, status, evidence=evidence, note=reason)
+            else:
+                out = {"ok": True}
+            if not out.get("ok"):
+                return json.dumps({"ok": False, "error": "hypothesis update failed: %s" % (out.get("error") or out)}, ensure_ascii=False)
+        created_i = []
+        for item in arguments.get("proposed_intents") or []:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or item.get("objective") or "").strip()
+            detail = str(item.get("detail") or title).strip()
+            if not title:
+                continue
+            out = graph.propose_intent(
+                worker, title, detail,
+                from_facts=item.get("from_facts") or [],
+                hypothesis=str(item.get("hypothesis") or item.get("hypothesis_id") or ""),
+            )
+            if not out.get("ok"):
+                return json.dumps({"ok": False, "error": "intent rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)
+            created_i.append(out.get("intent"))
+        record = {"ts": time.time(), "worker": worker, "intent": intent_id, "kind": kind,
+                  "reason": reason, "evidence_fact_ids": evidence,
+                  "target_hypothesis_id": target, "hypotheses": created_h, "intents": created_i}
+        try:
+            with (workdir / "dispositions.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+        if intent_id:
+            t = graph.store.get(intent_id)
+            if t is not None:
+                t.disposition = kind
+                graph.store.update(t)
+        return json.dumps({"ok": True, **record}, ensure_ascii=False)
+
+    def finding(arguments, value):
+        try:
+            data = json.loads(value) if isinstance(value, str) else {}
+        except Exception:
+            data = {}
+        if not data.get("ok"):
+            return []
+        return [Finding(kind="evidence", key="disposition", value=data)]
+
+    hschema = {
+        "type": "object",
+        "properties": {
+            "claim": {"type": "string"}, "statement": {"type": "string"},
+            "class": {"type": "string"},
+            "basis": {"type": "array", "items": {"type": "string"}},
+            "from_facts": {"type": "array", "items": {"type": "string"}},
+            "consumer": {"type": "string"}, "test_plan": {"type": "string"},
+            "expected_channel": {"type": "string"}, "expected_match": {"type": "string"},
+            "window_s": {"type": "integer"}, "confidence": {"type": "number"},
+            "success_criteria": {"type": "string"}, "kill_criteria": {"type": "string"},
+        },
+    }
+    schema = {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": [
+                "propose", "strengthen", "weaken", "confirm", "reject",
+                "inconclusive", "exhausted"]},
+            "reason": {"type": "string"},
+            "evidence_fact_ids": {"type": "array", "items": {"type": "string"}},
+            "target_hypothesis_id": {"type": "string"},
+            "proposed_hypotheses": {"type": "array", "items": hschema},
+            "proposed_intents": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"}, "objective": {"type": "string"},
+                    "detail": {"type": "string"},
+                    "from_facts": {"type": "array", "items": {"type": "string"}},
+                    "hypothesis": {"type": "string"}, "hypothesis_id": {"type": "string"},
+                },
+            }},
+            "worker": {"type": "string"},
+            "intent_id": {"type": "string"},
+        },
+        "required": ["kind", "reason"],
+    }
+    return CapricornFunctionTool(
+        "report_disposition",
+        "任务 review 阶段提交结构化推理处置：propose/strengthen/weaken/confirm/reject/inconclusive/exhausted。"
+        "必须依据真实事实；propose 至少给出一条完整 hypothesis；可同时提交 proposed_intents。"
+        "这是任务结束的正式入口，不能提交“继续调查”这类空意图。",
+        schema, report, risk="write", workdir=workdir, finding_factory=finding,
+    )
+
+
 def _goal_tool(workdir: Path):
     def declare(arguments: dict[str, Any]) -> str:
         from agentlab.goal import GoalSpec
@@ -300,6 +464,7 @@ def build_capricorn_tools(workdir: Path | str):
         risk = "read" if item.risk == "read" else "write"
         tools.append(CapricornToolAdapter(item, risk, workdir=workdir))
     tools.extend(_graph_tools(workdir))
+    tools.append(_disposition_tool(workdir))
     tools.append(_goal_tool(workdir))
 
     read_names = frozenset(t.name for t in tools if t.risk == "read")

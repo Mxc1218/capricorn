@@ -35,6 +35,8 @@ class Task:
     priority: int = 2            # 1=立刻 2=正常 3=可以等（规划者给，代码限最多 2 条 P1）
     merged_into: str = ""        # 被合并到哪条任务（画 merge 边用）
     merged_from: list[str] = field(default_factory=list)
+    requires_disposition: bool = False
+    disposition: str = ""
 
 
 class TaskStore:
