@@ -151,7 +151,7 @@ async def run(args, llm=None) -> int:
         # Do not invent work just because one worker is idle.  Only a fully
         # idle fleet that stays idle for --idle-continue-seconds can get one
         # fallback task; 0 disables this safety net entirely.
-        keep = float(getattr(args, "idle_continue_seconds", 60.0) or 0.0)
+        keep = float(getattr(args, "idle_continue_seconds", 0.0) or 0.0)
         if keep <= 0:
             return
         last_submit = 0.0
@@ -274,8 +274,8 @@ def main(argv=None) -> int:
     ap.add_argument("--total-steps", type=int, default=1200)
     ap.add_argument("--worker-steps", type=int, default=400)
     ap.add_argument("--max-tokens", type=int, default=100_000)
-    ap.add_argument("--idle-continue-seconds", type=float, default=60.0,
-                    help="所有 worker 持续空闲多少秒后补一条续接任务；0=禁用")
+    ap.add_argument("--idle-continue-seconds", type=float, default=0.0,
+                    help="默认禁用；所有 worker 持续空闲多少秒后才允许补一条兜底续接任务")
     # accepted for old launchers; this runtime is one continuous worker budget.
     ap.add_argument("--session-seconds", type=float, default=600.0)
     args = ap.parse_args(argv)
