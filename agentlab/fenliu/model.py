@@ -571,16 +571,12 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         title = str(payload.get("title") or getattr(task, "id", "task"))
         text = (answer or "").strip()
         if not text:
-            for exchange in reversed(getattr(ctx, "history", []) or []):
-                obs = getattr(exchange, "observation", None)
-                if obs is not None:
-                    value = getattr(obs, "value", "")
-                    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-                    if text:
-                        break
-        if not text:
-            text = "任务结束；本任务没有新增可复核事实。"
-        content = ("%s：%s" % (title, text))[:1800]
+            # Do NOT transcribe the task title or raw tool observation into a
+            # fact.  A fact must be the model's own summary; if the model did
+            # not provide one, leave the graph without a fact (the evidence
+            # log still exists) rather than inventing a polluted fact.
+            return None
+        content = text[:1800]
         return Decision(tokens=tokens, call=ToolCall(name="note", arguments={
             "kind": "note", "content": content, "status": "unverified",
         }), hypothesis=hypothesis_text)
