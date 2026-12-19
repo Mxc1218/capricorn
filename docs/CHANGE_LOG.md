@@ -84,7 +84,7 @@
 - EventMapper 对 business action 累计 `used_actions`；续跑前检查 Intent 总预算。
 - runner 的 granularity.json 增加所有控制旋钮。
 - 31 项测试通过。
-- **提交**：待提交
+- **提交**：ae7f165
 
 
 ## 2026-12-19 P0：粒度快照、Intent 来源与实验报告
