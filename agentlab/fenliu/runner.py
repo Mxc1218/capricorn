@@ -127,7 +127,7 @@ async def run(args, llm=None) -> int:
         inventory = {
             "binaries": {name: shutil.which(name) for name in [
                 "python3", "nmap", "curl", "wget", "unzip", "zip", "fcrackzip",
-                "ssh", "nc", "dirb", "gobuster", "ffuf", "john", "hashcat", "hydra",
+                "ssh", "nc", "dirb", "gobuster", "ffuf", "john", "hashcat", "hydra", "zip2john",
                 "redis-cli", "smbclient", "ftp", "git", "rg"]},
             "wordlist_paths": [],
             "workspace_wordlists": [],
