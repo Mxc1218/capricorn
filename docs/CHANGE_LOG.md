@@ -69,6 +69,23 @@
 - 12 项测试通过。
 - **提交**：7148422
 
+## 2026-12-19 粒度控制器：active 上限、派生深度、每轮新增 Intent 上限、累计预算
+
+- 新增 bridge `granularity.py` 默认配置：
+  - attempt_max_actions=4；
+  - intent_max_attempts=3；
+  - intent_max_total_actions=12；
+  - max_intent_depth=2；
+  - max_active_intents=6；
+  - max_new_intents_per_review=1。
+- `ReasoningGraph.propose_intent` 增加硬关卡：active intent 上限、Intent 深度上限、`allow_new`（每轮 review 最多新增一个 Intent）；被拦提案写入 `intent_backlog.jsonl`。
+- `report_disposition` 的 proposed_intents 使用 parent_intent/allow_new；超出数量/深度的提案进入 backlog。
+- `AttemptStore.ensure_legacy_attempt` 增加 max_attempts；TaskSource continuation 受 attempt 数与累计 action 预算限制。
+- EventMapper 对 business action 累计 `used_actions`；续跑前检查 Intent 总预算。
+- runner 的 granularity.json 增加所有控制旋钮。
+- 31 项测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 P0：粒度快照、Intent 来源与实验报告
 

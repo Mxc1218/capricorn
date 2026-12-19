@@ -426,6 +426,9 @@ def _disposition_tool(workdir: Path):
                         % (item.get("title") or item.get("objective") or "?")},
                         ensure_ascii=False)
         created_i = []
+        deferred_i = []
+        from .granularity import load as _gran
+        _gcfg = _gran(workdir)
         for item in proposed_intents:
             if not isinstance(item, dict):
                 continue
@@ -437,16 +440,32 @@ def _disposition_tool(workdir: Path):
                 detail = detail + "\n方法: " + method
             if not title:
                 continue
+            allow_new = len(created_i) < int(_gcfg.get("max_new_intents_per_review") or 1)
             out = graph.propose_intent(
                 worker, title, detail,
                 from_facts=item.get("from_facts") or [],
                 hypothesis=local_map.get(str(item.get("hypothesis") or item.get("hypothesis_id") or ""), str(item.get("hypothesis") or item.get("hypothesis_id") or "")),
                 objective=objective or title, method=method,
-                source="proposed_intents",
+                source="proposed_intents", parent_intent=intent_id,
+                allow_new=allow_new,
             )
             if not out.get("ok"):
                 return json.dumps({"ok": False, "error": "intent rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)
-            created_i.append(out.get("intent"))
+            if out.get("deferred"):
+                deferred_i.append({"title": title, "objective": objective or title,
+                                   "reason": out.get("reason") or "granularity_limit"})
+                try:
+                    with (workdir / "intent_backlog.jsonl").open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps({"ts": time.time(), "intent_id": intent_id,
+                                             "reason": out.get("reason") or "granularity_limit",
+                                             "title": title, "detail": detail,
+                                             "objective": objective or title,
+                                             "method": method, "from_facts": item.get("from_facts") or [],
+                                             "hypothesis": item.get("hypothesis") or ""}, ensure_ascii=False) + "\n")
+                except OSError:
+                    pass
+            elif out.get("intent"):
+                created_i.append(out.get("intent"))
         blockage = arguments.get("blockage")
         if not isinstance(blockage, dict):
             blockage = None
@@ -458,6 +477,7 @@ def _disposition_tool(workdir: Path):
                 pass
         record = {"ts": time.time(), "worker": worker, "intent": intent_id, "kind": kind,
                   "next_action": next_action, "next_attempt": next_attempt,
+                  "deferred_intents": deferred_i,
                   "reason": reason, "evidence_fact_ids": evidence,
                   "target_hypothesis_id": target, "hypotheses": created_h, "intents": created_i,
                   "blockage": blockage, "resolved_hypotheses": local_map,

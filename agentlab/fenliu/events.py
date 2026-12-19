@@ -101,6 +101,17 @@ class EventMapper:
         if kind == "action":
             value = getattr(event, "value", None)
             if task_id and isinstance(value, dict):
+                call0 = value.get("call")
+                cname = str(call0.get("name") or "") if isinstance(call0, dict) else ""
+                if cname and cname not in {
+                    "graph_read", "graph_propose_hypothesis", "graph_update_hypothesis",
+                    "graph_propose_intent", "graph_declare_goal", "report_disposition",
+                    "note", "recall", "read_fact", "read_evidence",
+                }:
+                    task = self._task(task_id)
+                    if task is not None:
+                        task.used_actions = int(getattr(task, "used_actions", 0) or 0) + 1
+                        self.store.update(task)
                 if value.get("done"):
                     answer = str(value.get("answer") or "")
                     if answer:

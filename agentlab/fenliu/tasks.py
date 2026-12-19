@@ -21,6 +21,7 @@ from agentlab.hypothesis import HypothesisStore  # noqa: E402
 from agentlab.reasoning_graph import ReasoningGraph  # noqa: E402
 from agentlab.tasks import TaskStore  # noqa: E402
 from .intent_model import AttemptStore  # noqa: E402
+from .granularity import load as _gran  # noqa: E402
 
 
 def _parse(value: Any) -> Any:
@@ -62,7 +63,9 @@ class CapricornTaskSource:
             "parent": str(parent or ""), "intent": old.id,
         }
         if self.attempts:
-            out = self.attempt_store.ensure_legacy_attempt(old.id, "initial" if kind == "bootstrap" else kind)
+            out = self.attempt_store.ensure_legacy_attempt(
+                old.id, "initial" if kind == "bootstrap" else kind,
+                max_attempts=int(_gran(self.workdir).get("intent_max_attempts") or 3))
             if out.get("result") == "CREATED":
                 a = out["attempt"]
                 return Task(id=a.id, payload={
@@ -138,8 +141,13 @@ class CapricornTaskSource:
             return None
         spec = value.get("next_attempt") if isinstance(value.get("next_attempt"), dict) else {}
         method = str(spec.get("method") or action)
+        cfg = _gran(self.workdir)
+        old0 = self.store.get(intent_id)
+        if old0 is not None and int(getattr(old0, "used_actions", 0) or 0) >= int(cfg.get("intent_max_total_actions") or 12):
+            return None
         out = self.attempt_store.ensure_legacy_attempt(
-            intent_id, method, max_actions=int(spec.get("max_actions") or 4))
+            intent_id, method, max_actions=int(spec.get("max_actions") or 4),
+            max_attempts=int(cfg.get("intent_max_attempts") or 3))
         if out.get("result") != "CREATED":
             return None
         a = out["attempt"]
@@ -191,7 +199,9 @@ class CapricornTaskSource:
             self.materialized.add(old.id)
             hid = next((h.id for h in hyps if old.id in (h.tasks or [])), "")
             if self.attempts:
-                out = self.attempt_store.ensure_legacy_attempt(old.id, "intent")
+                out = self.attempt_store.ensure_legacy_attempt(
+                    old.id, "intent",
+                    max_attempts=int(_gran(self.workdir).get("intent_max_attempts") or 3))
                 if out.get("result") != "CREATED":
                     continue
                 a = out["attempt"]

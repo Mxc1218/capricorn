@@ -216,7 +216,8 @@ class AttemptStore(_Store):
 
     def ensure_legacy_attempt(self, intent_id: str, method: str,
                               max_actions: int = 4,
-                              source_event_id: str = "") -> dict:
+                              source_event_id: str = "",
+                              max_attempts: int = 3) -> dict:
         """Create an attempt for a legacy (TaskStore) intent.
 
         Used by the runner cut-over before the whole graph is migrated to
@@ -234,6 +235,8 @@ class AttemptStore(_Store):
                     return {"result": "REUSED_ACTIVE", "attempt": a,
                             "attempt_id": a.id, "intent_id": intent_id}
             nos = [a.attempt_no for a in rows.values() if a.intent_id == intent_id]
+            if len(nos) >= int(max_attempts or 3):
+                return {"result": "MAX_ATTEMPTS", "attempt": None, "intent_id": intent_id}
             no = (max(nos) + 1) if nos else 1
             a = Attempt(id="%s:%d" % (intent_id, no), intent_id=intent_id,
                         attempt_no=no, method=str(method or "unspecified"),
