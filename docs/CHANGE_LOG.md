@@ -49,7 +49,7 @@
 - `EventMapper` release：若任务已产出 fact、只缺结构化 disposition，不再标 failed，改为 done 并保留“缺少 disposition”的诊断；真正没有任何事实才 failed。
 - 这样像“kraken.png 检查无隐藏数据”这类负结果，会保留 f005/f006 负事实，而不是 t004 failed。
 - 9 项 runtime 测试通过。
-- **提交**：待提交
+- **提交**：f9deafb
 
 
 ## 2026-12-19 证据路径属性：事实带 evidence_path，原始日志不入图
