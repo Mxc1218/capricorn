@@ -67,7 +67,7 @@
 - EventMapper release 会把 core attempt 状态同步回 AttemptStore。
 - prompt 增加：达到行动上限但目标未完成时用 next_action=continue/retry/change_method，而不是新建 Intent。
 - 12 项测试通过。
-- **提交**：待提交
+- **提交**：7148422
 
 
 ## 2026-12-19 P0：粒度快照、Intent 来源与实验报告
