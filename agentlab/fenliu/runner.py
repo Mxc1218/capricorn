@@ -27,7 +27,7 @@ from .snapshot import CapricornEnvironment  # noqa: E402
 from .events import EventMapper  # noqa: E402
 from .export import export_run_result  # noqa: E402
 from .goals import CapricornGoalEvaluator, build_capricorn_goal  # noqa: E402
-from .model import CapricornModel  # noqa: E402
+from .model import MAX_ACTIONS, CapricornModel  # noqa: E402
 from .tasks import CapricornTaskSource  # noqa: E402
 from .tools import build_capricorn_tools  # noqa: E402
 
@@ -120,9 +120,21 @@ async def run(args, llm=None) -> int:
             {"name": t.name, "risk": getattr(t, "risk", ""),
              "description": getattr(t, "description", "")}
             for t in tools]}, ensure_ascii=False, indent=2), encoding="utf-8")
+        (work / "granularity.json").write_text(json.dumps({
+            "profile": "current_v1",
+            "attempt_max_actions": MAX_ACTIONS,
+            "intent_max_attempts": 3,
+            "intent_max_total_actions": 12,
+            "active_attempts_per_intent": 1,
+            "hypothesis_auto_materialization": "once",
+            "objective_dedupe": "normalized_string_active_only",
+            "method_merge": True,
+            "attempt_model": "legacy_task_plus_attempt_id",
+            "prompt": "objective_method_v1",
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
         (work / "run_metadata.json").write_text(json.dumps({
             "agents": names, "model": getattr(args, "model", ""),
-            "max_actions": 2, "tool_catalog": "tool_catalog.json",
+            "max_actions": MAX_ACTIONS, "tool_catalog": "tool_catalog.json",
         }, ensure_ascii=False, indent=2), encoding="utf-8")
         inventory = {
             "binaries": {name: shutil.which(name) for name in [

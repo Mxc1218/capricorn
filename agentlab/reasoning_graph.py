@@ -312,7 +312,7 @@ class ReasoningGraph:
     # -- 认领 / 收尾 ---------------------------------------------------------
     def propose_intent(self, agent: str, title: str, detail: str = "", from_facts=None,
                        hypothesis: str = "", priority: int = 2,
-                       objective: str = "", method: str = "") -> dict:
+                       objective: str = "", method: str = "", source: str = "") -> dict:
         title = str(title or "").strip()
         if not title:
             return {"ok": False, "error": "title 不能为空"}
@@ -353,7 +353,7 @@ class ReasoningGraph:
                         "title": existing.title, "from_facts": existing.from_facts,
                         "hypothesis": hypothesis}
             t = self.store.add(obj, detail or obj, from_facts, priority=priority,
-                               objective=obj, method=method)
+                               objective=obj, method=method, source=source)
             t.status = "pending"
             t.worker = ""
             t.requires_disposition = True

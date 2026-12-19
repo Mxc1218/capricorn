@@ -57,6 +57,16 @@
 - 现有历史数据不自动改写；新 run 的 t019/t020 这类“对象相同、工具不同”的意图会被合并。
 - 28 项相关测试通过。
 - **提交**：de03c93
+## 2026-12-19 P0：粒度快照、Intent 来源与实验报告
+
+- 新增 `granularity.json`：启动时记录 MAX_ACTIONS、max_attempts、max_total_actions、自动验证/去重策略、prompt 版本等实际配置。
+- `Task` 增加 `source`，记录 Intent 创建来源（task_source、proposed_intents、graph_propose_intent、hypothesis_auto 等）。
+- `run_metadata.json` 的 max_actions 从硬编码 2 改为实际 MAX_ACTIONS。
+- 新增 `agentlab/fenliu/experiment_report.py`：按运行目录生成 `experiment_report.md`，包含配置、目标达成、任务/Attempt/事实/假设计数、来源、任务列表和问题。
+- 13p/13q 报告已生成；旧数据没有来源/粒度快照，报告如实显示 unknown/{}。
+- 18 项测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 修复任务无 disposition 静默结束时 run 停住
 

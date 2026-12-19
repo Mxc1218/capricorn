@@ -183,6 +183,7 @@ def _graph_tools(workdir: Path):
             priority=int(arguments.get("priority") or 2),
             objective=str(arguments.get("objective") or arguments.get("title") or ""),
             method=str(arguments.get("method") or ""),
+            source="graph_propose_intent",
         )
         return json.dumps(out, ensure_ascii=False)
 
@@ -439,6 +440,7 @@ def _disposition_tool(workdir: Path):
                 from_facts=item.get("from_facts") or [],
                 hypothesis=local_map.get(str(item.get("hypothesis") or item.get("hypothesis_id") or ""), str(item.get("hypothesis") or item.get("hypothesis_id") or "")),
                 objective=objective or title, method=method,
+                source="proposed_intents",
             )
             if not out.get("ok"):
                 return json.dumps({"ok": False, "error": "intent rejected: %s" % (out.get("error") or out)}, ensure_ascii=False)

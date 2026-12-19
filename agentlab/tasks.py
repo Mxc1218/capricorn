@@ -39,6 +39,7 @@ class Task:
     merged_from: list[str] = field(default_factory=list)
     requires_disposition: bool = False
     disposition: str = ""
+    source: str = ""         # 创建来源：task_source / proposed_intents / graph_propose_intent
 
 
 class TaskStore:
@@ -54,7 +55,8 @@ class TaskStore:
             fh.write(json.dumps(asdict(task), ensure_ascii=False) + "\n")
 
     def add(self, title: str, detail: str, from_facts: list[str] | None = None,
-            priority: int = 2, objective: str = "", method: str = "") -> Task:
+            priority: int = 2, objective: str = "", method: str = "",
+            source: str = "") -> Task:
         with self._lock:
             existing = self.all()
             nums = [int(t.id[1:]) for t in existing if t.id[1:].isdigit()]
@@ -64,6 +66,7 @@ class TaskStore:
                 detail=detail,
                 from_facts=[f for f in (from_facts or []) if f],
                 objective=str(objective or ""), method=str(method or ""),
+                source=str(source or ""),
                 created=time.time(),
                 priority=min(3, max(1, priority)),
             )

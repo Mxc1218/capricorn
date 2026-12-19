@@ -52,7 +52,7 @@ class CapricornTaskSource:
                  hypothesis: str = "", kind: str = "intent",
                  roles: set[str] | None = None, parent: str = "") -> Task:
         from_facts = [str(x) for x in (from_facts or []) if str(x).strip()]
-        old = self.store.add(title, detail, from_facts)
+        old = self.store.add(title, detail, from_facts, source="task_source")
         self.materialized.add(old.id)
         old.requires_disposition = True
         self.store.update(old)
