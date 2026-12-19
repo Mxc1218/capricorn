@@ -537,6 +537,11 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
         forced = self._force_output_note(ctx, "", tokens, hypothesis_text)
         if forced is not None:
             return forced
+        # Never silently end a task without a structured disposition.  This
+        # path is hit when the model returns JSON without call/done/answer.
+        review = await self._review_decision(ctx, tokens)
+        if review is not None:
+            return review
         return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
 
     def _task_has_fact(self, ctx) -> bool:

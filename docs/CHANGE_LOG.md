@@ -58,6 +58,14 @@
 - 28 项相关测试通过。
 - **提交**：de03c93
 
+## 2026-12-19 修复任务无 disposition 静默结束时 run 停住
+
+- 13n/13o 的图只有 t001/t002：模型返回不含 call/done/answer 的 JSON 时，`_decide` 的最后分支直接 done，没有调用 `_review_decision`；EventMapper 因已有 fact 将任务标 done，队列空，run 停住。
+- 修复：最后分支先 `_force_output_note`，再强制 `_review_decision`，不再静默 done。
+- 13n/13o 已停；修复后重开 13p（单）和 13q（多）。
+- 9 项 runtime 测试通过。
+- **提交**：待提交
+
 
 ## 2026-12-19 证据事实优先挂在 hypothesis 下
 
