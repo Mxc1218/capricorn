@@ -93,6 +93,8 @@ async def run(args, llm=None) -> int:
         "任务：%s\n目标：%s\n" % (args.goal, args.target), encoding="utf-8")
     (work / "hint.txt").write_text("", encoding="utf-8")
     (work / "tasks.jsonl").touch(exist_ok=True)
+    # The viewer can resolve fact producers while the run is still live.
+    (work / "core_events.jsonl").write_text("", encoding="utf-8")
 
     # Explicitly no pre-collection. Agents start with an empty board and must
     # discover and record everything through their own tools.
@@ -136,6 +138,12 @@ async def run(args, llm=None) -> int:
 
     async def observe():
         async for event in runtime.stream_events():
+            data = event.model_dump(mode="json")
+            try:
+                with (work / "core_events.jsonl").open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(data, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
             mapper.feed(event)
             if event.kind == "stop":
                 return
