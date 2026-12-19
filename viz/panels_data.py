@@ -117,7 +117,11 @@ def _core_event_links(work):
     task_hyp = {}
     for event in _read_jsonl(Path(work) / "core_events.jsonl"):
         kind = event.get("kind")
-        task = str(event.get("task") or "")
+        raw_task = str(event.get("task") or "")
+        # P2 core tasks are attempts (t002:1); the tree is still keyed by the
+        # legacy intent id (t002).  Normalize here so fact producers and
+        # hypothesis links do not become orphans.
+        task = raw_task.split(":", 1)[0]
         key = str(event.get("key") or "")
         if kind in ("fact", "evidence") and task and key:
             fact_producer[key] = task

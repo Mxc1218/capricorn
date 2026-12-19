@@ -42,7 +42,15 @@
 - `note` 仍是事实入口：模型用自己的话总结成功/失败和观察；`confirm/strengthen/reject` 仍需引用本轮任务产出的 fact。
 - 这样因果链是：工具原始证据（eNNN）→ 模型总结 fact（fNNN）→ hypothesis/task 边；原始输出不污染事实图。
 - 9 项 runtime 测试通过。
-- **提交**：eacddc2
+- **提交**：eacddc2## 2026-12-19 修复 Attempt ID 导致事实在树上变成孤儿
+
+- P2 后 core event 的 task 是 `t002:1`，但旧树任务键是 `t002`；`tree_data._core_event_links` 未归一化，导致 fact.produced_by 回退为 `t002:1`，前端找不到任务，事实掉到根节点，树看起来只有很浅几列。
+- 修复：tree_data 读取 core event 的 task 时统一 `split(":",1)[0]` 归一化到 legacy intent ID。
+- 验证 13i/13j 的 fact producer 全部能挂回任务；孤儿 fact 为 0。
+- 这解释并修复“只有 5 列”的一个直接原因；真正多父关系仍使用主父+交叉边显示。
+- **提交**：待提交
+
+
 ## 2026-12-19 负结果任务不再直接 failed
 
 - 修复直接调用 `report_disposition` 不带可选的 intent_id，导致 disposition 写不回旧 Task，release 判为 failed；现在从最近 runtime event 推导当前 intent。
