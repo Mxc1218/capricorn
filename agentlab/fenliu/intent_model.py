@@ -103,6 +103,17 @@ class AttemptStore:
                     n += 1
         return n
 
+    def start_attempt(self, attempt_id: str) -> Attempt | None:
+        with self._lock:
+            a = self._load().get(attempt_id)
+            if a is None:
+                return None
+            if a.status == "queued":
+                a.status = "running"
+                a.started = time.time()
+                self._write(a)
+            return a
+
     def close_attempt(self, attempt_id: str, status: str, result: str = "",
                       produced_facts=None) -> Attempt | None:
         with self._lock:

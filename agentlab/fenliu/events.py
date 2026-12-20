@@ -44,6 +44,8 @@ class EventMapper:
         if kind == "claim":
             if not task_id:
                 return
+            if ":" in raw_task_id:
+                self._attempts.start_attempt(raw_task_id)
             task = self._task(task_id)
             self._current[str(worker)] = task_id
             if task:
