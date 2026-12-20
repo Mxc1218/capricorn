@@ -298,6 +298,15 @@ def _disposition_tool(workdir: Path):
                     return json.dumps({"ok": False, "error": "evidence_fact_ids must include a fact produced by this task: " + ",".join(produced)}, ensure_ascii=False)
                 if not produced:
                     return json.dumps({"ok": False, "error": "this task has not produced a result fact; record the outcome with note before " + kind}, ensure_ascii=False)
+        # A task that executed business actions must leave a result fact
+        # (positive or negative) before any disposition.  Declarations alone
+        # are only valid for planning tasks with no business action.
+        if intent_id:
+            task = graph.store.get(intent_id)
+            if task is not None and int(getattr(task, "used_actions", 0) or 0) > 0:
+                produced = [str(x) for x in (getattr(task, "produced", None) or [])]
+                if not produced:
+                    return json.dumps({"ok": False, "error": "this task executed business actions but produced no fact; write a result fact with note (negative/no-change is allowed) before report_disposition"}, ensure_ascii=False)
         target = str(arguments.get("target_hypothesis_id") or "")
         if not target and intent_id:
             for h in graph.hypotheses.all():

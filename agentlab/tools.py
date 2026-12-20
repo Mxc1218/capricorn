@@ -275,7 +275,8 @@ def board_registry(workdir: Path, board, task_id: str = "") -> Registry:
         # Guard: a note is the model's natural-language result summary, not a
         # serialized tool call.  Reject accidental {"call": ...} payloads.
         import re as _re
-        if _re.match(r'^\s*\{\s*"(call|tool|tool_call)"\s*:', text) or \
+        if "DSML" in text or (text.startswith("<") and "invoke" in text) or \
+                _re.match(r'^\s*\{\s*"(call|tool|tool_call)"\s*:', text) or \
                 ('"arguments"' in text and '"name"' in text and \
                  _re.search(r'"name"\s*:\s*"(run_shell|read_file|write_file|note|report_disposition)"', text)):
             return "ERROR: note content 必须是自然语言总结，不能放工具调用 JSON；请重新调用 note。"
