@@ -149,6 +149,8 @@ def tree_data(work, project_id):
     result = _read_json(work / "result.json", {}) or {}
     goal_state = (_read_json(work / "goal.json", {}) or _read_json(work / "goal_declared.json", {}) or {})
     tasks = _fold_tasks(_read_jsonl(work / "tasks.jsonl"))
+    attempts = _fold_tasks(_read_jsonl(work / "attempts.jsonl"))
+    attempts = _fold_tasks(_read_jsonl(work / "attempts.jsonl"))
     hyps = _fold_tasks(_read_jsonl(work / "hypotheses.jsonl"))
     event_fact_producer, event_task_produced, event_task_hyp = _core_event_links(work)
     facts = []
@@ -233,6 +235,12 @@ def tree_data(work, project_id):
         "facts": facts,
         "hypotheses": hyp_rows,
         "tasks": task_rows,
+        "attempts": [{"id": a.get("id"), "intent_id": a.get("intent_id"),
+                      "attempt_no": a.get("attempt_no"), "method": a.get("method"),
+                      "status": a.get("status"), "result": a.get("result") or "",
+                      "max_actions": a.get("max_actions"), "created": a.get("created") or 0,
+                      "started": a.get("started") or 0, "ended": a.get("ended") or 0}
+                     for a in attempts.values()],
     }
 
 

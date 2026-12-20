@@ -407,8 +407,9 @@ function badge(n){ if(n.t==='goal')return pill(n.status,n.status==='已达成'?'
 function card(n){
  const count=children(n).length,shut=folded.has(n.id);
  const add=n.sources.length-1;
+ const ac=n.t==='task'?(((LIVE.api&&LIVE.api.attempts)||[]).filter(function(aa){return String(aa.intent_id||'').toLowerCase()===String(n.id||'').toLowerCase();}).length):0;
  return `<div class="node ${n.t}${n.milestone?' milestone':''}${(n.t==='goal'&&GOAL.achieved)?' goaldone':''}${GOAL.path.has(n.id)?' goalpath':''}${GOAL.potential.has(n.id)?' potential':''} ${chosen===n.id?'active':''}" data-id="${n.id}" style="left:${n.x}px;top:${n.y}px">
- <button class="card"><span class="row">${typeTag(n.t)}<code>${n.id}</code><span class="fill"></span>${badge(n)}</span>
+ <button class="card"><span class="row">${typeTag(n.t)}<code>${n.id}</code><span class="fill"></span>${ac?`<small>${ac} Attempt</small>`:''}${badge(n)}</span>
  <strong>${n.text}</strong><span class="row">${n.t==='guess'?('<small>提出 '+(n.propBy||'未记录')+' · 接手 '+(n.takeBy||'未接手')+'</small>'):person(n.a)}<span class="fill"></span><small class="num">${n.time.slice(0,5)}</small></span></button>
  ${add>0&&mode!=='focus'?`<button class="extra" title="锁定 ${n.sources.map(p=>p.id).join('、')} 的关联" aria-pressed="false">+${add} 依据</button>`:''}
  ${count&&mode==='tree'?`<button class="branch" aria-expanded="${!shut}" title="${shut?'展开':'收起'} ${count} 个子节点">${count} ${icon(shut?'right':'left',13)}</button>`:''}</div>`
@@ -922,11 +923,13 @@ function detailBody(uid){
     const from=(t.from_facts||[]).map(function(x){return factBtn(x,T);}).join(' ')||'—';
     const prod=(t.produced||[]).map(function(x){return factBtn(x,T);}).join(' ')||'—';
     const linked=(T.hypotheses||[]).filter(function(hh){return (hh.tasks||[]).some(function(x){return upId(x)===uid;});}).map(function(hh){return hypBtn(hh.id,T);}).join(' ')||'—';
+    const ats=(T.attempts||[]).filter(function(aa){return String(aa.intent_id||'').toLowerCase()===String(t.id||'').toLowerCase();});
+    const atsHtml=ats.length?ats.map(function(aa){return '<div><code>'+escS(aa.id||'')+'</code> '+escS(aa.status||'')+' · '+escS(aa.method||'')+' <small>'+escS((aa.result||'').slice(0,260))+'</small></div>';}).join(''):'—';
     const over=!!(GOAL.taskOverrides&&GOAL.taskOverrides[uid]);
     const st=over?'完成':taskStatusCN(t.status), col=over?'green':st==='完成'?'green':st==='进行中'?'blue':st==='失败'?'red':'orange';
     const autoClose=(t.status==='failed' && String(t.result||'').trim()==='已拿到 flag，收工');
     const resultHtml=autoClose?escS(t.result||'')+'<span class="hint">（运行拿到 flag 后自动写入的收尾结果，原 result 已被覆盖；原始任务说明和产出事实仍在下面）</span>':escS(t.result||'—');
-    return '<div class="row">'+typeTag('task')+'<code>'+escS(uid)+'</code>'+pill(st,col)+'</div><h2>'+escS(t.title||'')+'</h2><div class="row">'+person(pidx)+'<small>'+escS(t.worker||'—')+'</small></div><dl class="detail">'+field('状态',escS(st)+(over?'（已达成目标/已拿到 flag）':'')+(over&&t.status==='failed'?'<span class="hint"> 原始记录为 failed：运行在拿到 flag 后统一收尾</span>':''))+field('执行 Agent',escS(t.worker||'—'))+field('意图说明',escS(t.detail||'—'))+'<dt>依据事实（点击看事实）</dt><dd>'+from+'</dd><dt>产出事实（点击看事实）</dt><dd>'+prod+'</dd><dt>关联猜想（点击跳转）</dt><dd>'+linked+'</dd>'+field('结果',resultHtml)+field('时间',escS(fmtFull(t.created||t.updated)))+'</dl>';
+    return '<div class="row">'+typeTag('task')+'<code>'+escS(uid)+'</code>'+pill(st,col)+'</div><h2>'+escS(t.title||'')+'</h2><div class="row">'+person(pidx)+'<small>'+escS(t.worker||'—')+'</small></div><dl class="detail">'+field('状态',escS(st)+(over?'（已达成目标/已拿到 flag）':'')+(over&&t.status==='failed'?'<span class="hint"> 原始记录为 failed：运行在拿到 flag 后统一收尾</span>':''))+field('执行 Agent',escS(t.worker||'—'))+field('意图说明',escS(t.detail||'—'))+'<dt>依据事实（点击看事实）</dt><dd>'+from+'</dd><dt>产出事实（点击看事实）</dt><dd>'+prod+'</dd><dt>关联猜想（点击跳转）</dt><dd>'+linked+'</dd>'+field('Attempts',atsHtml)+field('结果',resultHtml)+field('时间',escS(fmtFull(t.created||t.updated)))+'</dl>';
   }
   const f=raw.data, t=f.produced_by?(tm[String(f.produced_by).toLowerCase()]||tm[f.produced_by]):null;
   const refs=(f.refs||[]).map(function(x){return factBtn(x,T);}).join(' ')||'—';
