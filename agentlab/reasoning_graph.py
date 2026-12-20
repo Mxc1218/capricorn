@@ -337,6 +337,10 @@ class ReasoningGraph:
             import re as _re
             norm = lambda s: _re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(s or "").lower())
             obj = str(objective or title or "").strip()
+            if obj.startswith(("共享事实", "新增事实", "记录事实", "补记", "补充事实")):
+                return {"ok": False, "error": "Intent 不是用来补记事实的；请直接用 note 写事实；Intent objective 必须是下一步动作/可验收结果"}
+            if method == "" and source == "proposed_intents":
+                return {"ok": False, "error": "Intent 需要 method/下一步具体动作；不要只写一个事实记录目标"}
             for existing in self.store.all():
                 if existing.status not in ("pending", "running"):
                     continue

@@ -163,7 +163,7 @@ class CapricornTaskSource:
             hid = next((h.id for h in hyps if old.id in (h.tasks or [])), "")
             if self.attempts:
                 out = self.attempt_store.ensure_legacy_attempt(
-                    old.id, "intent",
+                    old.id, getattr(old, "method", "") or "intent",
                     max_attempts=int(_gran(self.workdir).get("intent_max_attempts") or 3))
                 if out.get("result") != "CREATED":
                     continue

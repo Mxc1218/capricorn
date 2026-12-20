@@ -434,6 +434,8 @@ def _disposition_tool(workdir: Path):
                 detail = detail + "\n方法: " + method
             if not title:
                 continue
+            if not method:
+                return json.dumps({"ok": False, "error": "proposed_intent 需要 method/下一步具体动作: " + title}, ensure_ascii=False)
             out = graph.propose_intent(
                 worker, title, detail,
                 from_facts=item.get("from_facts") or [],

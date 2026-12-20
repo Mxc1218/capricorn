@@ -195,6 +195,8 @@ def tree_data(work, project_id):
     task_rows = []
     for t in sorted(tasks.values(), key=lambda x: (x.get("created") or 0)):
         task_rows.append({"id": t.get("id"), "title": str(t.get("title") or ""),
+                          "objective": str(t.get("objective") or ""),
+                          "method": str(t.get("method") or ""),
                           "detail": str(t.get("detail") or ""),
                           "status": t.get("status") or "", "worker": t.get("worker") or "",
                           "result": str(t.get("result") or ""),

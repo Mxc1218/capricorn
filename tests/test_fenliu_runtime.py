@@ -246,7 +246,7 @@ class DispositionToolTests(unittest.IsolatedAsyncioTestCase):
                     "success_criteria": "observed marker", "kill_criteria": "timeout or no marker",
                 }],
                 "proposed_intents": [{
-                    "title": "one bounded follow-up", "detail": "check the hidden route",
+                    "title": "one bounded follow-up", "method": "curl the hidden route", "detail": "check the hidden route",
                     "from_facts": ["f001"], "hypothesis": "h001",
                 }],
                 "blockage": {"blocked_by": "resource", "reason": "wordlist absent",
@@ -292,7 +292,7 @@ class DispositionToolTests(unittest.IsolatedAsyncioTestCase):
                     "kill_criteria": "timeout",
                 }],
                 "proposed_intents": [{
-                    "title": "follow-up", "detail": "check", "from_facts": ["f001"],
+                    "title": "follow-up", "method": "check", "detail": "check", "from_facts": ["f001"],
                     "hypothesis": "new-1",
                 }],
             }))
