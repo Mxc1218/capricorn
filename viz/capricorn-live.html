@@ -1023,7 +1023,7 @@ function buildLive(api, facts, hyps, tasks){
   built.push([rootId, '', escS(clipTxt('源头 · 项目起点',44)), 0, escS(api.target||''), '', '', '', '', 'root', run.started_at||0, '', '']);
   times.push(fmtHM(run.started_at));
   RAW.set(rootId, {type:'root', data:{goal:api.goal||'', target:api.target||''}});
-  function pushFact(f, par){ built.push([upId(f.id), par, escS(clipTxt(f.content,44)), authorOfFact(f,tm), escS(f.kind||f.evidence_status||''), String(f.content||''), '','','', 'fact', f.ts||0, '', '']); times.push(fmtHM(f.ts)); }
+  function pushFact(f, par){ built.push([upId(f.id), par, escS(clipTxt(f.summary||f.content,44)), authorOfFact(f,tm), escS(f.kind||f.evidence_status||''), String(f.content||''), '','','', 'fact', f.ts||0, '', '']); times.push(fmtHM(f.ts)); }
   function pushTask(t, parentUid, withFacts){
     const tid=upId(t.id), a=authorIdx(t.worker)>=0?authorIdx(t.worker):0, ts=t.created||t.updated||0;
     built.push([tid, parentUid, escS(clipTxt(t.title,42)), a, escS(taskStatusCN(t.status)), String(t.title||''), '','', String(t.result||''), 'task', ts, '', '']);
@@ -1032,7 +1032,7 @@ function buildLive(api, facts, hyps, tasks){
   }
   function pushHyp(hh, parentUid){
     const uid=upId(hh.id), kill=Array.isArray(hh.kill_criteria)?hh.kill_criteria.join('；'):(hh.kill_criteria||'');
-    built.push([uid, parentUid, escS(clipTxt(hh.claim,50)), authorOfHyp(hh,tm), escS(STATUS_CN[hh.status]||hh.status||'待验证'), String(hh.claim||''), String(hh.success_criteria||''), String(kill), String(hh.result||''), 'hyp', (hh.updated||hh.created||0), escS(hh.proposed_by||''), escS(takerOfHyp(hh,tm))]);
+    built.push([uid, parentUid, escS(clipTxt(hh.summary||hh.claim,50)), authorOfHyp(hh,tm), escS(STATUS_CN[hh.status]||hh.status||'待验证'), String(hh.claim||''), String(hh.success_criteria||''), String(kill), String(hh.result||''), 'hyp', (hh.updated||hh.created||0), escS(hh.proposed_by||''), escS(takerOfHyp(hh,tm))]);
     times.push(fmtHM(hh.updated||hh.created));
     if(!LIVE.showFacts)(hh.tasks||[]).forEach(function(tid){ const k=String(tid).toLowerCase(); const t=tm[k]; if(t && taskOwner[k]===uid) pushTask(t, uid, true); });
   }

@@ -345,9 +345,6 @@ class ReasoningGraph:
                 if method and method not in (existing.method or ""):
                     existing.method = (existing.method + ("; " if existing.method else "") + method)
                     self.store.update(existing)
-                if h is not None and existing.id not in (h.tasks or []):
-                    h.tasks = list(h.tasks or []) + [existing.id]
-                    self.hypotheses.update(h)
                 return {"ok": True, "intent": existing.id, "reused": True,
                         "objective": obj, "method": existing.method or method,
                         "title": existing.title, "from_facts": existing.from_facts,
@@ -358,9 +355,6 @@ class ReasoningGraph:
             t.worker = ""
             t.requires_disposition = True
             self.store.update(t)
-            if h is not None:
-                h.tasks = list(h.tasks) + [t.id]
-                self.hypotheses.update(h)
             return {"ok": True, "intent": t.id, "title": title,
                     "from_facts": t.from_facts,
                     "hypothesis": h.id if h is not None else ""}

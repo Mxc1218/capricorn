@@ -200,7 +200,7 @@ def _graph_tools(workdir: Path):
     hschema = {
         "type": "object",
         "properties": {
-            "claim": {"type": "string"}, "class": {"type": "string"},
+            "claim": {"type": "string"}, "summary": {"type": "string"}, "class": {"type": "string"},
             "basis": {"type": "array", "items": {"type": "string"}},
             "consumer": {"type": "string"}, "test_plan": {"type": "string"},
             "expected_channel": {"type": "string"}, "expected_match": {"type": "string"},
@@ -413,18 +413,6 @@ def _disposition_tool(workdir: Path):
             if not out.get("ok"):
                 return json.dumps({"ok": False, "error": "hypothesis update failed: %s" % (out.get("error") or out)}, ensure_ascii=False)
         proposed_intents = arguments.get("proposed_intents") or []
-        if proposed and proposed_intents:
-            for item in proposed_intents:
-                if not isinstance(item, dict):
-                    continue
-                raw_hid = str(item.get("hypothesis") or item.get("hypothesis_id") or "")
-                mapped = local_map.get(raw_hid, raw_hid)
-                if item.get("unbound") or not raw_hid or (mapped and not graph.hypotheses.get(mapped) and raw_hid not in local_map):
-                    return json.dumps({"ok": False, "error":
-                        "本次同时提交了 proposed_hypotheses，proposed_intent %r 不能 unbound；"
-                        "必须填对应 hypothesis id。独立探索请另拆一次不提交新猜想的 disposition。"
-                        % (item.get("title") or item.get("objective") or "?")},
-                        ensure_ascii=False)
         created_i = []
         for item in proposed_intents:
             if not isinstance(item, dict):
@@ -495,7 +483,7 @@ def _disposition_tool(workdir: Path):
     hschema = {
         "type": "object",
         "properties": {
-            "claim": {"type": "string"}, "statement": {"type": "string"},
+            "claim": {"type": "string"}, "summary": {"type": "string"}, "statement": {"type": "string"},
             "local_id": {"type": "string"},
             "duplicate_of": {"type": "string"},
             "related_hypothesis_ids": {"type": "array", "items": {"type": "string"}},

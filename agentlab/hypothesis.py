@@ -66,6 +66,7 @@ class Hypothesis:
     tasks: list[str] = field(default_factory=list)
     result: str = ""
     merged_into: str = ""
+    summary: str = ""
     created: float = 0.0
     updated: float = 0.0
 

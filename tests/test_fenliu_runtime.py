@@ -60,9 +60,7 @@ class TaskSourceTests(unittest.IsolatedAsyncioTestCase):
 
             cont = await source.discover(parent, [Finding(kind="fact", key="f001", value={
                 "kind": "host", "content": "target host"})])
-            self.assertEqual([t.payload["hypothesis"] for t in cont], ["h001"])
-            self.assertEqual(cont[0].payload["kind"], "intent")
-            self.assertEqual(cont[0].payload["from_facts"], ["f001"])
+            self.assertEqual(cont, [])
 
             htask = await source.discover(parent, [Finding(
                 kind="hypothesis", key=parent.id,

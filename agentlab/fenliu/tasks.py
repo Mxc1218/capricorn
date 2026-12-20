@@ -109,24 +109,10 @@ class CapricornTaskSource:
             kind = str(getattr(finding, "kind", ""))
             key = str(getattr(finding, "key", "") or "")
             value = _parse(getattr(finding, "value", None))
-            if kind == "hypothesis":
-                self._hypothesis_intent(value)
             if kind == "evidence" and key == "disposition" and isinstance(value, dict):
                 task = self._continuation_task(value)
                 if task is not None:
                     made.append(task)
-        # Any tool may have proposed a pending intent.  Also make sure an
-        # open hypothesis that has no active verification intent is not lost
-        # just because the model omitted proposed_intents in its disposition.
-        for h in HypothesisStore(self.workdir / "hypotheses.jsonl").all():
-            if h.status not in ("proposed", "running", "inconclusive"):
-                continue
-            # One automatic verification intent per hypothesis.  After an
-            # attempt has run, retries are explicit and must stay inside the
-            # same objective instead of the materializer spawning a new
-            # crack intent for every inconclusive result.
-            if not (h.tasks or []):
-                self._hypothesis_intent({"hypothesis_id": h.id})
         made.extend(self._materialize_pending())
         return made
 
@@ -164,29 +150,6 @@ class CapricornTaskSource:
                      "next_action": action},
             roles=frozenset(self.roles),
         )
-
-    def _hypothesis_intent(self, value: Any) -> None:
-        data = value if isinstance(value, dict) else {}
-        hid = str(data.get("hypothesis_id") or data.get("id") or "")
-        if not hid or hid in self.scheduled_hypotheses:
-            return
-        h = HypothesisStore(self.workdir / "hypotheses.jsonl").get(hid)
-        if h is None or h.status not in ("proposed", "running", "inconclusive"):
-            return
-        if any(self.store.get(tid) and not self.store.get(tid).ended_at
-               and self.store.get(tid).status in ("pending", "running") for tid in (h.tasks or [])):
-            self.scheduled_hypotheses.add(hid)
-            return
-        self.scheduled_hypotheses.add(hid)
-        plan = str((h.action or {}).get("plan") or "")
-        detail = "%s\n成功：%s\n停止：%s" % (
-            plan, h.success_criteria, "; ".join(h.kill_criteria or []))
-        res = ReasoningGraph(self.workdir).propose_intent(
-            "agent", "验证 %s：%s" % (h.id, h.claim[:80]), detail,
-            from_facts=h.basis, hypothesis=hid, priority=2,
-        )
-        if not res.get("ok"):
-            log_bridge_error(self.workdir, "task_source:hypothesis_intent", RuntimeError(str(res)))
 
     def _materialize_pending(self) -> list[Task]:
         made: list[Task] = []
