@@ -82,6 +82,14 @@ root 目标绝不能用 user flag 声明；没有 flag 时不要调用。
 
 
 
+
+
+def _clean_nulls(value):
+    if isinstance(value, dict):
+        return {k: _clean_nulls(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_clean_nulls(v) for v in value]
+    return value
 def _extract_json(text: str) -> Any:
     text = (text or "").strip()
     if not text:
@@ -417,7 +425,7 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
                 if call and str(call.get("name") or "") == "report_disposition":
                     disp = call.get("arguments") if isinstance(call.get("arguments"), dict) else {}
                 else:
-                    disp = data.get("disposition") if isinstance(data.get("disposition"), dict) else data
+                    disp = _clean_nulls(data.get("disposition") if isinstance(data.get("disposition"), dict) else data)
                 kind = str(disp.get("kind") or "")
                 reason = str(disp.get("reason") or "").strip()
                 err = ""
@@ -484,6 +492,7 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
                 args = {}
             if not isinstance(args, dict):
                 args = {}
+            args = _clean_nulls(args)
             name = str(fn.get("name") or "")
             clean, err = _normalize_call(ctx.tools, name, args)
             if err:
