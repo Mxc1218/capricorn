@@ -136,7 +136,7 @@ class CapricornTaskSource:
         action = str(value.get("next_action") or "").strip().lower()
         if action not in ("continue", "retry", "change_method"):
             return None
-        intent_id = str(value.get("intent_id") or "").strip()
+        intent_id = str(value.get("intent_id") or value.get("intent") or "").strip()
         if not intent_id:
             return None
         spec = value.get("next_attempt") if isinstance(value.get("next_attempt"), dict) else {}
