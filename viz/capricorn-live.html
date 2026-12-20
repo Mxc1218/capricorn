@@ -1060,28 +1060,16 @@ function buildLive(api, facts, hyps, tasks){
     tasks.forEach(function(t){
       const uid=upId(t.id), k=String(t.id).toLowerCase(), hp=taskOwner[k];
       const ffs=(t.from_facts||[]).map(upId).filter(function(id){ return idSet[id] && fmap[id]; });
-      if(hp && idSet[hp]){
-        // If the task consumes a fact newer than its hypothesis, that fact is
-        // the direct causal predecessor: h -> earlier task -> fact -> this task.
-        let newest=null, newestTs=-1;
-        ffs.forEach(function(id){ const ts=Number((fmap[id]||{}).ts)||0; if(ts>=newestTs){ newestTs=ts; newest=id; } });
-        const hh=hmap[hp]||{}; const hTime=Number(hh.created||hh.updated)||0;
-        if(newest && newestTs>hTime){ parentMap[uid]=newest; return; }
-        parentMap[uid]=hp; return;
-      }
+      // C: intent belongs to its hypothesis if linked; otherwise follow facts.
+      if(hp && idSet[hp]){ parentMap[uid]=hp; return; }
       if(ffs.length) parentMap[uid]=ffs[ffs.length-1];
     });
+    // C: facts always belong to the task that produced them.  Evidence links
+    // to hypotheses are cross-edges, not parent changes; the hypothesis status
+    // is updated in place instead of moving the hypothesis under the fact.
     facts.forEach(function(f){
-      const uid=upId(f.id), ft=Number(f.ts)||0;
-      let hp='', hTs=-1;
-      hyps.forEach(function(hh){
-        if((hh.evidence||[]).map(upId).indexOf(uid)<0) return;
-        const tt=Number(hh.created||hh.updated)||0;
-        if(ft>tt && tt>=hTs){ hTs=tt; hp=upId(hh.id); }
-      });
-      if(hp){ parentMap[uid]=hp; return; }
       const k=String(f.produced_by||'').toLowerCase();
-      if(k && tm[k]) parentMap[uid]=upId(tm[k].id);
+      if(k && tm[k]) parentMap[upId(f.id)]=upId(tm[k].id);
     });
     // A hypothesis can have several basis facts.  The tree needs one parent;
     // use the newest/last basis as the primary support (the others stay as
