@@ -271,6 +271,14 @@ def board_registry(workdir: Path, board, task_id: str = "") -> Registry:
           但默认是 unverified —— 不给默认值，agent 就会把猜测当结论标成 accepted。
         """
         ref_list = [x.strip() for x in str(refs or "").split(",") if x.strip()]
+        text = str(content or "").strip()
+        # Guard: a note is the model's natural-language result summary, not a
+        # serialized tool call.  Reject accidental {"call": ...} payloads.
+        import re as _re
+        if _re.match(r'^\s*\{\s*"(call|tool|tool_call)"\s*:', text) or \
+                ('"arguments"' in text and '"name"' in text and \
+                 _re.search(r'"name"\s*:\s*"(run_shell|read_file|write_file|note|report_disposition)"', text)):
+            return "ERROR: note content 必须是自然语言总结，不能放工具调用 JSON；请重新调用 note。"
         # task_id 可以是字符串，也可以是回调：独立 agent 自己认领/切换意图时，
         # 每条事实要挂到它当时正在做的那条意图上（否则推理树连不出 produce 边）。
         by = task_id() if callable(task_id) else task_id
