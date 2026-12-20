@@ -286,7 +286,9 @@ def board_registry(workdir: Path, board, task_id: str = "") -> Registry:
         # 每条事实要挂到它当时正在做的那条意图上（否则推理树连不出 produce 边）。
         by = task_id() if callable(task_id) else task_id
         fact = board.add(kind, content, source="agent", refs=ref_list, produced_by=by,
-                         evidence_status=status or "unverified")
+                         evidence_path=str(evidence_path or ""),
+                         evidence_status=status or "unverified",
+                         overview=str(summary or ""))
         return "已记入黑板 %s [%s] %s" % (fact.id, fact.kind, fact.summary)
 
     def recall(query: str, limit: int = 8) -> str:

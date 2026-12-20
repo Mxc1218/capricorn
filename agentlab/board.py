@@ -46,11 +46,13 @@ class Fact:
     #   produced_by 这条事实是【哪条任务】产出的（任务 → 事实的产出关系）
     refs: list[str] = field(default_factory=list)
     produced_by: str = ""
+    evidence_path: str = ""
     evidence_status: str = "unverified"   # unverified/candidate/accepted/rejected/negated
+    overview: str = ""                    # 图上短概览
 
     @property
     def summary(self) -> str:
-        one = " ".join((self.content or "").split())
+        one = " ".join((self.overview or self.content or "").split())
         return one if len(one) <= SUMMARY_WIDTH else one[:SUMMARY_WIDTH] + "…"
 
 
@@ -66,7 +68,8 @@ class Board:
     # -- 写 -----------------------------------------------------------------
     def add(self, kind: str, content: str, source: str = "", tags: list[str] | None = None,
             refs: list[str] | None = None, produced_by: str = "",
-            evidence_status: str = "unverified") -> Fact:
+            evidence_path: str = "", evidence_status: str = "unverified",
+            overview: str = "") -> Fact:
         if kind not in KINDS:
             raise ValueError("未知类型 %r（可用: %s）" % (kind, ", ".join(KINDS)))
         if evidence_status not in STATUSES:
@@ -81,7 +84,9 @@ class Board:
                 tags=tags or [],
                 refs=[r for r in (refs or []) if r],
                 produced_by=produced_by,
+                evidence_path=str(evidence_path or ""),
                 evidence_status=evidence_status,
+                overview=str(overview or ""),
             )
             with self.path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(asdict(fact), ensure_ascii=False) + "\n")
