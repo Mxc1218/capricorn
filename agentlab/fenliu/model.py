@@ -425,8 +425,8 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
                     err = "非法 disposition.kind"
                 elif not reason:
                     err = "disposition.reason 不能为空"
-                elif kind == "propose" and not (disp.get("proposed_hypotheses") or []):
-                    err = "propose 需要至少一条 proposed_hypotheses"
+                elif kind == "propose" and not (disp.get("proposed_hypotheses") or []) and not (disp.get("proposed_intents") or []):
+                    err = "propose 需要至少一条 proposed_hypotheses 或 proposed_intents"
                 elif kind in ("strengthen", "weaken", "confirm", "reject", "inconclusive") and not disp.get("target_hypothesis_id"):
                     err = kind + " 需要 target_hypothesis_id"
                 if not err:

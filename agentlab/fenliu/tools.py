@@ -306,7 +306,18 @@ def _disposition_tool(workdir: Path):
             if task is not None and int(getattr(task, "used_actions", 0) or 0) > 0:
                 produced = [str(x) for x in (getattr(task, "produced", None) or [])]
                 if not produced:
-                    return json.dumps({"ok": False, "error": "this task executed business actions but produced no fact; write a result fact with note (negative/no-change is allowed) before report_disposition"}, ensure_ascii=False)
+                    # The model did work but omitted note.  The disposition
+                    # reason is already its natural-language summary; persist
+                    # that summary as the result fact instead of deadlocking.
+                    import re as _re2
+                    if not reason or "DSML" in reason or _re2.match(r"^\s*\{", reason):
+                        return json.dumps({"ok": False, "error": "this task executed business actions but produced no result fact; write a short result fact with note first"}, ensure_ascii=False)
+                    fact = graph.board.add(
+                        "note", reason[:1800], source="agent", refs=evidence,
+                        produced_by=intent_id, evidence_status="unverified",
+                        overview=reason[:80])
+                    task.produced = list(dict.fromkeys(produced + [fact.id]))
+                    graph.store.update(task)
         target = str(arguments.get("target_hypothesis_id") or "")
         if not target and intent_id:
             for h in graph.hypotheses.all():
@@ -346,8 +357,8 @@ def _disposition_tool(workdir: Path):
             return _re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", str(text or "").lower())
 
         proposed = arguments.get("proposed_hypotheses") or []
-        if kind == "propose" and not proposed:
-            return json.dumps({"ok": False, "error": "propose requires at least one proposed_hypothesis"}, ensure_ascii=False)
+        if kind == "propose" and not proposed and not arguments.get("proposed_intents"):
+            return json.dumps({"ok": False, "error": "propose requires a hypothesis or a concrete intent"}, ensure_ascii=False)
         for idx, item in enumerate(proposed):
             if not isinstance(item, dict):
                 continue
@@ -430,6 +441,11 @@ def _disposition_tool(workdir: Path):
             title = str(objective or item.get("title") or "").strip()
             detail = str(item.get("detail") or title).strip()
             method = str(item.get("method") or "").strip()
+            if not method:
+                import re as _re_method
+                mm = _re_method.search(r"(?:method|方法)\s*[:：]\s*(.+)", detail)
+                if mm:
+                    method = mm.group(1).strip()
             if objective and method and method not in detail:
                 detail = detail + "\n方法: " + method
             if not title:
