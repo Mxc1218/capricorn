@@ -490,6 +490,9 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
                 forced = self._force_output_note(ctx, "", tokens, None)
                 if forced is not None:
                     return forced
+                review = await self._review_decision(ctx, tokens)
+                if review is not None:
+                    return review
                 return Decision(tokens=tokens, done=True)
             return Decision(tokens=tokens, call=ToolCall(name=name, arguments=clean))
 
@@ -520,6 +523,9 @@ goal_state: {_short(state.get('goal_state', {}), 1200)}
                         ctx, str(data.get("answer") or ""), tokens, hypothesis_text)
                     if forced is not None:
                         return forced
+                    review = await self._review_decision(ctx, tokens)
+                    if review is not None:
+                        return review
                     return Decision(tokens=tokens, done=True, hypothesis=hypothesis_text)
                 return Decision(tokens=tokens,
                                 call=ToolCall(name=name, arguments=clean),
