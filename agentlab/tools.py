@@ -275,6 +275,8 @@ def board_registry(workdir: Path, board, task_id: str = "") -> Registry:
         # Guard: a note is the model's natural-language result summary, not a
         # serialized tool call.  Reject accidental {"call": ...} payloads.
         import re as _re
+        if len(text) > 1800:
+            return "ERROR: note content 太长（>1800 字符）；只写关键发现和结论，原始输出放 evidence_path/日志。"
         if "DSML" in text or (text.startswith("<") and "invoke" in text) or \
                 _re.match(r'^\s*\{\s*"(call|tool|tool_call)"\s*:', text) or \
                 ('"arguments"' in text and '"name"' in text and \
