@@ -235,7 +235,8 @@ def tree_data(work, project_id):
                 "flag": result.get("flag") or run.get("flag") or goal_state.get("flag") or ""},
         "goal_state": goal_state,
         "facts": facts,
-        "hypotheses": hyp_rows,
+        # 图只保留事实/意图/Attempt；Hypothesis 仍可由后端更新，但不再作为图分支展示。
+        "hypotheses": [],
         "tasks": task_rows,
         "attempts": [{"id": a.get("id"), "intent_id": a.get("intent_id"),
                       "attempt_no": a.get("attempt_no"), "method": a.get("method"),

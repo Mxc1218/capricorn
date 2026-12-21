@@ -836,7 +836,7 @@ types.root = '源头'; types.group = '分支'; types.task = '意图'; types.goal
 const GOAL={achieved:false,path:new Set(),potential:new Set(),taskOverrides:{}};
 let SHOW_ALL_RELATIONS=false;
 const RAW = new Map();
-const LIVE = {projects: [], pid: '', name: '', api: null, sig: '', busy: false, showFacts: false};
+const LIVE = {projects: [], pid: '', name: '', api: null, sig: '', busy: false, showFacts: false, showHypotheses: false};
 const GROUP_IDS = {}; let GROUP_SEQ = 0;
 const STATUS_CN = {proposed:'待验证', running:'验证中', confirmed:'已证实', rejected:'已证伪', inconclusive:'无定论', dropped:'已放弃'};
 const STATUS_ORDER = {running:0, proposed:1, confirmed:2, inconclusive:3, rejected:4, dropped:5};
@@ -1009,6 +1009,7 @@ function goalStateInfo(gs, facts){
   return {fact:fact, achieved:achieved, partial:false, reason:reason, resultFlag:String(gs.flag||'')};
 }
 function buildLive(api, facts, hyps, tasks){
+  if(!LIVE.showHypotheses) hyps = [];
   RAW.clear();
   const tm={}, taskRaw={};
   tasks.forEach(function(t){ tm[String(t.id).toLowerCase()]=t; taskRaw[upId(t.id)]=t; RAW.set(upId(t.id), {type:'task', data:t}); });
@@ -1040,7 +1041,7 @@ function buildLive(api, facts, hyps, tasks){
     const standalone=tasks.filter(function(t){ return !taskOwner[String(t.id).toLowerCase()]; });
     if(!standalone.length) return;
     const gid='G_TASKS';
-    built.push([gid, rootId, escS('意图分支 · 未关联猜想'), 0, escS('共 '+standalone.length), '','','','', 'group', 0, '', '']);
+    built.push([gid, rootId, escS('意图分支'), 0, escS('共 '+standalone.length), '','','','', 'group', 0, '', '']);
     times.push('--:--');
     RAW.set(gid, {type:'group', data:{klass:'独立意图', hypIds:[], taskIds:standalone.map(function(t){return upId(t.id);})}});
     standalone.forEach(function(t){ pushTask(t, gid, !LIVE.showFacts); });
