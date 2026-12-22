@@ -325,6 +325,50 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, obj):
         self._send(json.dumps(obj, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
+    def do_POST(self):
+        from urllib.parse import parse_qs, urlparse
+        u = urlparse(self.path)
+        if u.path not in ("/api/assets/upload", "/api/assets/clear"):
+            return self._json({"ok": False, "error": "unknown endpoint"})
+        qs = parse_qs(u.query)
+        pid = (qs.get("project") or [""])[0]
+        src = next((s for s in project_sources() if s["project_id"] == pid), None)
+        if not src:
+            return self._json({"ok": False, "error": "未知项目: " + str(pid)})
+        from viz.dev_panel import _work_of
+        work = _work_of(src)
+        if work is None:
+            return self._json({"ok": False, "error": "找不到项目目录: " + str(pid)})
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except Exception:
+            length = 0
+        if length > 5 * 1024 * 1024:
+            return self._json({"ok": False, "error": "上传过大（>5MB）"})
+        raw_body = self.rfile.read(length) if length else b"{}"
+        try:
+            body = json.loads(raw_body.decode("utf-8", errors="replace") or "{}")
+        except Exception as exc:
+            return self._json({"ok": False, "error": "请求不是合法 JSON: " + str(exc)})
+        from agentlab.human_assets import parse_upload, save_upload, clear_upload
+        if u.path.endswith("/clear") or (isinstance(body, dict) and body.get("clear")):
+            clear_upload(work)
+            return self._json({"ok": True, "human": {"nodes": [], "edges": [], "filename": "", "uploaded_at": 0}})
+        filename = str(body.get("filename") or "") if isinstance(body, dict) else ""
+        raw = body
+        if isinstance(body, dict) and "text" in body:
+            raw, err = parse_upload(str(body.get("text") or ""))
+            if err:
+                return self._json({"ok": False, "error": err})
+            filename = filename or str(body.get("filename") or "pasted.json")
+        if not isinstance(raw, dict):
+            return self._json({"ok": False, "error": "上传内容需为 nodes/edges 或 entities/relations JSON"})
+        try:
+            data = save_upload(work, raw, filename=filename)
+        except Exception as exc:
+            return self._json({"ok": False, "error": "保存失败: " + str(exc)})
+        return self._json({"ok": True, "human": data})
+
     def do_GET(self):
         u = urlparse(self.path)
         qs = parse_qs(u.query)

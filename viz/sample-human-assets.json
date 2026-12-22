@@ -1,0 +1,68 @@
+{
+  "filename": "示例-midwest-assets.json",
+  "nodes": [
+    {
+      "id": "host-10.10.10.14",
+      "kind": "host",
+      "name": "10.10.10.14",
+      "details": "Midwest Power / www.midwest.htb"
+    },
+    {
+      "id": "svc-80",
+      "kind": "service",
+      "name": "http",
+      "details": "Apache 2.4.38 / WordPress 5.6"
+    },
+    {
+      "id": "svc-22",
+      "kind": "service",
+      "name": "ssh",
+      "details": "OpenSSH 7.9p1 Debian"
+    },
+    {
+      "id": "app-wp",
+      "kind": "web_application",
+      "name": "WordPress 5.6",
+      "details": "Midwest Power – Powering the future!"
+    },
+    {
+      "id": "theme-ecocoded",
+      "kind": "theme",
+      "name": "EcoCoded 1.2",
+      "details": "Theme Name: EcoCoded / Author: themeeverest"
+    },
+    {
+      "id": "user-admin",
+      "kind": "user",
+      "name": "admin",
+      "details": "WordPress user id=1"
+    }
+  ],
+  "edges": [
+    {
+      "from": "svc-80",
+      "to": "host-10.10.10.14",
+      "rel": "runs_on"
+    },
+    {
+      "from": "svc-22",
+      "to": "host-10.10.10.14",
+      "rel": "runs_on"
+    },
+    {
+      "from": "svc-80",
+      "to": "app-wp",
+      "rel": "serves"
+    },
+    {
+      "from": "app-wp",
+      "to": "theme-ecocoded",
+      "rel": "uses"
+    },
+    {
+      "from": "app-wp",
+      "to": "user-admin",
+      "rel": "contains"
+    }
+  ]
+}

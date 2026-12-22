@@ -8,6 +8,8 @@ import time
 from pathlib import Path
 
 from .agent_status import _fold_tasks, _read_json, _read_jsonl, _short, _trace_base
+from agentlab.human_assets import load_upload
+from agentlab.human_assets import load_upload
 
 HYPOps = ("graph_propose_hypothesis", "graph_update_hypothesis")
 
@@ -279,6 +281,7 @@ def assets_data(work, project_id):
                 "started_at": run.get("started_at") or 0, "ended_at": run.get("ended_at") or 0},
         "preflight": preflight_meta,
         "assets": nodes, "edges": edges,
+        "human": load_upload(work),
         "counts": {"nodes": len(nodes), "edges": len(edges), "by_kind": by_kind},
     }
 

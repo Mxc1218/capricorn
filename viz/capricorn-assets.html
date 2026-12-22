@@ -49,6 +49,11 @@ h2{font-size:14px;margin:0 0 10px;color:#3b4c66;letter-spacing:.2px}
 .empty{background:#fff;border:1px dashed #d6dfee;border-radius:14px;padding:34px;text-align:center;color:#71819a}
 .empty h3{margin:0 0 6px;color:#34455f}
 .muted{color:var(--muted)}
+.assetbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.assetbar .btn{cursor:pointer}
+.assetbar .on{background:var(--wash);color:#2558df;border-color:#c9d8ff}
+#uploadInput{display:none}
+.hint{font-size:12px;color:#8b99ad;margin-top:4px}
 @media(max-width:700px){.top{height:auto;min-height:64px;padding:10px 14px;flex-wrap:wrap}.tabs{margin-left:0}.chips{margin-left:0}select{max-width:60vw}main{padding:16px 14px 50px}.svcgrid{margin-left:4px}}
 </style>
 </head>
@@ -65,27 +70,46 @@ h2{font-size:14px;margin:0 0 10px;color:#3b4c66;letter-spacing:.2px}
 </div>
 <main>
   <div class="head">
-    <div><h1>资产图</h1><div class="sub" id="sub">系统预跑基础收集 + agent 继续补充</div></div>
+    <div><h1>资产图</h1><div class="sub" id="sub">系统预跑基础收集 + agent 继续补充</div>
+    <div class="assetbar">
+      <button class="btn on" id="modeAgent" type="button">Agent 资产</button>
+      <button class="btn" id="modeHuman" type="button">我的上传</button>
+      <label class="btn" for="uploadInput">上传资产图</label>
+      <input id="uploadInput" type="file" accept=".json,.jsonl,application/json">
+      <button class="btn" id="clearHuman" type="button">清空上传</button>
+      <span class="hint">支持 nodes/edges 或 entities/relations 的 JSON/JSONL</span>
+    </div></div>
     <div class="chips" id="chips"></div>
   </div>
   <div id="preflight"></div>
   <div id="content"><div class="empty"><h3>加载中…</h3></div></div>
 </main>
 <script>
-let PROJECTS=[], PID='', DATA=null;
+let PROJECTS=[], PID='', DATA=null, MODE='agent';
 const $=s=>document.querySelector(s);
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function badge(k){const kk=String(k||'other').toLowerCase();return '<span class="kind '+esc(kk)+'">'+esc(k||'other')+'</span>';}
 function nodeCard(n){return '<div class="hostcard"><div class="hosthead">'+badge(n.kind)+'<span class="id">'+esc(n.id)+'</span><span class="name">'+esc(n.name)+'</span></div>'+(n.details?'<div class="details">'+esc(n.details)+'</div>':'')+((n.refs&&n.refs.length)?'<div class="refs">依据：<b>'+n.refs.map(esc).join(', ')+'</b></div>':'')+'</div>';}
 function render(){
-  const d=DATA||{}, nodes=d.assets||[], edges=d.edges||[];
+  const d=DATA||{}; const hm=d.human||{};
+  const nodes=MODE==='human'?(hm.nodes||[]):(d.assets||[]);
+  const edges=MODE==='human'?(hm.edges||[]):(d.edges||[]);
+  document.getElementById('modeAgent').classList.toggle('on',MODE==='agent');
+  document.getElementById('modeHuman').classList.toggle('on',MODE==='human');
   const byId={}; nodes.forEach(n=>byId[n.id]=n);
   const outgoing={}; edges.forEach(e=>{(outgoing[e.from]=outgoing[e.from]||[]).push(e);});
-  const chips=$('#chips'); const ck=(d.counts&&d.counts.by_kind)||{};
+  // 人类图常用 service --runs_on--> host；资产树需要把这类关系反挂到 host 下。
+  const REV_REL={'runs_on':1,'listens_on':1,'hosted_on':1,'mounted_on':1,'part_of':1};
+  edges.forEach(e=>{ if(REV_REL[e.rel]) (outgoing[e.to]=outgoing[e.to]||[]).push({from:e.to,to:e.from,rel:e.rel,rev:true}); });
+  const chips=$('#chips'); const ck={}; nodes.forEach(n=>{const k=String(n.kind||'other'); ck[k]=(ck[k]||0)+1;});
   chips.innerHTML='<span class="chip">资产 <b>'+nodes.length+'</b></span><span class="chip">关系 <b>'+edges.length+'</b></span>'+Object.keys(ck).sort().map(k=>'<span class="chip">'+esc(k)+' <b>'+ck[k]+'</b></span>').join('');
   const pf=d.preflight||{};
-  $('#preflight').innerHTML='<div class="preflight"><span>基础收集：'+(pf.ok?'<b>已完成</b>':'<span class="warn">未完成/无记录</span>')+'</span><span>来源：<b>'+esc(pf.source||'-')+'</b></span><span>开放端口：<b>'+((pf.open_ports||[]).length)+'</b></span><span>Web：<b>'+((pf.web||[]).length)+'</b></span><span>耗时：<b>'+esc(pf.duration_s||0)+'s</b></span>'+(pf.scan_error?'<span class="warn">'+esc(pf.scan_error)+'</span>':'')+'</div>';
-  if(!nodes.length){$('#content').innerHTML='<div class="empty"><h3>暂无资产图</h3><p>下一轮运行会在 agent 启动前系统预跑基础收集；agent 也可以通过收集类猜想继续补充。</p></div>';return;}
+  $('#preflight').innerHTML = MODE==='human'
+    ? '<div class="preflight"><span>我的上传：<b>'+esc(hm.filename||'未命名')+'</b></span><span>节点：<b>'+((hm.nodes||[]).length)+'</b></span><span>关系：<b>'+((hm.edges||[]).length)+'</b></span><span>上传时间：<b>'+esc(hm.uploaded_at?new Date(hm.uploaded_at*1000).toLocaleString():'-')+'</b></span></div>'
+    : '<div class="preflight"><span>基础收集：'+(pf.ok?'<b>已完成</b>':'<span class="warn">未完成/无记录</span>')+'</span><span>来源：<b>'+esc(pf.source||'-')+'</b></span><span>开放端口：<b>'+((pf.open_ports||[]).length)+'</b></span><span>Web：<b>'+((pf.web||[]).length)+'</b></span><span>耗时：<b>'+esc(pf.duration_s||0)+'s</b></span>'+(pf.scan_error?'<span class="warn">'+esc(pf.scan_error)+'</span>':'')+'</div>';
+  if(!nodes.length){$('#content').innerHTML = MODE==='human'
+    ? '<div class="empty"><h3>还没有上传资产图</h3><p>点击上方“上传资产图”，可上传 nodes/edges 或 entities/relations 格式的 JSON/JSONL。</p></div>'
+    : '<div class="empty"><h3>暂无资产图</h3><p>下一轮运行会在 agent 启动前系统预跑基础收集；agent 也可以通过收集类猜想继续补充。</p></div>';return;}
   const hosts=nodes.filter(n=>String(n.kind||'').toLowerCase()==='host');
   const used=new Set();
   function urlChildren(parent){const es=(outgoing[parent]||[]).filter(e=>byId[e.to]);return es;}
@@ -131,11 +155,34 @@ async function load(){
     const r=await fetch('/api/assets?project='+encodeURIComponent(PID),{cache:'no-store'});
     const j=await r.json();
     if(j&&j.error)throw new Error(j.error);
-    DATA=j; render();
+    DATA=j;
+    MODE=(j.human&&(j.human.nodes||[]).length)?'human':'agent';
+    render();
   }catch(e){$('#content').innerHTML='<div class="empty"><h3>加载资产图失败</h3><p>'+esc((e&&e.message)||String(e))+'</p></div>';}
 }
 $('#projectSel').onchange=function(){const u=new URL(location.href);u.searchParams.set('project',this.value);location.href=u.toString();};
 $('#refresh').onclick=function(){load();};
+$('#modeAgent').onclick=function(){MODE='agent';render();};
+$('#modeHuman').onclick=function(){MODE='human';render();};
+$('#uploadInput').onchange=async function(){
+  const f=this.files&&this.files[0]; if(!f)return;
+  try{
+    const text=await f.text();
+    const r=await fetch('/api/assets/upload?project='+encodeURIComponent(PID),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:f.name,text:text})});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error||'上传失败');
+    MODE='human'; await load(); $('#sub').textContent=(j.human&&j.human.filename?'已上传：'+j.human.filename:'已上传')+' · 节点 '+((j.human&&j.human.nodes||[]).length)+' / 关系 '+((j.human&&j.human.edges||[]).length);
+  }catch(e){ alert('上传失败：'+((e&&e.message)||e)); }
+  this.value='';
+};
+$('#clearHuman').onclick=async function(){
+  if(!confirm('清空已上传的资产图？')) return;
+  try{
+    const r=await fetch('/api/assets/clear?project='+encodeURIComponent(PID),{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    const j=await r.json(); if(!j.ok) throw new Error(j.error||'清空失败');
+    MODE='agent'; await load();
+  }catch(e){ alert('清空失败：'+((e&&e.message)||e)); }
+};
 load();
 </script>
 </body>
