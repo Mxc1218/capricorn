@@ -2,7 +2,14 @@
 
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
-## 2026-12-19 修复 intent→hypothesis 语义边校验
+## 2026-12-21 新增单 Agent 内核 v0.1 规格（仅设计，未实现）
+
+- **问题**：现有 Fenliu 内核累积了 Hypothesis/Task/Attempt/多 Agent/图谱/上传等多层设计，用户难以掌握，运行稳定性不足。
+- **方案**：新建 `docs/SOLO_SPEC.md`，收敛为 Run / Task / Fact / Evidence 四类；单 Agent、单 Task、单状态文件、最多 4 个业务动作；不引入 Hypothesis、独立 Attempt、多 Agent、资产图和训练。
+- **结果**：规格已写；**待实现、待验证**。下一步先实现最小单 Agent 循环与 3×20 分钟稳定性验收。
+- **提交**：4779add
+
+## 2026-12-19 修复 intent→hypothesis 语义边校验
 
 - `report_disposition`：当本次同时提交 `proposed_hypotheses` 和 `proposed_intents` 时，每个 proposed_intent 必须显式填写 `hypothesis`（或 `unbound=true` 表示独立探索），否则拒绝提交并返回明确错误；这可阻止 t003/t004 这类“验证意图”脱离 h002/h003 成为漂浮事实节点。
 - 若当前 intent 已由图链接到某条 hypothesis 且 disposition 没填 target，自动使用该 hypothesis 作为 target，避免验证完成但 h 状态不更新。
