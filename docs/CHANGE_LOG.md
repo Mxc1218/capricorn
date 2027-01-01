@@ -6,8 +6,8 @@
 
 - **问题**：10j 中模型给 proposed_intent 时把方法写在 title/detail，未填 method，report 直接拒绝并导致循环。
 - **方案**：method 为空时先尝试从 detail 的 method/方法 行提取，仍为空则回退到 title。
-- **结果**：待提交。
-- **提交**：待提交
+- **结果**：已修复；后续 10k 不再因 method 缺失拒绝。
+- **提交**：4c9b3b0
 
 ## 2026-12-21 新增单 Agent 内核 v0.1 规格（仅设计，未实现）
 
