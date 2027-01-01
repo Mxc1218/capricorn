@@ -2,7 +2,14 @@
 
 > 规则：每次改动都按 **问题 / 方案 / 结果** 记录，再提交代码。未实现、未验证、实验性的内容要明确标状态。
 > 本文件从 2026-12-18 开始执行；此前历史依据 git commit message 与已有文档回填，**只写能证明的结论，不编造未记录的验证细节**。
-## 2026-12-21 新增单 Agent 内核 v0.1 规格（仅设计，未实现）
+## 2026-12-21 修复 proposed_intent 缺 method 时回退 title
+
+- **问题**：10j 中模型给 proposed_intent 时把方法写在 title/detail，未填 method，report 直接拒绝并导致循环。
+- **方案**：method 为空时先尝试从 detail 的 method/方法 行提取，仍为空则回退到 title。
+- **结果**：待提交。
+- **提交**：待提交
+
+## 2026-12-21 新增单 Agent 内核 v0.1 规格（仅设计，未实现）
 
 - **问题**：现有 Fenliu 内核累积了 Hypothesis/Task/Attempt/多 Agent/图谱/上传等多层设计，用户难以掌握，运行稳定性不足。
 - **方案**：新建 `docs/SOLO_SPEC.md`，收敛为 Run / Task / Fact / Evidence 四类；单 Agent、单 Task、单状态文件、最多 4 个业务动作；不引入 Hypothesis、独立 Attempt、多 Agent、资产图和训练。

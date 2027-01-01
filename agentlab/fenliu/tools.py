@@ -446,6 +446,8 @@ def _disposition_tool(workdir: Path):
                 mm = _re_method.search(r"(?:method|方法)\s*[:：]\s*(.+)", detail)
                 if mm:
                     method = mm.group(1).strip()
+            if not method:
+                method = title
             if objective and method and method not in detail:
                 detail = detail + "\n方法: " + method
             if not title:
